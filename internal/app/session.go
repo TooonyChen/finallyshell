@@ -348,11 +348,17 @@ func (a *App) openPaneShell(ctx context.Context, s *Session, p *pane, client *ss
 		return nil, nil, &stepError{"shell", err}
 	}
 	topts := spec.topts
-	conn := newPaneConn(termenc.Wrap(shell, spec.enc))
+	enter, enterRW := newEnterConn(termenc.Wrap(shell, spec.enc), func(line string) {
+		a.post(func() { a.typedLine(s, p, line) })
+	})
+	conn := newPaneConn(enterRW)
 	topts.Conn = conn
 	keys := keySequences(spec.bs, spec.del, func() *terminal.Terminal { return p.term })
 	topts.OnKey = func(mods ui.Modifiers, key ui.Key) bool {
 		p.shellKey(mods, key) // for the file panel to follow a cd, and the tab its agent
+		if mods == 0 && key == ui.KeyEnter && a.historyOn() {
+			enter.pressed() // for the history, the line it ends
+		}
 		return keys != nil && keys(mods, key)
 	}
 	topts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
@@ -361,6 +367,7 @@ func (a *App) openPaneShell(ctx context.Context, s *Session, p *pane, client *ss
 		shell.Close()
 		return nil, nil, &stepError{"terminal", err}
 	}
+	enter.term.Store(term)
 	term.UseTheme(spec.colors)
 	if err := restorePaneHistory(ctx, term, previous); err != nil {
 		term.Close()
