@@ -204,6 +204,22 @@ locale 不是 UTF-8 的服务器也能用：终端可以转换 GBK、GB18030、B
 
 **支持 Telnet、RDP 或串口吗？** 不支持，只有 SSH 和 SFTP。
 
+## 隐私
+
+没有遥测、没有崩溃上报、也没有分析统计。主机信息留在你的机器上，密码保存在系统钥匙串（或你选择仅存于内存）；开启同步后，已保存的密码也可能成为加密同步文件的一部分——文件在上传前已在本机加密。
+
+应用可能访问的全部网络端点：
+
+| 端点 | 何时访问 |
+| --- | --- |
+| GitHub（releases API） | 版本检查；更新包用 `mygo.json` 中的密钥签名 |
+| 你自己的 SSH 服务器 | 始终——这就是产品本身 |
+| Gist / WebDAV / S3 | 仅当你配置同步；文件用 Argon2id 派生的密钥做 AES-256-GCM 加密 |
+| `raw.githubusercontent.com`、`cdn.jsdelivr.net` | 仅当你下载离线 IP 数据库时 |
+| `ip-api.com`、`api.ip.sb` | 仅当你开启在线 IP 归属地查询（默认关闭）；`ip-api.com` 是明文 HTTP，优先使用，`api.ip.sb`（HTTPS）仅在其繁忙时作为后备 |
+
+[SECURITY.md](SECURITY.md) 有详细说明，包括在线归属地查询会暴露什么、以及如何完全避免。
+
 ## 从源码构建
 
 需要 Go 1.27.4 或更新的版本。
