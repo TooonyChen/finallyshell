@@ -181,6 +181,7 @@ default.
 | `noAutoSelectTab` | `true` opens new sessions in the background. | New sessions are selected. |
 | `minimizeToTray` | `true` hides the main window to the tray when it is closed. | Closing quits. |
 | `noConfirmClose` | `true` closes and quits without asking while sessions are open. | Ask first. |
+| `confirmCloseSession` | `true` asks before closing a connected or connecting SSH session. | `false` |
 | `keepAliveSeconds` | Seconds between the SSH keepalives of each connection, 1 to 3600 (higher reads as 3600); `-1` (any negative number) turns them off, which the options show as 0. Applies to new connections. | 30 (also for `0`) |
 | `sshAgent` | The SSH agent of the hosts with `"auth": "agent"`: a Unix socket's path (`~` for the home folder), such as `~/.bitwarden-ssh-agent.sock`, or on Windows a named pipe, `\\.\pipe\<name>`. This computer's own: not synced. Applies to new connections. | `SSH_AUTH_SOCK`; `\\.\pipe\openssh-ssh-agent` on Windows. |
 | `sshKeyDir` | This computer's private key directory (Options › Sync); resolves `SSH_KEYS` in key paths and is not synced. | Use the `SSH_KEYS` environment variable. |

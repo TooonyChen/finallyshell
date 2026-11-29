@@ -229,6 +229,7 @@ type App struct {
 	agentOptionCheck agentCheck
 	// Quitting: asking whether to, or told to go ahead.
 	askingQuit, quitApproved bool
+	askingCloseSession       bool
 
 	// The question before replacing files.
 	replace *replaceQuestion
@@ -511,7 +512,7 @@ func (a *App) reconnect(s *Session) {
 		a.askSecret(need, func() { a.reconnect(s) })
 		return
 	}
-	s.disconnect()
+	s.stopConnection(true)
 	a.connect(s, a.passwords[s.Host.ID])
 }
 
