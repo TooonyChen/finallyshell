@@ -95,6 +95,9 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 	go func() {
 		entries, err := remotefs.ReadDir(sc, dir)
 		a.post(func() {
+			if s.sftp != sc {
+				return
+			}
 			f.loading = false
 			if err != nil {
 				if !quiet {
@@ -153,6 +156,9 @@ func (a *App) loadSubdirs(s *Session, dir string) {
 	go func() {
 		entries, err := remotefs.ReadDir(sc, dir)
 		a.post(func() {
+			if s.sftp != sc {
+				return
+			}
 			delete(f.treeBusy, dir)
 			if err != nil {
 				f.subdirs[dir] = []string{}
@@ -395,6 +401,10 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			e, one := f.entry(names)
 			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
 				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
+			}
+			canChmod := one && !e.Link
+			if m.Item(locales.ChangePermissions()).Disabled(!canChmod).Chosen() && canChmod {
+				a.askFilePermissions(s, path.Join(f.cwd, e.Name))
 			}
 			if m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).Chosen() && len(names) > 0 {
 				a.askDeleteChosen(s)

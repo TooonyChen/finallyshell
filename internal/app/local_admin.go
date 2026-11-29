@@ -363,7 +363,7 @@ func (a *App) splitAdminLocal(s *Session, at, p *pane, dir splitDir) {
 			return
 		}
 		term, err := a.adminTerminal(s, p, procs[0])
-		a.paneOpened(s, at, p, dir, nil, shellSpec{}, term, err)
+		a.paneOpened(s, at, p, dir, nil, shellSpec{}, term, nil, err)
 	})
 }
 
