@@ -237,7 +237,7 @@ func (a *App) sessionPanel(c *ui.Context) {
 		})
 		a.renameKey(c)
 		if closing != nil {
-			a.closeSession(closing)
+			a.requestCloseSession(closing)
 		}
 	})
 }
@@ -290,7 +290,7 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (closed bool) {
 		}
 		if m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).Chosen() {
 			a.transfers.cancelSession(s)
-			s.disconnect()
+			s.stopConnection(true)
 			s.status, s.err = statusClosed, nil
 		}
 		m.Separator()
