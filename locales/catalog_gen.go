@@ -4126,6 +4126,26 @@ func (msgs Messages) OptionConfirmCloseNote() string {
 	return Catalog.Format(msgs.locale, "optionConfirmCloseNote", nil)
 }
 
+// OptionConfirmCloseSession says "Confirm before closing SSH sessions"
+// in the language the app shows.
+func OptionConfirmCloseSession() string { return In(i18n.Locale()).OptionConfirmCloseSession() }
+
+// OptionConfirmCloseSession says "Confirm before closing SSH sessions"
+// in the language of msgs.
+func (msgs Messages) OptionConfirmCloseSession() string {
+	return Catalog.Format(msgs.locale, "optionConfirmCloseSession", nil)
+}
+
+// OptionConfirmCloseSessionNote says "Asks when the SSH session is connected or connecting."
+// in the language the app shows.
+func OptionConfirmCloseSessionNote() string { return In(i18n.Locale()).OptionConfirmCloseSessionNote() }
+
+// OptionConfirmCloseSessionNote says "Asks when the SSH session is connected or connecting."
+// in the language of msgs.
+func (msgs Messages) OptionConfirmCloseSessionNote() string {
+	return Catalog.Format(msgs.locale, "optionConfirmCloseSessionNote", nil)
+}
+
 // OptionsConnections says "Connections"
 // in the language the app shows.
 func OptionsConnections() string { return In(i18n.Locale()).OptionsConnections() }
@@ -4744,6 +4764,28 @@ func OptionAgentIconsNote() string { return In(i18n.Locale()).OptionAgentIconsNo
 // in the language of msgs.
 func (msgs Messages) OptionAgentIconsNote() string {
 	return Catalog.Format(msgs.locale, "optionAgentIconsNote", nil)
+}
+
+// ConfirmCloseSessionTitle says "Close SSH session ‘{name}’?"
+// in the language the app shows.
+func ConfirmCloseSessionTitle(name string) string {
+	return In(i18n.Locale()).ConfirmCloseSessionTitle(name)
+}
+
+// ConfirmCloseSessionTitle says "Close SSH session ‘{name}’?"
+// in the language of msgs.
+func (msgs Messages) ConfirmCloseSessionTitle(name string) string {
+	return Catalog.Format(msgs.locale, "confirmCloseSessionTitle", map[string]any{"name": name})
+}
+
+// ConfirmCloseSessionNote says "This will end the SSH connection and cancel any active file transfers."
+// in the language the app shows.
+func ConfirmCloseSessionNote() string { return In(i18n.Locale()).ConfirmCloseSessionNote() }
+
+// ConfirmCloseSessionNote says "This will end the SSH connection and cancel any active file transfers."
+// in the language of msgs.
+func (msgs Messages) ConfirmCloseSessionNote() string {
+	return Catalog.Format(msgs.locale, "confirmCloseSessionNote", nil)
 }
 
 // ConfirmQuitTitle says "Quit Finallyshell?"
@@ -7312,6 +7354,96 @@ func OpenFolder() string { return In(i18n.Locale()).OpenFolder() }
 // in the language of msgs.
 func (msgs Messages) OpenFolder() string {
 	return Catalog.Format(msgs.locale, "openFolder", nil)
+}
+
+// ChangePermissions says "Change permissions…"
+// in the language the app shows.
+func ChangePermissions() string { return In(i18n.Locale()).ChangePermissions() }
+
+// ChangePermissions says "Change permissions…"
+// in the language of msgs.
+func (msgs Messages) ChangePermissions() string {
+	return Catalog.Format(msgs.locale, "changePermissions", nil)
+}
+
+// ChangePermissionsTitle says "Change permissions"
+// in the language the app shows.
+func ChangePermissionsTitle() string { return In(i18n.Locale()).ChangePermissionsTitle() }
+
+// ChangePermissionsTitle says "Change permissions"
+// in the language of msgs.
+func (msgs Messages) ChangePermissionsTitle() string {
+	return Catalog.Format(msgs.locale, "changePermissionsTitle", nil)
+}
+
+// PermissionOwner says "Owner"
+// in the language the app shows.
+func PermissionOwner() string { return In(i18n.Locale()).PermissionOwner() }
+
+// PermissionOwner says "Owner"
+// in the language of msgs.
+func (msgs Messages) PermissionOwner() string {
+	return Catalog.Format(msgs.locale, "permissionOwner", nil)
+}
+
+// PermissionGroup says "Group"
+// in the language the app shows.
+func PermissionGroup() string { return In(i18n.Locale()).PermissionGroup() }
+
+// PermissionGroup says "Group"
+// in the language of msgs.
+func (msgs Messages) PermissionGroup() string {
+	return Catalog.Format(msgs.locale, "permissionGroup", nil)
+}
+
+// PermissionOthers says "Others"
+// in the language the app shows.
+func PermissionOthers() string { return In(i18n.Locale()).PermissionOthers() }
+
+// PermissionOthers says "Others"
+// in the language of msgs.
+func (msgs Messages) PermissionOthers() string {
+	return Catalog.Format(msgs.locale, "permissionOthers", nil)
+}
+
+// PermissionRead says "Read"
+// in the language the app shows.
+func PermissionRead() string { return In(i18n.Locale()).PermissionRead() }
+
+// PermissionRead says "Read"
+// in the language of msgs.
+func (msgs Messages) PermissionRead() string {
+	return Catalog.Format(msgs.locale, "permissionRead", nil)
+}
+
+// PermissionWrite says "Write"
+// in the language the app shows.
+func PermissionWrite() string { return In(i18n.Locale()).PermissionWrite() }
+
+// PermissionWrite says "Write"
+// in the language of msgs.
+func (msgs Messages) PermissionWrite() string {
+	return Catalog.Format(msgs.locale, "permissionWrite", nil)
+}
+
+// PermissionExecute says "Execute"
+// in the language the app shows.
+func PermissionExecute() string { return In(i18n.Locale()).PermissionExecute() }
+
+// PermissionExecute says "Execute"
+// in the language of msgs.
+func (msgs Messages) PermissionExecute() string {
+	return Catalog.Format(msgs.locale, "permissionExecute", nil)
+}
+
+// SymlinkPermissions says "Permissions cannot be changed on a symbolic link."
+// in the language the app shows.
+func SymlinkPermissions() string { return In(i18n.Locale()).SymlinkPermissions() }
+
+// SymlinkPermissions says "Permissions cannot be changed on a symbolic link."
+// in the language of msgs.
+func (msgs Messages) SymlinkPermissions() string {
+	return Catalog.Format(msgs.locale, "symlinkPermissions", nil)
 }
 
 // RenameFileTitle says "Rename “{name}”"
