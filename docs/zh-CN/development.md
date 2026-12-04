@@ -15,6 +15,7 @@
 - [选项窗口加一页](#选项窗口加一页)
 - [加一个导入来源](#加一个导入来源)
 - [会话的分屏](#会话的分屏)
+- [多会话分屏](#多会话分屏)
 - [关闭和退出](#关闭和退出)
 - [单实例](#单实例)
 - [加一条文案](#加一条文案)
@@ -73,6 +74,8 @@ go run ./tools/screenshots
 ```
 
 它把 `SHOT_DIR` 设成一个临时文件夹，运行 `internal/app` 的测试，再把选中的画面复制到 `docs/screenshots/`。测试只画窗口的内容，所以这个工具给它加上 macOS 风格的标题栏（带窗口的标题）、圆角、细边框和阴影。要哪些画面、它们的标题和裁剪写在 `tools/screenshots/main.go` 的 `shots` 里。主窗口的场景来自 `internal/app/readme_test.go` 的 `TestReadmeScreenshots`；子窗口的场景（连接管理器、连接编辑器、选项、导入、文件编辑器）来自这些窗口原有的测试。
+
+已有 `SHOT_DIR` 测试截图时，可用 `-from <目录>` 直接收集。传入 `-only main,session-grid,session-grid-focus` 只生成这些场景的两种语言截图；省略 `-only` 则收集全部场景。
 
 ## 网站
 
@@ -199,6 +202,7 @@ internal/
     terminal.go      终端区域
     panes.go         会话的分屏：分屏（每个终端自己的东西）和分屏树，插入、移除、平均分配、某个方向上相邻的分屏；会话获得焦点的分屏和它的终端
     paneview.go      分屏的显示和操作：分屏、关闭、焦点、放大、shell 结束的分屏、分屏的视图、会话行菜单里的项和分屏数标记
+    sessiongrid.go   窗口中的会话引用网格、布局、格子焦点、按文件夹选择连接和待连接占位
     findbar.go       终端上的查找栏，驱动插件的 Search
     commandbar.go    终端下方的命令输入框：按键，路径、命令和历史弹出列表，词和字段
     commandbar_data.go 弹出列表读取的内容：通过 SFTP 读文件夹，通过 exec 通道（或 SFTP）读命令名，主机的历史，服务器的 shell 历史
@@ -342,6 +346,18 @@ var xshellReader = &Reader{
 - `paneTree.remove` 和 `paneTree.insert` 把一个分屏拿出来、放到另一个分屏的前面或后面。拖动分屏松手时调用的 `paneTree.move` 就是先拿出来再放进去，并保持 `paneTree.order` 不变：挪过的分屏仍然读自己的 shell，因为它看的是 shell 打开的顺序，不是分屏的位置。`paneTree.swap`（“交换分屏”快捷键）交换两个叶子的分屏。
 - 拖动用 MyGo 窗口内的拖放：分屏的把手是拖动源（`Element.Drag`，值是 `paneDrag`），每个分屏的框接收它（`ui.DragOver`、`ui.Drop`），用 `dropSide` 选择放到哪一边。框用不接收输入的 `PointerPosition` 读鼠标位置，在顶部的那一条区域里显示把手；那里只有把手本身接收按下。把手被按住时（`App.moving`）一直保留：元素没了按下就结束，MyGo 的拖动也随按下结束。
 - 分屏的东西都不保存。
+
+## 多会话分屏
+
+`mainWin.grid`（`sessiongrid.go`）只排列现有会话引用，不拥有连接和子终端。一个会话只属于一个窗口，在该窗口最多占一格；替换、移出和修改布局保留实际连接。跨窗口移动通过 `forgetGridSession` 释放源格子，仅放弃的凭据占位标签会关闭。
+
+`focusGridCell` 更新当前会话，绘制其他格子不临时切换选择，所以文件、监控和发送目标一致。`syncGridSelection` 处理列表选择和临时单独查看；键盘选择在格子构建后请求焦点，空格释放终端焦点。方向键先寻找格内相邻子终端，再跨格；菜单和拖动的结构变更在格子或列表构建完成后执行。
+
+`commandbar.go` 保留共享命令栏，无当前会话时使用 `grid.emptyBar`。`grid.commandAll` 与命令页的 `sendTo` 独立；回车时 `gridCommandTargets` 重新解析本窗口实际可见且已连接的目标，排除隐藏和未放大的格子。`sendLine` 每会话只发给当前子终端一次，分别记录历史。补全／历史仍需当前已连接会话，直接终端输入不广播。
+
+`openGridHost` 给具体格子和主机预留新标签，异步读取凭据后检查目标仍有效，填入时保留用户后来选择的焦点。`secrets.go` 按窗口排队密码请求，目标关闭时取消正在显示和排队的请求；迟到结果也检查目标的归属和存活。普通标签与分屏占位都覆盖，关闭后不会复活。
+
+网格比例、悬停、固定标题、专注模式和广播范围都是临时窗口状态。角落浮动操作不改变终端尺寸，专注模式绕过已保存的面板布局。`sessiongrid_test.go` 和 `sessiongrid_review_test.go` 覆盖会话归属、广播、真实 SSH／本地输入、焦点及凭据竞态。
 
 ## 关闭和退出
 

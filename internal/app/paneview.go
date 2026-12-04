@@ -295,7 +295,7 @@ func (a *App) showNotices(c *ui.Context) {
 // while one is zoomed; else the tree of its splits.
 func (a *App) paneArea(c *ui.Context, s *Session) {
 	t := &s.panes
-	if a.moving != nil && (!t.has(a.moving) || !s.split() || t.zoomed) {
+	if a.moving != nil && (!a.grid.shown() || t.has(a.moving)) && (!t.has(a.moving) || !s.split() || t.zoomed) {
 		a.moving = nil // closed, or another session shows, while it dragged
 	}
 	if !s.split() || t.zoomed {
@@ -342,10 +342,10 @@ func (a *App) paneNode(c *ui.Context, s *Session, n *paneNode) {
 // shows while the pointer is near it, and drags the pane onto another,
 // which shows the four sides it can go to.
 func (a *App) paneBox(c *ui.Context, s *Session, p *pane) {
-	focused := p == s.panes.focus
+	focused := p == s.panes.focus && (!a.grid.shown() || a.current() == s)
 	box := a.terminalBackdrop(c.Key(p.id), 0).Fill().Padding(4, paneBorder, paneBorder, 6)
 	box.ObserveInput(func(ev ui.InputEvent) {
-		if ev.Kind == ui.InputPointerDown {
+		if ev.Kind == ui.InputPointerDown && (ev.Button == 0 || !a.grid.shown()) {
 			a.focusPane(s, p, false)
 		}
 	})
@@ -611,7 +611,10 @@ func (a *App) paneTerminal(c *ui.Context, s *Session, p *pane) {
 		return
 	}
 	view := terminal.View(c, p.term).Fill()
-	focused := p == s.panes.focus
+	focused := p == s.panes.focus && (!a.grid.shown() || a.current() == s)
+	if a.grid.shown() && !focused {
+		view.TabStop(false)
+	}
 	if focused {
 		view.AutoFocus()
 		if s.panes.refocus {
@@ -619,7 +622,9 @@ func (a *App) paneTerminal(c *ui.Context, s *Session, p *pane) {
 			s.panes.refocus = false
 		}
 	}
-	a.findBar(c, p, view)
+	if !a.grid.shown() || a.current() == s {
+		a.findBar(c, p, view)
+	}
 	if focused {
 		a.barFocus(s, view)
 	}
@@ -693,9 +698,13 @@ func (a *App) splitButton(c *ui.Context, s *Session) {
 	label := locales.CmdBarSplit()
 	b := ui.Button(c, "").Label(label).Tooltip(label).Shrink(0).Disabled(!canSplit(s))
 	b.Children(func() { ui.Icon(c, icons.Get("columns-2")).FontSize(13) })
-	b.PopoverMenuButton(func(m *ui.Menu) { a.paneMenu(m, s) },
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		if s != nil {
+			a.paneMenu(m, s)
+		}
+	},
 		ui.PopoverMenuButtonOptions{At: ui.AnchorTopEnd, Self: ui.AnchorBottomEnd})
-	if s.panes.refocus {
+	if s != nil && s.panes.refocus {
 		c.Invalidate()
 	}
 }

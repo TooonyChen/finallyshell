@@ -53,7 +53,7 @@ func TestCloseAllMenu(t *testing.T) {
 	panelWin(t, a, p, web, tabProcesses)
 	tt.Frame()
 
-	only := []string{locales.CloseAllSessions(), "-", locales.LayoutMenuItem()}
+	only := []string{locales.CloseAllSessions(), "-", locales.GridTitle(), locales.LayoutMenuItem()}
 	if got, want := rowNames(a), []string{"web-1", "web-1 | Processes", "db-1", locales.NewTab()}; !slices.Equal(got, want) {
 		t.Fatalf("rows %q, want %q", got, want)
 	}
@@ -96,11 +96,11 @@ func TestCloseAllMenu(t *testing.T) {
 				t.Errorf("panel row's menu %q, want %q", got, want)
 			}
 		case s.isNewTab():
-			if len(got) != 1 {
+			if !slices.Equal(got, []string{locales.GridTitle(), "-", locales.Close()}) {
 				t.Errorf("new tab's menu %q", got)
 			}
 		default:
-			if got[0] != locales.Reconnect() {
+			if len(got) < 3 || !slices.Equal(got[:3], []string{locales.GridTitle(), "-", locales.Reconnect()}) {
 				t.Errorf("session's menu %q", got)
 			}
 		}
@@ -281,7 +281,7 @@ func TestCloseAllShots(t *testing.T) {
 			p.tt = tt
 			tt.Frame()
 			tt.RightClickAt(blankSpot(tt))
-			if got := tt.Menu(); !slices.Equal(got, []string{locales.CloseAllSessions(), "-", locales.LayoutMenuItem()}) {
+			if got := tt.Menu(); !slices.Equal(got, []string{locales.CloseAllSessions(), "-", locales.GridTitle(), locales.LayoutMenuItem()}) {
 				t.Fatalf("menu %q", got)
 			}
 			saveShot(t, tt, "close-all-blank-"+lang+".png")

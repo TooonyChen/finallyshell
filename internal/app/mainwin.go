@@ -280,6 +280,7 @@ func (a *App) takeRows(s *Session) []*Session {
 		a.active = slices.Index(a.sessions, cur)
 	}
 	a.leavePanelRow(-1)
+	a.forgetGridSession(s)
 	if a.rename.s == s {
 		a.rename = renameState{}
 	}

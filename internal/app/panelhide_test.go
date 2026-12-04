@@ -158,6 +158,21 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	if a.bottomHidden {
 		t.Error("the shortcut collapsed the panel in full screen")
 	}
+
+	// The grid's focus mode shows the terminal alone too: no panel is
+	// drawn, so the key must leave the setting, and what it saves, alone.
+	a.setFullScreen(false)
+	a.setGridLayout(1, 2)
+	a.grid.concentrated = true
+	tt.Frame()
+	if _, ok := tt.Find(locales.HidePanel()); ok {
+		t.Fatal("the panel shows in the grid's focus mode")
+	}
+	tt.Key(k.Mods, k.Key)
+	tt.Frame()
+	if a.bottomHidden || config.LoadSettings().BottomPanelHidden {
+		t.Error("the shortcut collapsed the panel in the grid's focus mode")
+	}
 }
 
 // The process list of the server monitor opens a collapsed panel on the

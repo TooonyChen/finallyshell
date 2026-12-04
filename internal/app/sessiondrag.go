@@ -224,6 +224,13 @@ func rectHas(r ui.Rect, p ui.Point) bool {
 // press is the row's, not the list's (dragRow).
 func (a *App) chooseRow(c *ui.Context, i int) {
 	a.sessList.Choose(i)
+	if a.grid.enabled() {
+		if slot := a.grid.index(a.sessions[i]); slot >= 0 {
+			a.focusGridCell(slot, false)
+		} else {
+			a.syncGridSelection()
+		}
+	}
 	a.sessList.ScrollIntoView(i)
 	if !a.sessList.FocusWithin(c) {
 		a.sessList.Focus(c)

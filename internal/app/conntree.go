@@ -117,15 +117,19 @@ func (a *App) setLeftPage(page int) {
 // keyboard in its search, or back to the sessions, with the keyboard in
 // the terminal.
 func (a *App) switchLeftPanel() {
+	// Leave the terminal-only view before changing either hidden page.
+	if a.fullScreen.on {
+		a.setFullScreen(false)
+	}
+	if a.grid.focusMode() {
+		a.grid.concentrated = false
+	}
 	if a.left.page == leftConnections {
 		a.setLeftPage(leftSessions)
 		if s := a.current(); s != nil && s.term() != nil {
 			s.bar.toTerm = true
 		}
 		return
-	}
-	if a.fullScreen.on {
-		a.setFullScreen(false) // to show it
 	}
 	a.setLeftPage(leftConnections)
 	a.left.focusSearch = true

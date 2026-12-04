@@ -98,19 +98,80 @@ func (a *App) popupOn(p barPopup) bool {
 }
 
 // barLive tells whether s's bar takes input: its shell is there.
-func barLive(s *Session) bool { return s.status == statusConnected && s.term() != nil }
+func barLive(s *Session) bool {
+	return s != nil && !s.isNewTab() && s.status == statusConnected && s.term() != nil
+}
+
+func (a *App) commandBarState(s *Session) *cmdBar {
+	if s != nil {
+		return &s.bar
+	}
+	return &a.grid.emptyBar
+}
+
+// Resolve at Enter, rather than remembering a list when the menu opens:
+// a removed, hidden, closed or moved session must never receive a stale send.
+func (a *App) gridCommandTargets() []*Session {
+	if !a.gridVisible() {
+		return nil
+	}
+	var targets []*Session
+	for i, s := range a.grid.cells {
+		if (a.grid.zoomed && i != a.grid.focus) || !barLive(s) || a.winOf(s) != a.mainWin {
+			continue
+		}
+		duplicate := false
+		for _, target := range targets {
+			duplicate = duplicate || target == s
+		}
+		if !duplicate {
+			targets = append(targets, s)
+		}
+	}
+	return targets
+}
+
+func (a *App) commandBarLive(s *Session) bool {
+	if a.grid.shown() && a.grid.commandAll {
+		return len(a.gridCommandTargets()) > 0
+	}
+	return barLive(s)
+}
+
+func (a *App) gridCommandButton(c *ui.Context, s *Session) {
+	label := locales.GridCommandCurrent()
+	if a.grid.commandAll {
+		label = locales.GridCommandAllCount(len(a.gridCommandTargets()))
+	}
+	b := ui.Button(c, label).Label(locales.GridCommandScope()).Shrink(0)
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		changed := false
+		if m.Item(locales.GridCommandCurrent()).Checked(!a.grid.commandAll).Chosen() {
+			a.grid.commandAll, changed = false, true
+		}
+		if m.Item(locales.GridCommandAll()).Checked(a.grid.commandAll).Chosen() {
+			a.grid.commandAll, changed = true, true
+		}
+		if changed {
+			bar := a.commandBarState(s)
+			bar.popup, bar.focus = popupNone, true
+			c.Invalidate()
+		}
+	}, ui.PopoverMenuButtonOptions{At: ui.AnchorTopEnd, Self: ui.AnchorBottomEnd})
+}
 
 // toggleBarFocus is the Focus command bar shortcut: the keyboard goes to
 // the bar of the session shown, or back to its terminal.
 func (a *App) toggleBarFocus() {
 	s := a.current()
-	if s == nil || s.isNewTab() || !barLive(s) {
+	if !a.commandBarLive(s) {
 		return
 	}
-	if s.bar.focused {
-		s.bar.popup, s.bar.toTerm = popupNone, true
+	b := a.commandBarState(s)
+	if b.focused && barLive(s) {
+		b.popup, b.toTerm = popupNone, true
 	} else {
-		s.bar.focus = true
+		b.focus = true
 	}
 }
 
@@ -124,8 +185,8 @@ func historyKey(goos string) keyCombo {
 
 // commandBar is s's bar, under its terminal, and its popups.
 func (a *App) commandBar(c *ui.Context, s *Session) {
-	b := &s.bar
-	live := barLive(s)
+	b := a.commandBarState(s)
+	live := a.commandBarLive(s)
 	row := ui.Row(c.Key("command-bar")).Padding(4, 8).Gap(6).AlignItems(ui.Center).
 		Background(theme.Background).BorderWidth(1, 0, 0, 0).BorderColor(colors.line)
 	var input ui.Element
@@ -136,15 +197,32 @@ func (a *App) commandBar(c *ui.Context, s *Session) {
 		ui.Icon(c, icons.Get("terminal")).FontSize(13).TextColor(theme.TextMuted)
 		input = ui.TextInput(c, &b.text).Grow(1).MinWidth(0).Label(locales.CmdBarLabel()).Disabled(!live)
 		placeholder := ""
-		if s.split() {
+		if s != nil && s.split() {
 			placeholder = locales.CmdBarFocusedPane()
+		}
+		if a.grid.shown() {
+			placeholder = locales.GridCell(a.grid.focus+1) + " · " + locales.GridEmpty()
+			if s != nil && !s.isNewTab() {
+				placeholder = locales.GridCell(a.grid.focus+1) + " · " + locales.GridCommandTarget(s.label())
+			}
+			if a.grid.commandAll {
+				placeholder = locales.GridCommandAllCount(len(a.gridCommandTargets()))
+			} else if s != nil && s.split() {
+				placeholder += " · " + locales.CmdBarFocusedPane()
+			}
 		}
 		input.Placeholder(placeholder)
 		if a.historyOn() {
 			// FinalShell's History button, at the bar's end.
-			button = ui.Button(c, locales.CmdBarHistory()).Shrink(0).Disabled(!live).Clicked()
+			button = ui.Button(c, locales.CmdBarHistory()).Shrink(0).Disabled(!live || !barLive(s)).Clicked()
+		}
+		if a.grid.shown() {
+			a.gridCommandButton(c, s)
 		}
 		a.splitButton(c, s) // the panes' menu (paneview.go)
+		if !a.grid.enabled() {
+			a.gridButton(c)
+		}
 	})
 	if !live {
 		b.popup, b.focused = popupNone, false
@@ -164,7 +242,7 @@ func (a *App) commandBar(c *ui.Context, s *Session) {
 	}
 	b.focused = input.Focused()
 	history := historyKey(runtime.GOOS)
-	if a.historyOn() && (button || row.Shortcut(history.Mods, history.Key)) {
+	if barLive(s) && a.historyOn() && (button || row.Shortcut(history.Mods, history.Key)) {
 		if b.popup == popupHistory {
 			b.popup = popupNone
 		} else {
@@ -174,7 +252,9 @@ func (a *App) commandBar(c *ui.Context, s *Session) {
 			input.Focus() // the keys stay the bar's, for the picker
 		}
 	}
-	a.barPopover(c, s, row)
+	if barLive(s) {
+		a.barPopover(c, s, row)
+	}
 }
 
 // barCaret is where the caret is in text as a key comes: where the last
@@ -206,10 +286,18 @@ func (b *cmdBar) setBar(e barEdit, text string, caret int) {
 // barKey takes the keys of s's bar that type no text, before the bar
 // does: the popups' keys, and Enter, which sends the line.
 func (a *App) barKey(s *Session, k ui.TextKey) bool {
-	b := &s.bar
+	b := a.commandBarState(s)
 	text := k.Text()
 	caret := b.barCaret(text)
 	e := barEdit{text: text, set: k.SetText}
+	if !barLive(s) {
+		b.popup = popupNone
+		if k.Key == ui.KeyEnter && k.Mods == 0 {
+			a.sendBar(s, e)
+			return true
+		}
+		return k.Mods == 0 && (k.Key == ui.KeyTab || k.Key == ui.KeyEscape)
+	}
 	if b.popup != popupNone && !a.popupOn(b.popup) {
 		b.popup = popupNone
 	}
@@ -236,17 +324,23 @@ func (a *App) barKey(s *Session, k ui.TextKey) bool {
 // sendBar sends the bar's line to s's shell, the shell of its focused
 // pane, with a carriage return, as Enter typed in the terminal, and keeps
 // it in the host's history, without the blanks around it; the bar is
-// emptied. It sends to s only, whatever the window's send target is: the
-// target (sendtarget.go) is the Commands tab's and its command editor's,
-// so that a target of All sessions set there never makes Enter here run
-// on every server.
+// emptied. The grid's explicit command-bar target can instead send once
+// per visible session. The Commands tab's target (sendtarget.go) stays
+// independent and never changes what Enter here does.
 func (a *App) sendBar(s *Session, e barEdit) {
-	if !barLive(s) {
+	if !a.commandBarLive(s) {
 		return
 	}
-	s.bar.popup = popupNone
-	a.sendLine(s, e.text, true)
-	s.bar.setBar(e, "", 0)
+	b := a.commandBarState(s)
+	b.popup = popupNone
+	if a.grid.shown() && a.grid.commandAll {
+		for _, target := range a.gridCommandTargets() {
+			a.sendLine(target, e.text, true)
+		}
+	} else {
+		a.sendLine(s, e.text, true)
+	}
+	b.setBar(e, "", 0)
 }
 
 // sendLine sends line to s's shell as typed in the terminal, through the

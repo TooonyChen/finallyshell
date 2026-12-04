@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"runtime"
+	"slices"
 	"sync"
 
 	"finallyshell/internal/config"
@@ -399,6 +400,65 @@ func (a *App) keepProxySecret(h *config.Host, remember, unread bool) {
 	}
 }
 
+type passwordRequest struct {
+	tab    *Session // the destination, when the request uses an existing row
+	resume func()
+}
+
+// A window has one password dialog. A credential read that finishes while
+// it is in use must resume its own connection when the dialog is available.
+func (a *App) deferPasswordPrompt(tab *Session, resume func()) bool {
+	if !a.pwOpen && a.pwCancel == nil {
+		return false
+	}
+	a.pwQueue = append(a.pwQueue, passwordRequest{tab, resume})
+	return true
+}
+
+func (a *App) resumePasswordPrompts() {
+	a.cancelMissingGridHost()
+	for !a.pwOpen && a.pwCancel == nil && len(a.pwQueue) > 0 {
+		q := a.pwQueue[0]
+		a.pwQueue = slices.Delete(a.pwQueue, 0, 1)
+		q.resume()
+	}
+}
+
+func (a *App) clearPasswordPrompt() {
+	a.pwOpen, a.pwText, a.pwNeed, a.pwThen, a.pwCancel, a.pwErr = false, "", nil, nil, nil, nil
+	a.pwTab, a.pwGridHost = nil, nil
+}
+
+func (a *App) cancelMissingGridHost() bool {
+	if a.pwGridHost == nil || a.gridHostAvailable(a.pwGridHost) {
+		return false
+	}
+	a.closeSession(a.pwTab)
+	return true
+}
+
+func (a *App) forgetPasswordRequests(tab *Session) {
+	if a.pwTab == tab {
+		a.clearPasswordPrompt()
+	}
+	a.pwQueue = slices.DeleteFunc(a.pwQueue, func(q passwordRequest) bool { return q.tab == tab })
+}
+
+// A dismissal runs the cancellation callback after releasing the dialog.
+func (a *App) passwordCancelled() {
+	if a.pwOpen || a.pwNeed == nil {
+		return
+	}
+	cancel := a.pwCancel
+	a.clearPasswordPrompt()
+	if cancel != nil {
+		cancel()
+	}
+	if len(a.pwQueue) > 0 {
+		a.redraw()
+	}
+}
+
 // passwordEntered keeps what the prompt was given, for this run, and
 // goes on with what asked for it, which may ask for the next one. With
 // "Remember password" it is stored once a connection logs in with it
@@ -407,7 +467,7 @@ func (a *App) keepProxySecret(h *config.Host, remember, unread bool) {
 // deleted now.
 func (a *App) passwordEntered() {
 	need := a.pwNeed
-	if need == nil {
+	if need == nil || a.cancelMissingGridHost() {
 		return
 	}
 	if setRemember(need.host, a.pwRemember) {
@@ -426,9 +486,12 @@ func (a *App) passwordEntered() {
 		a.secrets.untried[need.key] = a.pwText
 	}
 	then := a.pwThen
-	a.pwOpen, a.pwText, a.pwNeed, a.pwThen, a.pwCancel, a.pwErr = false, "", nil, nil, nil, nil
+	a.clearPasswordPrompt()
 	if then != nil {
 		then()
+	}
+	if len(a.pwQueue) > 0 {
+		a.redraw()
 	}
 }
 
@@ -454,7 +517,7 @@ func (a *App) loggedIn(h *config.Host) {
 // it logs in, with "Remember password".
 func (a *App) loginFailed(s *Session, err error) {
 	h := s.Host
-	if h == nil || a.pwOpen || !a.isOpen(s) {
+	if h == nil || a.pwOpen || a.pwCancel != nil || !a.isOpen(s) {
 		return
 	}
 	need := a.refusedSecret(h, err)
@@ -465,6 +528,7 @@ func (a *App) loginFailed(s *Session, err error) {
 	a.forgetSecret(need)
 	a.secrets.markRead(need.store) // what the store has is wrong
 	a.askSecret(need, func() { a.reconnect(s) })
+	a.pwTab = s
 	a.pwErr = err
 }
 

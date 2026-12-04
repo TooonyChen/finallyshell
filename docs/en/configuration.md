@@ -244,6 +244,10 @@ Details of each option are in [features.md](features.md): see
 [Command editor](features.md#command-editor) and
 [Layout and split dividers](features.md#layout-and-split-dividers).
 
+The [session grid](features.md#session-grid), including proportions, pinned
+titles, focus mode and command-bar broadcast scope, is temporary state
+per main window. It adds no settings keys and is not synced.
+
 ## Sync
 
 The Sync page of the options (see [Sync](features.md#sync)) is the `sync`
