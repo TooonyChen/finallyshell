@@ -191,7 +191,10 @@ default.
 | `termLineHeight` | Line height as a multiple of the font's, 0.8 to 2. | 1 |
 | `termFontWeight` | Font weight: 300, 400, 500, 600 or 700. | 400 |
 | `termNoLigatures` | `true` turns ligatures off. | Ligatures on. |
-| `termTheme` | Ghostty color scheme name. | Tomorrow Night |
+| `termTheme` | Ghostty color scheme name when following appearance is off. | Tomorrow Night |
+| `termFollowAppearance` | `true` switches terminal colors with the window's light or dark appearance. | Off. |
+| `termLightTheme` | Ghostty scheme for light windows when following appearance is on. | Tomorrow |
+| `termDarkTheme` | Ghostty scheme for dark windows when following appearance is on. | Tomorrow Night |
 | `termBackground` | File name of the background image copy. | No image. |
 | `termBackgroundFit` | `contain` or `tile`. | Cover. |
 | `termBackgroundOpacity` | Image opacity in percent, 5 to 100. | 30 |

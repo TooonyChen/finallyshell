@@ -1503,11 +1503,21 @@ Color scheme:
 - The search box filters by name. Each row shows the background color and
   a few colors as a sample, and the 16 ANSI colors are shown under the
   preview.
-- The default is Tomorrow Night. If the theme file goes missing, the
-  default is used.
-- The same scheme shows in the light and the dark appearance of the app
-  (Options › General › Appearance): there is a single choice, set as both
-  the plugin's `Theme` and its `DarkTheme`.
+- By default, the same scheme shows in both appearances; its default is
+  Tomorrow Night.
+- Enable **Follow interface appearance** to choose a **Light appearance
+  scheme** and a **Dark appearance scheme** separately. Select which one
+  to edit, then use the search, list and preview. Their defaults are
+  Tomorrow and Tomorrow Night. A missing theme falls back to the default
+  for that appearance.
+- Terminal colors and backgrounds switch with the window's appearance,
+  including terminals already open and split panes. Set **General ›
+  Appearance** to **System** to follow system changes, or to **Light** or
+  **Dark** for a fixed appearance. Editing the other appearance's scheme
+  previews it without changing the window.
+- Turning following off restores the previous fixed scheme and keeps
+  both appearance choices for later. **Restore defaults** resets all color
+  choices and turns following off. These settings are synced.
 
 Background image:
 
@@ -1543,6 +1553,7 @@ usual.
 
 In `settings.json` these are `termFontFamily`, `termFontSize`,
 `termLineHeight`, `termFontWeight`, `termNoLigatures`, `termTheme`,
+`termFollowAppearance`, `termLightTheme`, `termDarkTheme`,
 `termBackground` (the file name of the copy), `termBackgroundFit`
 (`contain` or `tile`; missing means cover) and `termBackgroundOpacity`
 (percent). A missing key means the default.
@@ -2423,7 +2434,8 @@ file icon theme page under [File icon themes](#file-icon-themes).
   system's light or dark appearance, also when it changes while the app
   runs. Light and Dark force it. Every window switches at once, native
   title bars included, and the app starts in the saved appearance. The
-  terminal keeps its color scheme in both. Saved as `appearance`.
+  terminal can follow these changes when Follow interface appearance is
+  enabled under Terminal › Color scheme. Saved as `appearance`.
 - Select new tabs automatically (on by default): switch to a new
   connection once it opens. When off, new sessions open in the background
   and the current session stays selected; if no session is selected, the

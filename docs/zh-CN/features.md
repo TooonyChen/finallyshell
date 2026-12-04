@@ -574,8 +574,10 @@ Ctrl+Shift+Enter（macOS 是 Cmd+Enter）隐藏左边栏和下面的文件面板
 
 - Ghostty 自带的几百个主题（`terminal.GhosttyThemes()`），也包括 Ghostty 主题目录里用户自己的。
 - 搜索框按名称过滤。每行带背景色和几种颜色的小样，预览下面是 16 种 ANSI 颜色。
-- 默认 Tomorrow Night。主题文件不见了时用默认的。
-- 应用的浅色和深色外观（选项 › 常规 › 外观）用同一个配色，所以只有一个选择，同时设给插件的 `Theme` 和 `DarkTheme`。
+- 默认在浅色和深色界面下使用同一个配色，默认配色为 Tomorrow Night。
+- 开启“跟随界面外观”后，可以分别设置“浅色界面配色”和“深色界面配色”。选中要编辑的一项，再使用搜索、列表和预览。两项默认分别为 Tomorrow 和 Tomorrow Night；主题文件不见了时回退到对应外观的默认配色。
+- 终端颜色和背景随所在窗口的外观切换，包括已打开的终端和分屏。“常规 › 外观”设为“跟随系统”时随系统切换，设为“浅色”或“深色”时使用对应配色。编辑另一种外观的配色只改变预览，不改变窗口外观。
+- 关闭跟随会恢复之前的固定配色，并保留两套配色供下次开启使用。“恢复默认”重置所有配色选择并关闭跟随。这些设置参与同步。
 
 背景图片：
 
@@ -588,7 +590,7 @@ Ctrl+Shift+Enter（macOS 是 Cmd+Enter）隐藏左边栏和下面的文件面板
 
 怎样画：终端都用 `Transparent: true` 创建，应用自己在终端下面画背景：先是配色的背景色，再画图片，再盖一层 (1 − 不透明度) 的背景色，所以文字一直在配色背景上。程序自己设的背景色（OSC 11、单元格背景）照常画。
 
-在 `settings.json` 里是 `termFontFamily`、`termFontSize`、`termLineHeight`、`termFontWeight`、`termNoLigatures`、`termTheme`、`termBackground`（副本的文件名）、`termBackgroundFit`（`contain` 或 `tile`；没有是铺满）、`termBackgroundOpacity`（百分比）。没有就是默认值。
+在 `settings.json` 里是 `termFontFamily`、`termFontSize`、`termLineHeight`、`termFontWeight`、`termNoLigatures`、`termTheme`、`termFollowAppearance`、`termLightTheme`、`termDarkTheme`、`termBackground`（副本的文件名）、`termBackgroundFit`（`contain` 或 `tile`；没有是铺满）、`termBackgroundOpacity`（百分比）。没有就是默认值。
 
 ## 文件面板
 
@@ -913,7 +915,7 @@ SFTP 每个文件都要来回好几次，传大量小文件的文件夹很慢。
 ### 常规
 
 - 界面语言：跟随系统、English 或简体中文。
-- 外观：跟随系统（默认）、浅色或深色。跟随系统时按系统的浅色或深色外观显示，应用运行中系统切换了也跟着变；浅色、深色则固定。所有窗口立刻切换，包括系统标题栏，下次启动也用保存的外观。终端在两种外观下都保持自己的配色。保存为 `appearance`。
+- 外观：跟随系统（默认）、浅色或深色。跟随系统时按系统的浅色或深色外观显示，应用运行中系统切换了也跟着变；浅色、深色则固定。所有窗口立刻切换，包括系统标题栏，下次启动也用保存的外观。在“终端 › 配色”开启“跟随界面外观”后，终端配色也会切换。保存为 `appearance`。
 - 自动选中标签（默认开）：新连接打开后切换过去。关掉后新会话在后台打开，当前会话保持选中；没有选中的会话时仍然选中新的。
 - 关闭时最小化到托盘（默认关）：点主窗口的关闭按钮时隐藏到托盘图标（macOS 是菜单栏）。图标菜单里有“显示主窗口”“检查更新…”和“退出”。Windows 上左键单击图标也能显示窗口，macOS 上点 Dock 图标也能显示。系统没有托盘时（Linux 没装 `libayatana-appindicator3`）按没开这一项处理。
 - 关闭窗口前确认（默认开）：有会话已连接或正在连接时，关闭主窗口或退出（托盘菜单、macOS 的 Cmd+Q）之前用系统的消息框问一次。同时开了托盘：关闭按钮直接隐藏，不问；“退出”才问。

@@ -154,7 +154,10 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `termLineHeight` | 行高，字体本身行高的倍数，0.8 到 2。 | 1 |
 | `termFontWeight` | 粗细：300、400、500、600 或 700。 | 400 |
 | `termNoLigatures` | `true` 时关掉连字。 | 开启连字。 |
-| `termTheme` | Ghostty 配色的名称。 | Tomorrow Night |
+| `termTheme` | 关闭跟随界面外观时使用的 Ghostty 配色名称。 | Tomorrow Night |
+| `termFollowAppearance` | `true` 时终端配色随窗口的浅色或深色外观切换。 | 关。 |
+| `termLightTheme` | 开启跟随界面外观时浅色窗口使用的 Ghostty 配色。 | Tomorrow |
+| `termDarkTheme` | 开启跟随界面外观时深色窗口使用的 Ghostty 配色。 | Tomorrow Night |
 | `termBackground` | 背景图片副本的文件名。 | 没有图片。 |
 | `termBackgroundFit` | `contain` 或 `tile`。 | 铺满。 |
 | `termBackgroundOpacity` | 图片的不透明度（百分比），5 到 100。 | 30 |
