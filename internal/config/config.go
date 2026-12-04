@@ -195,6 +195,13 @@ type Settings struct {
 	// TermTheme is the color scheme, the name of a theme of Ghostty's: ""
 	// for DefaultTermTheme.
 	TermTheme string `json:"termTheme,omitempty"`
+	// TermFollowAppearance chooses separate schemes for light and dark
+	// windows. TermTheme remains the choice when this is off.
+	TermFollowAppearance bool `json:"termFollowAppearance,omitempty"`
+	// TermLightTheme and TermDarkTheme are Ghostty scheme names when
+	// following the window: "" for DefaultTermLightTheme and DefaultTermTheme.
+	TermLightTheme string `json:"termLightTheme,omitempty"`
+	TermDarkTheme  string `json:"termDarkTheme,omitempty"`
 	// TermBackground is the background image: the file name of the app's
 	// copy of it, in Dir(); "" for none.
 	TermBackground string `json:"termBackground,omitempty"`
@@ -398,6 +405,7 @@ const (
 	DefaultTermFontFamily    = "JetBrains Mono, Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"
 	DefaultTermFontSize      = 13.5
 	DefaultTermTheme         = "Tomorrow Night"
+	DefaultTermLightTheme    = "Tomorrow"
 	DefaultBackgroundOpacity = 30
 )
 

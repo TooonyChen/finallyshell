@@ -90,6 +90,7 @@ var (
 		"shortcuts", "optionAsAlt",
 		"termBackspace", "termDelete", "termEncoding",
 		"termFontFamily", "termFontSize", "termLineHeight", "termFontWeight", "termNoLigatures", "termTheme",
+		"termFollowAppearance", "termLightTheme", "termDarkTheme",
 		"termBackgroundFit", "termBackgroundOpacity",
 		"keepManagerOpen",
 		"fileIconTheme", // only the themes every copy has: see portable

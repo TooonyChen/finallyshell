@@ -231,13 +231,14 @@ type App struct {
 	passwords map[string]string // by host ID: what the host logs in with, this run
 	secrets   secretStore       // the system's credential store (secrets.go)
 
-	sideWidth   float32
-	monitorPct  float32
-	terminalPct float32
-	treeWidth   float32
-	termFont    terminal.Font
-	termTheme   *terminal.Theme
-	look        appearance // the rest of the terminal's look
+	sideWidth     float32
+	monitorPct    float32
+	terminalPct   float32
+	treeWidth     float32
+	termFont      terminal.Font
+	termTheme     *terminal.Theme
+	termDarkTheme *terminal.Theme
+	look          appearance // the rest of the terminal's look
 
 	// layout is where the server monitor, the session list and the
 	// bottom panel are (layout.go, layoutview.go). rightWidth is the
