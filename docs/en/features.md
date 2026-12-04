@@ -34,6 +34,7 @@ supported. [configuration.md](configuration.md) covers the files on disk;
   - [Find](#find)
   - [Full screen](#full-screen)
   - [Splits](#splits)
+  - [Session grid](#session-grid)
   - [Command bar](#command-bar)
   - [Appearance: font, color scheme, background image](#appearance-font-color-scheme-background-image)
 - [File panel](#file-panel)
@@ -1391,6 +1392,82 @@ connection, a new channel on it: no new login. A pane of a
   name (▦ 3).
 - Nothing about panes is saved: a session opens with one pane.
 
+### Session grid
+
+Use the grid icon beside the command bar's Split button, or **Session
+grid** in the session list's context menu, to view independent SSH and
+local sessions together. Choose side by side, top and bottom, or 4/6/8
+cells (2 × 2, 2 × 3, 2 × 4). **Rotate layout** also gives 3 × 2 and 4 × 2.
+The existing [same-session splits](#splits) still work inside each cell.
+
+![Four sessions with compact titles and a shared command bar](../screenshots/session-grid-en.png)
+
+- The first layout takes the current session, then other open sessions
+  in list order. Expanding retains cells and leaves new ones empty.
+  Shrinking, replacing or removing a cell, and **Close session grid**,
+  retain live connections, output, panes and file state in the list.
+  The cell's × removes its view; closing the session still uses the
+  session list's close action. Pending credential placeholders are
+  canceled when their destination is abandoned.
+- Drag a session row or floating cell title into a cell. A member moved
+  to another cell swaps places; an outside session replaces the view
+  without disconnecting its predecessor. The chooser lists open
+  sessions and saved hosts in nested connection folders, in their saved
+  order; ungrouped hosts appear at the root. Both the chooser and list
+  use blue **Cell N** badges, while a check marks the chooser's current
+  session. A session occupies at most one cell per window.
+- Selecting a list member selects its cell. Selecting an outside session
+  or a new tab temporarily shows it alone; **Return to session grid**
+  restores the cells. Moving a session to another window releases its
+  old cell and retains the session using the existing window workflow.
+- The blue border marks the current cell; files, monitoring and commands
+  follow it. Directional focus keys move within its panes first, then
+  across cells at the edge. Keyboard input follows actual terminal focus;
+  selecting an empty cell releases the previous terminal's input focus.
+  Next/previous-tab keys from an empty cell start at the first/last
+  session and skip panel rows.
+- Titles are hidden by default. Hover near either upper corner for
+  floating name, status and zoom/replace/remove controls; this overlay
+  does not resize the terminal or select the cell. Clicking its title
+  selects and focuses that terminal. Controls stay visible while a menu
+  or title drag is active, leaving the middle for the pane grip and
+  giving the find bar priority. **Session grid settings**, the gear
+  beside focus mode, offers **Pin cell titles** and current-cell actions.
+- Drag dividers to resize, double-click to equalize, or use **Equalize
+  cells** to reset all proportions; column divisions align across rows.
+  Enlarge one cell and restore it, or hide sidebars and panels for focus
+  mode. Restoring panels retains layout settings; the bottom-panel
+  shortcut does not change hidden settings in focus mode. Switching the
+  left page exits focus mode. Full screen and focus mode keep the keys
+  for visible inner panes working even over a maximized bottom panel.
+
+The shared command bar keeps its height for empty, disconnected and
+credential-pending cells. Its target defaults to **Current session**;
+explicitly choose **All visible grid sessions** to send Enter once to
+each visible connected session's focused pane, recording each history.
+The target count excludes empty/disconnected cells, outside sessions
+and other windows. An enlarged cell is the only broadcast target;
+temporary single-session viewing sends to that session alone. A hidden
+grid under a maximized panel is not a broadcast target. Direct terminal
+typing and the Commands tab's send target remain independent.
+
+Broadcast input also works from an empty/disconnected cell if another
+visible cell is connected. History and completion still use the selected
+connected session and are disabled without one. Closing the grid resets
+the command-bar target.
+
+Saved-host connections use the normal credential flow, reserving a
+placeholder for the chosen cell and host. Prompts are queued within each
+window. Replacing/removing that destination, shrinking the layout,
+canceling, closing the tab or deleting the host cancels its pending
+request. Late credentials cannot revive a closed tab, replace an
+unrelated session or steal a newer selection's focus.
+
+The grid, pinned-title preference and broadcast scope belong to the
+current window only; they are neither saved across restarts nor synced.
+
+![Eight cells with sidebars and panels hidden](../screenshots/session-grid-focus-en.png)
+
 ### Command bar
 
 Under the terminal is a one-line command bar, as FinalShell's command
@@ -1449,10 +1526,11 @@ and lists its keys (see [Terminal › Command bar](#terminal--command-bar)).
   the commands of the server's `~/.bash_history` and `~/.zsh_history`,
   read over SFTP once per connection, so commands typed in the terminal
   show up too (bash writes its history file when the shell exits).
-- Enter sends to this session only, to its focused pane while it is
-  split, whatever the Commands tab's "Send to" is set to, and never asks
-  first. A command for several sessions is sent from the
-  [Commands tab](#commands-tab) or its [command editor](#command-editor).
+- Enter defaults to this session's focused pane, independently of the
+  Commands tab's "Send to". A [session grid](#session-grid) offers an
+  explicit **All visible grid sessions** target. The
+  [Commands tab](#commands-tab) and its [command editor](#command-editor)
+  keep their own target for sending to several sessions.
 - The Split button, after "History" (an icon of a square split in two),
   opens the panes' menu above the bar: Split right, Split down, Zoom
   this pane, Equalize panes, Move pane and Close this pane, with their
@@ -1462,8 +1540,9 @@ and lists its keys (see [Terminal › Command bar](#terminal--command-bar)).
 - Esc closes the popup; Esc again gives the keyboard back to the
   terminal. "Focus command bar" (Ctrl+Shift+L, Cmd+Shift+L on macOS)
   moves the keyboard to the bar and back.
-- New tabs show no bar. In a session that is connecting or disconnected,
-  the bar is shown disabled.
+- Ordinary new tabs show no bar. Connecting/disconnected sessions show
+  it disabled. A visible session grid always retains one bar, including
+  empty and pending cells; broadcast is enabled if it has live targets.
 
 Commands you send often can be kept as buttons in the
 [Commands tab](#commands-tab).

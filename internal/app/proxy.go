@@ -165,6 +165,7 @@ func (a *App) missingSecret(h *config.Host) *secretNeed {
 // entered (passwordEntered).
 func (a *App) askSecret(need *secretNeed, then func()) {
 	a.pwOpen, a.pwNeed, a.pwThen, a.pwCancel, a.pwText = true, need, then, nil, ""
+	a.pwTab, a.pwGridHost = nil, nil
 	a.pwRemember, a.pwErr = need.host.RemembersPassword(), nil
 	a.checkSecrets()
 }

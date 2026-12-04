@@ -1112,5 +1112,77 @@
   "errAgentRefused": "服务器拒绝了 agent 里的所有私钥",
   "errAgentSign": "SSH Agent 没有签名（被拒绝或出错）：{error}",
   "connectSelected": "连接所选",
-  "connectSelectedBody": "为每个选中的连接打开会话？"
+  "connectSelectedBody": "为每个选中的连接打开会话？",
+  "gridTitle": "多会话分屏",
+  "gridSettings": "会话分屏设置",
+  "gridHorizontal": "左右二分",
+  "gridVertical": "上下二分",
+  "gridFour": "四分（2 × 2）",
+  "gridSix": "六分（2 × 3）",
+  "gridEight": "八分（2 × 4）",
+  "gridRotate": "旋转布局",
+  "gridEqualize": "平均分配",
+  "gridSingle": "单独查看当前会话",
+  "gridReturn": "返回分屏",
+  "gridExit": "关闭会话分屏",
+  "gridFocusMode": "专注模式",
+  "gridShowPanels": "显示侧栏和面板",
+  "gridChoose": "选择会话",
+  "gridExisting": "已有会话",
+  "gridNewConnection": "连接到已保存主机",
+  "gridEmpty": "拖入会话到此处",
+  "gridEmptyNote": "也可以选择已有会话或已保存连接",
+  "gridReplace": "选择或替换会话",
+  "gridRemove": "移出分屏视图",
+  "gridZoom": "放大此格",
+  "gridRestore": "还原分屏",
+  "gridAdd": "放入分屏格",
+  "gridPending": "等待连接凭据…",
+  "gridNoSessions": "此窗口没有其他会话",
+  "gridHint": "面板和命令跟随选中的格子",
+  "gridCell": "第 {number} 格",
+  "gridCellBadge": "格 {number}",
+  "gridInCell": "显示在第 {number} 格",
+  "gridCommandTarget": "发送到：{name}",
+  "gridPinTitles": "固定显示格子标题",
+  "gridNoSavedHosts": "此文件夹没有已保存连接",
+  "gridCommandCurrent": "当前会话",
+  "gridCommandAll": "当前全部分屏会话",
+  "gridCommandAllCount": "当前全部分屏会话（{number}）",
+  "gridCommandScope": "命令输入栏发送目标",
+  "@gridCellBadge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@gridCell": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@gridInCell": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@gridCommandTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@gridCommandAllCount": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  }
 }
