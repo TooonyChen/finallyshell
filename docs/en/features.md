@@ -1755,6 +1755,20 @@ chosen in the table. When the current folder, or one it is in, is
 renamed, the panel follows it to its new path; when it is deleted, the
 panel goes to the folder it was in.
 
+### Customizing the context menus
+
+Open **Options › File manager › Context menus**. Drag an action to
+change its position, or open its row's context menu and choose **Move up**
+or **Move down**. Clear the check box to hide the action. Each row shows
+whether the action appears in the file list, the folder tree, or both.
+The two context menus share the saved order and visibility settings.
+
+Use **Add separator** to add a divider and the divider's context menu to
+remove it. Dividers appear only between visible actions. Changes take
+effect immediately and are saved on this device. **Restore defaults**
+restores the built-in order and visibility. Toolbar menus and keyboard
+shortcuts are available as before.
+
 ### Moving by dragging
 
 Drag a row of the file table onto a folder to move it there on the

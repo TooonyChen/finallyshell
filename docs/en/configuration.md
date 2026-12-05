@@ -197,6 +197,8 @@ default.
 | `termBackgroundOpacity` | Image opacity in percent, 5 to 100. | 30 |
 | `keepManagerOpen` | `true` keeps the connection manager open after connecting. | It closes. |
 | `fileIconTheme` | `minimal`, `bundled:seti`, or `<publisher>.<name>/<theme ID>`. | Material Icon Theme |
+| `sftpMenuOrder` | Order of action IDs and `-` separators in the SFTP file list and folder tree context menus. | built-in order |
+| `sftpMenuHidden` | Action IDs hidden from both SFTP context menus. | none |
 | `sftpQuickDelete` | Show Fast Delete (rm) in the file panel's context menus. Stays on this device. | off |
 | `noConfirmSftpQuickDelete` | Start Fast Delete immediately when choosing its menu item. Stays on this device. | off (ask first) |
 | `filePathBreadcrumbs` | `true` shows breadcrumb navigation in the file panel's path bar. | Path input. |
@@ -268,7 +270,8 @@ local: `sidebarWidth`, `monitorPercent`, `terminalPercent`, `treeWidth`,
 `bottomPanelSlot`, `commandEditorShown`,
 `commandEditorWidth`, `commandEditorPercent`, `commandEditorNoEnter`,
 `commandEditorClear`, `termBackground`, `localShell`, `sshAgent`, `downloadDir`,
-`askDownloadDir`, `sftpQuickDelete`, `noConfirmSftpQuickDelete`, `sync`,
+`askDownloadDir`, `sftpQuickDelete`, `noConfirmSftpQuickDelete`,
+`sftpMenuOrder`, `sftpMenuHidden`, `sync`,
 `geoLocations`, `geoLocationsV6`, `geoOnline`, `leftPanelPage` and
 `connectionTreeExpanded` (the left panel's page and the folders open are
 where this computer's window was left, as the pane sizes are), and a

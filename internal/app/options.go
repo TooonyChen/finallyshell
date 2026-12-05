@@ -32,6 +32,7 @@ const (
 	pageCommandBar = "terminal/commandbar"
 	pageFiles      = "files"
 	pageFileIcons  = "files/icons"
+	pageFileMenus  = "files/menus"
 	pageNetwork    = "network"
 	pageSync       = "sync"
 )
@@ -94,6 +95,10 @@ var optionPages = []optionPage{
 	{
 		id: pageFiles, title: locales.OptionsFileManager,
 		view: (*App).fileManagerPage,
+	},
+	{
+		id: pageFileMenus, parent: pageFiles, title: locales.OptionsSftpMenus,
+		view: (*App).fileMenusPage,
 	},
 	{
 		id: pageFileIcons, parent: pageFiles, title: locales.OptionsFileIcons,

@@ -239,6 +239,10 @@ type Settings struct {
 	// "<publisher>.<extension>/<theme>" for one installed from a VSIX or in
 	// an editor such as VS Code.
 	FileIconTheme string `json:"fileIconTheme,omitempty"`
+	// SFTPMenuOrder stores action IDs and separators for the file list and folder tree.
+	SFTPMenuOrder Names `json:"sftpMenuOrder,omitempty"`
+	// SFTPMenuHidden stores the action IDs omitted from those menus.
+	SFTPMenuHidden Names `json:"sftpMenuHidden,omitempty"`
 	// SFTPQuickDelete shows the opt-in Fast Delete (rm) menu item on this device.
 	SFTPQuickDelete bool `json:"sftpQuickDelete,omitempty"`
 	// NoConfirmSFTPQuickDelete starts fast deletion without a confirmation.

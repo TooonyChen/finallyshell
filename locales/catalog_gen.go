@@ -7820,6 +7820,96 @@ func (msgs Messages) OptionsFileManager() string {
 	return Catalog.Format(msgs.locale, "optionsFileManager", nil)
 }
 
+// OptionsSftpMenus says "Context menus"
+// in the language the app shows.
+func OptionsSftpMenus() string { return In(i18n.Locale()).OptionsSftpMenus() }
+
+// OptionsSftpMenus says "Context menus"
+// in the language of msgs.
+func (msgs Messages) OptionsSftpMenus() string {
+	return Catalog.Format(msgs.locale, "optionsSftpMenus", nil)
+}
+
+// SftpMenuFileList says "File list"
+// in the language the app shows.
+func SftpMenuFileList() string { return In(i18n.Locale()).SftpMenuFileList() }
+
+// SftpMenuFileList says "File list"
+// in the language of msgs.
+func (msgs Messages) SftpMenuFileList() string {
+	return Catalog.Format(msgs.locale, "sftpMenuFileList", nil)
+}
+
+// SftpMenuFolderTree says "Folder tree"
+// in the language the app shows.
+func SftpMenuFolderTree() string { return In(i18n.Locale()).SftpMenuFolderTree() }
+
+// SftpMenuFolderTree says "Folder tree"
+// in the language of msgs.
+func (msgs Messages) SftpMenuFolderTree() string {
+	return Catalog.Format(msgs.locale, "sftpMenuFolderTree", nil)
+}
+
+// SftpMenuBothPlaces says "File list and folder tree"
+// in the language the app shows.
+func SftpMenuBothPlaces() string { return In(i18n.Locale()).SftpMenuBothPlaces() }
+
+// SftpMenuBothPlaces says "File list and folder tree"
+// in the language of msgs.
+func (msgs Messages) SftpMenuBothPlaces() string {
+	return Catalog.Format(msgs.locale, "sftpMenuBothPlaces", nil)
+}
+
+// SftpMenuSeparator says "Separator"
+// in the language the app shows.
+func SftpMenuSeparator() string { return In(i18n.Locale()).SftpMenuSeparator() }
+
+// SftpMenuSeparator says "Separator"
+// in the language of msgs.
+func (msgs Messages) SftpMenuSeparator() string {
+	return Catalog.Format(msgs.locale, "sftpMenuSeparator", nil)
+}
+
+// SftpMenuAddSeparator says "Add separator"
+// in the language the app shows.
+func SftpMenuAddSeparator() string { return In(i18n.Locale()).SftpMenuAddSeparator() }
+
+// SftpMenuAddSeparator says "Add separator"
+// in the language of msgs.
+func (msgs Messages) SftpMenuAddSeparator() string {
+	return Catalog.Format(msgs.locale, "sftpMenuAddSeparator", nil)
+}
+
+// SftpMenuRemoveSeparator says "Remove separator"
+// in the language the app shows.
+func SftpMenuRemoveSeparator() string { return In(i18n.Locale()).SftpMenuRemoveSeparator() }
+
+// SftpMenuRemoveSeparator says "Remove separator"
+// in the language of msgs.
+func (msgs Messages) SftpMenuRemoveSeparator() string {
+	return Catalog.Format(msgs.locale, "sftpMenuRemoveSeparator", nil)
+}
+
+// SftpMenuMoveUp says "Move up"
+// in the language the app shows.
+func SftpMenuMoveUp() string { return In(i18n.Locale()).SftpMenuMoveUp() }
+
+// SftpMenuMoveUp says "Move up"
+// in the language of msgs.
+func (msgs Messages) SftpMenuMoveUp() string {
+	return Catalog.Format(msgs.locale, "sftpMenuMoveUp", nil)
+}
+
+// SftpMenuMoveDown says "Move down"
+// in the language the app shows.
+func SftpMenuMoveDown() string { return In(i18n.Locale()).SftpMenuMoveDown() }
+
+// SftpMenuMoveDown says "Move down"
+// in the language of msgs.
+func (msgs Messages) SftpMenuMoveDown() string {
+	return Catalog.Format(msgs.locale, "sftpMenuMoveDown", nil)
+}
+
 // OptionSftpQuickDelete says "Enable Fast Delete (rm)"
 // in the language the app shows.
 func OptionSftpQuickDelete() string { return In(i18n.Locale()).OptionSftpQuickDelete() }

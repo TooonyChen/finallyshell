@@ -287,7 +287,8 @@ type App struct {
 	fe fileEditor
 
 	// The options window's page.
-	optionsNav widgets.NavState
+	optionsNav      widgets.NavState
+	fileMenuOptions ui.ListState
 	// The Check of the SSH agent's address on the General page (agent.go).
 	agentOptionCheck agentCheck
 	// Quitting: asking whether to, or told to go ahead.
