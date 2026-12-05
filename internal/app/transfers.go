@@ -262,10 +262,6 @@ func (a *App) pickAndUpload(s *Session, dir string, folder bool) {
 	}()
 }
 
-func (a *App) pickAndDownload(s *Session, names []string) {
-	a.pickAndDownloadFrom(s, s.files.cwd, names, false)
-}
-
 func (a *App) pickAndDownloadFrom(s *Session, from string, names []string, archive bool) {
 	title, parent := locales.ChooseDownloadFolder(), a.here()
 	go func() {
