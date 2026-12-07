@@ -82,6 +82,12 @@ session tabs are vertical:
 - Bottom right: the Files, Transfers, Tunnels, Processes, Network and
   Commands tabs, which can also open in a tab of their own (see below).
 
+The current session and the selected connections on the main window's
+Connections page retain their accent background (blue by default) when
+you click the terminal, a search field or another control.
+
+![Sidebar selections before and after keeping the accent while another input has focus](../screenshots/sidebar-selection-en.png)
+
 The server monitor, the session list and the bottom panel can move to
 other places; the terminal stays in the middle. There are five places:
 the top and the bottom of a column on the terminal's left, the same in a

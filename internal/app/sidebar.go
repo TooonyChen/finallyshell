@@ -220,6 +220,8 @@ func (a *App) sessionPanel(c *ui.Context) {
 		// same row. a.active is the app's: closeSession and moveSessions
 		// keep it on the right row.
 		a.sessList.Selected = &a.active
+		// Keep the current session visible while typing elsewhere.
+		a.sessList.KeepAccent = true
 		a.sessList.Label = func(i int) string { return listLabel(a.sessions[i]) }
 		// The rows drag themselves, to reorder and to leave the window
 		// (sessiondrag.go), and choose their session as they are clicked.
