@@ -3,7 +3,7 @@ module finallyshell
 go 1.27.4
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v0.11.1
 	github.com/lionsoul2014/ip2region/binding/golang v0.0.0-20261028042204-6a276cc7c4f9
 	github.com/pkg/sftp v1.13.12
 	github.com/tdewolff/font v0.0.0-20261010204837-88a7f6b56918

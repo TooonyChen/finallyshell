@@ -1582,11 +1582,21 @@ Color scheme:
 - The search box filters by name. Each row shows the background color and
   a few colors as a sample, and the 16 ANSI colors are shown under the
   preview.
-- The default is Tomorrow Night. If the theme file goes missing, the
-  default is used.
-- The same scheme shows in the light and the dark appearance of the app
-  (Options › General › Appearance): there is a single choice, set as both
-  the plugin's `Theme` and its `DarkTheme`.
+- By default, the same scheme shows in both appearances; its default is
+  Tomorrow Night.
+- Enable **Follow interface appearance** to choose a **Light appearance
+  scheme** and a **Dark appearance scheme** separately. Select which one
+  to edit, then use the search, list and preview. Their defaults are
+  Tomorrow and Tomorrow Night. A missing theme falls back to the default
+  for that appearance.
+- Terminal colors and backgrounds switch with the window's appearance,
+  including terminals already open and split panes. Set **General ›
+  Appearance** to **System** to follow system changes, or to **Light** or
+  **Dark** for a fixed appearance. Editing the other appearance's scheme
+  previews it without changing the window.
+- Turning following off restores the previous fixed scheme and keeps
+  both appearance choices for later. **Restore defaults** resets all color
+  choices and turns following off. These settings are synced.
 
 Background image:
 
@@ -1622,6 +1632,7 @@ usual.
 
 In `settings.json` these are `termFontFamily`, `termFontSize`,
 `termLineHeight`, `termFontWeight`, `termNoLigatures`, `termTheme`,
+`termFollowAppearance`, `termLightTheme`, `termDarkTheme`,
 `termBackground` (the file name of the copy), `termBackgroundFit`
 (`contain` or `tile`; missing means cover) and `termBackgroundOpacity`
 (percent). A missing key means the default.
@@ -1834,6 +1845,20 @@ chosen in the table. When the current folder, or one it is in, is
 renamed, the panel follows it to its new path; when it is deleted, the
 panel goes to the folder it was in.
 
+### Customizing the context menus
+
+Open **Options › File manager › Context menus**. Drag an action to
+change its position, or open its row's context menu and choose **Move up**
+or **Move down**. Clear the check box to hide the action. Each row shows
+whether the action appears in the file list, the folder tree, or both.
+The two context menus share the saved order and visibility settings.
+
+Use **Add separator** to add a divider and the divider's context menu to
+remove it. Dividers appear only between visible actions. Changes take
+effect immediately and are saved on this device. **Restore defaults**
+restores the built-in order and visibility. Toolbar menus and keyboard
+shortcuts are available as before.
+
 ### Moving by dragging
 
 Drag a row of the file table onto a folder to move it there on the
@@ -1882,6 +1907,15 @@ options. "Download to…" in the context menu chooses a location instead.
 With "Ask where to save each download" checked on the Transfers page, the
 download button always asks for the location first with the system's
 folder chooser.
+
+A folder's files are sent or fetched up to 64 at a time, so a folder of
+many small files takes about as long as its bytes, not a wait for the
+server's answer per file: 2,000 small files over a link with a 30 ms
+round trip take about 3 seconds each way. A file that fits one request
+(32 KB) takes three round trips, and files of 1 MB or more, which already
+move many chunks at once, go at most 4 at a time. The first file that
+fails stops the others and is the error shown. A downloaded folder
+includes its empty folders.
 
 To paste remote files or folders into a local file manager, select them
 in the file table and choose **Copy**, or press Cmd+C
@@ -2502,7 +2536,8 @@ file icon theme page under [File icon themes](#file-icon-themes).
   system's light or dark appearance, also when it changes while the app
   runs. Light and Dark force it. Every window switches at once, native
   title bars included, and the app starts in the saved appearance. The
-  terminal keeps its color scheme in both. Saved as `appearance`.
+  terminal can follow these changes when Follow interface appearance is
+  enabled under Terminal › Color scheme. Saved as `appearance`.
 - Select new tabs automatically (on by default): switch to a new
   connection once it opens. When off, new sessions open in the background
   and the current session stays selected; if no session is selected, the

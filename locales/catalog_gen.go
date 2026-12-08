@@ -4044,6 +4044,46 @@ func (msgs Messages) ThemeDefault() string {
 	return Catalog.Format(msgs.locale, "themeDefault", nil)
 }
 
+// TermFollowAppearance says "Follow interface appearance"
+// in the language the app shows.
+func TermFollowAppearance() string { return In(i18n.Locale()).TermFollowAppearance() }
+
+// TermFollowAppearance says "Follow interface appearance"
+// in the language of msgs.
+func (msgs Messages) TermFollowAppearance() string {
+	return Catalog.Format(msgs.locale, "termFollowAppearance", nil)
+}
+
+// TermLightTheme says "Light appearance scheme"
+// in the language the app shows.
+func TermLightTheme() string { return In(i18n.Locale()).TermLightTheme() }
+
+// TermLightTheme says "Light appearance scheme"
+// in the language of msgs.
+func (msgs Messages) TermLightTheme() string {
+	return Catalog.Format(msgs.locale, "termLightTheme", nil)
+}
+
+// TermDarkTheme says "Dark appearance scheme"
+// in the language the app shows.
+func TermDarkTheme() string { return In(i18n.Locale()).TermDarkTheme() }
+
+// TermDarkTheme says "Dark appearance scheme"
+// in the language of msgs.
+func (msgs Messages) TermDarkTheme() string {
+	return Catalog.Format(msgs.locale, "termDarkTheme", nil)
+}
+
+// TermFollowAppearanceNote says "Choose a scheme for each appearance. The search and preview edit the selected scheme. To follow the system, set Gener…"
+// in the language the app shows.
+func TermFollowAppearanceNote() string { return In(i18n.Locale()).TermFollowAppearanceNote() }
+
+// TermFollowAppearanceNote says "Choose a scheme for each appearance. The search and preview edit the selected scheme. To follow the system, set Gener…"
+// in the language of msgs.
+func (msgs Messages) TermFollowAppearanceNote() string {
+	return Catalog.Format(msgs.locale, "termFollowAppearanceNote", nil)
+}
+
 // ThemesSource says "The color schemes that Ghostty ships, and your own in Ghostty's themes folder."
 // in the language the app shows.
 func ThemesSource() string { return In(i18n.Locale()).ThemesSource() }
@@ -4296,11 +4336,11 @@ func (msgs Messages) AppearanceDark() string {
 	return Catalog.Format(msgs.locale, "appearanceDark", nil)
 }
 
-// AppearanceNote says "System follows your computer's light or dark appearance. The terminal keeps its own color scheme (Terminal › Color …"
+// AppearanceNote says "System follows your computer's light or dark appearance. Enable Follow interface appearance under Terminal › Color …"
 // in the language the app shows.
 func AppearanceNote() string { return In(i18n.Locale()).AppearanceNote() }
 
-// AppearanceNote says "System follows your computer's light or dark appearance. The terminal keeps its own color scheme (Terminal › Color …"
+// AppearanceNote says "System follows your computer's light or dark appearance. Enable Follow interface appearance under Terminal › Color …"
 // in the language of msgs.
 func (msgs Messages) AppearanceNote() string {
 	return Catalog.Format(msgs.locale, "appearanceNote", nil)
@@ -7818,6 +7858,96 @@ func OptionsFileManager() string { return In(i18n.Locale()).OptionsFileManager()
 // in the language of msgs.
 func (msgs Messages) OptionsFileManager() string {
 	return Catalog.Format(msgs.locale, "optionsFileManager", nil)
+}
+
+// OptionsSftpMenus says "Context menus"
+// in the language the app shows.
+func OptionsSftpMenus() string { return In(i18n.Locale()).OptionsSftpMenus() }
+
+// OptionsSftpMenus says "Context menus"
+// in the language of msgs.
+func (msgs Messages) OptionsSftpMenus() string {
+	return Catalog.Format(msgs.locale, "optionsSftpMenus", nil)
+}
+
+// SftpMenuFileList says "File list"
+// in the language the app shows.
+func SftpMenuFileList() string { return In(i18n.Locale()).SftpMenuFileList() }
+
+// SftpMenuFileList says "File list"
+// in the language of msgs.
+func (msgs Messages) SftpMenuFileList() string {
+	return Catalog.Format(msgs.locale, "sftpMenuFileList", nil)
+}
+
+// SftpMenuFolderTree says "Folder tree"
+// in the language the app shows.
+func SftpMenuFolderTree() string { return In(i18n.Locale()).SftpMenuFolderTree() }
+
+// SftpMenuFolderTree says "Folder tree"
+// in the language of msgs.
+func (msgs Messages) SftpMenuFolderTree() string {
+	return Catalog.Format(msgs.locale, "sftpMenuFolderTree", nil)
+}
+
+// SftpMenuBothPlaces says "File list and folder tree"
+// in the language the app shows.
+func SftpMenuBothPlaces() string { return In(i18n.Locale()).SftpMenuBothPlaces() }
+
+// SftpMenuBothPlaces says "File list and folder tree"
+// in the language of msgs.
+func (msgs Messages) SftpMenuBothPlaces() string {
+	return Catalog.Format(msgs.locale, "sftpMenuBothPlaces", nil)
+}
+
+// SftpMenuSeparator says "Separator"
+// in the language the app shows.
+func SftpMenuSeparator() string { return In(i18n.Locale()).SftpMenuSeparator() }
+
+// SftpMenuSeparator says "Separator"
+// in the language of msgs.
+func (msgs Messages) SftpMenuSeparator() string {
+	return Catalog.Format(msgs.locale, "sftpMenuSeparator", nil)
+}
+
+// SftpMenuAddSeparator says "Add separator"
+// in the language the app shows.
+func SftpMenuAddSeparator() string { return In(i18n.Locale()).SftpMenuAddSeparator() }
+
+// SftpMenuAddSeparator says "Add separator"
+// in the language of msgs.
+func (msgs Messages) SftpMenuAddSeparator() string {
+	return Catalog.Format(msgs.locale, "sftpMenuAddSeparator", nil)
+}
+
+// SftpMenuRemoveSeparator says "Remove separator"
+// in the language the app shows.
+func SftpMenuRemoveSeparator() string { return In(i18n.Locale()).SftpMenuRemoveSeparator() }
+
+// SftpMenuRemoveSeparator says "Remove separator"
+// in the language of msgs.
+func (msgs Messages) SftpMenuRemoveSeparator() string {
+	return Catalog.Format(msgs.locale, "sftpMenuRemoveSeparator", nil)
+}
+
+// SftpMenuMoveUp says "Move up"
+// in the language the app shows.
+func SftpMenuMoveUp() string { return In(i18n.Locale()).SftpMenuMoveUp() }
+
+// SftpMenuMoveUp says "Move up"
+// in the language of msgs.
+func (msgs Messages) SftpMenuMoveUp() string {
+	return Catalog.Format(msgs.locale, "sftpMenuMoveUp", nil)
+}
+
+// SftpMenuMoveDown says "Move down"
+// in the language the app shows.
+func SftpMenuMoveDown() string { return In(i18n.Locale()).SftpMenuMoveDown() }
+
+// SftpMenuMoveDown says "Move down"
+// in the language of msgs.
+func (msgs Messages) SftpMenuMoveDown() string {
+	return Catalog.Format(msgs.locale, "sftpMenuMoveDown", nil)
 }
 
 // OptionSftpQuickDelete says "Enable Fast Delete (rm)"

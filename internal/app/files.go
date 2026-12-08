@@ -10,7 +10,6 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -285,7 +284,10 @@ func (a *App) filePanel(c *ui.Context) {
 			a.followButton(c, s)
 			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
 			// Their context menus also have the archive transfers.
-			uploadMenu := func(m *ui.Menu) { a.uploadMenuItems(m, s, f.cwd) }
+			uploadMenu := func(m *ui.Menu) {
+				t := fileTarget{place: fileMenuTable, s: s, in: f.cwd}
+				a.fileMenu(m, c, t, []string{"uploadFiles", "uploadFolder", "uploadArchive"}, "")
+			}
 			if widgets.IconButton(c, "upload", locales.UploadFiles()).ContextMenu(uploadMenu).Clicked() {
 				a.pickAndUpload(s, f.cwd, false)
 			}
@@ -294,7 +296,9 @@ func (a *App) filePanel(c *ui.Context) {
 			}
 			names := f.chosenNames()
 			dl := widgets.IconButton(c, "download", locales.Download())
-			dl.ContextMenu(func(m *ui.Menu) { a.downloadMenuItems(m, s, f.chosenNames()) })
+			dl.ContextMenu(func(m *ui.Menu) {
+				a.fileMenu(m, c, tableFileTarget(s), []string{"download", "downloadTo", "downloadArchive"}, "")
+			})
 			if len(names) == 0 {
 				dl.Opacity(0.4)
 			}
@@ -347,12 +351,9 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 		if a.moveTarget(row, s, dir) {
 			moveHighlight(row)
 		}
-		menu := func(m *ui.Menu) { a.treeMenu(c, m, s, dir) }
-		if a.settings.SFTPQuickDelete {
-			row.PopoverMenu(menu)
-		} else {
-			row.ContextMenu(menu)
-		}
+		a.fileMenuOn(row, func(m *ui.Menu) {
+			a.fileContextMenu(m, c, treeFileTarget(s, dir))
+		})
 		row.Children(func() {
 			name := path.Base(dir)
 			// "/" is a folder like any other, not a workspace's root,
@@ -411,16 +412,9 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 				a.openRemoteFile(s, path.Join(f.cwd, e.Name))
 			}
 		}
-		canPaste := s.sftp != nil && f.cwd != ""
-		pasteFiles := func() {
-			data := c.Services().ReadClipboardData(transfer.FileList, transfer.URIList)
-			if files, err := data.Files(); err == nil && len(files) > 0 {
-				a.upload(s, files, f.cwd)
-			}
-		}
 		// Handle the shortcut only with the table's focus.
-		if canPaste && f.table.Shortcut(c, ui.Cmd, ui.KeyV) && !c.ShortcutRepeated() {
-			pasteFiles()
+		if s.sftp != nil && f.cwd != "" && f.table.Shortcut(c, ui.Cmd, ui.KeyV) && !c.ShortcutRepeated() {
+			a.pasteRemoteFiles(c, s, f.cwd)
 		}
 		// F2 renames the row chosen; Delete, or Cmd+Backspace as in
 		// Finder, deletes those chosen.
@@ -436,56 +430,9 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 		if f.table.Shortcut(c, ui.Cmd, ui.KeyC) && !c.ShortcutRepeated() {
 			a.copyRemoteFiles(s, f.chosenNames())
 		}
-		menu := func(m *ui.Menu) {
-			names := f.chosenNames()
-			if e, ok := f.entry(names); ok && editable(e) {
-				if m.Item(locales.Edit()).Chosen() {
-					a.openRemoteFile(s, path.Join(f.cwd, e.Name))
-				}
-				m.Separator()
-			}
-			a.downloadMenuItems(m, s, names)
-			m.Separator()
-			if m.Item(locales.Copy()).Shortcut(ui.Cmd, ui.KeyC).Disabled(!canPaste || len(names) == 0).Chosen() {
-				a.copyRemoteFiles(s, names)
-			}
-			if m.Item(locales.RightClickPaste()).Shortcut(ui.Cmd, ui.KeyV).Disabled(!canPaste).Chosen() {
-				pasteFiles()
-			}
-			a.uploadMenuItems(m, s, f.cwd)
-			m.Separator()
-			if m.Item(locales.NewFolder()).Chosen() {
-				a.askNew(s, f.cwd, opMkdir)
-			}
-			if m.Item(locales.NewFile()).Chosen() {
-				a.askNew(s, f.cwd, opCreate)
-			}
-			m.Separator()
-			e, one := f.entry(names)
-			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
-				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
-			}
-			canChmod := one && !e.Link
-			if m.Item(locales.ChangePermissions()).Disabled(!canChmod).Chosen() && canChmod {
-				a.askFilePermissions(s, path.Join(f.cwd, e.Name))
-			}
-			a.fileDeleteMenu(m, s, len(names) > 0, true, func(quick bool) {
-				a.deleteChosen(s, quick)
-			})
-			m.Separator()
-			if m.Item(locales.Refresh()).Chosen() {
-				a.openDir(s, f.cwd)
-			}
-			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
-				c.WriteClipboard(path.Join(f.cwd, names[0]))
-			}
-		}
-		if a.settings.SFTPQuickDelete {
-			// Use the same style as the tree and show the shortcut on the submenu row.
-			t.PopoverMenu(menu)
-		} else {
-			t.ContextMenu(menu)
-		}
+		a.fileMenuOn(t, func(m *ui.Menu) {
+			a.fileContextMenu(m, c, tableFileTarget(s))
+		})
 		if hint := f.moveHint; hint != "" {
 			ui.Text(c, locales.DropToMove(hint)).Padding(6, 12).Radius(6).
 				Background(theme.Accent).TextColor(theme.AccentText).

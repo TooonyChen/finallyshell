@@ -195,6 +195,13 @@ type Settings struct {
 	// TermTheme is the color scheme, the name of a theme of Ghostty's: ""
 	// for DefaultTermTheme.
 	TermTheme string `json:"termTheme,omitempty"`
+	// TermFollowAppearance chooses separate schemes for light and dark
+	// windows. TermTheme remains the choice when this is off.
+	TermFollowAppearance bool `json:"termFollowAppearance,omitempty"`
+	// TermLightTheme and TermDarkTheme are Ghostty scheme names when
+	// following the window: "" for DefaultTermLightTheme and DefaultTermTheme.
+	TermLightTheme string `json:"termLightTheme,omitempty"`
+	TermDarkTheme  string `json:"termDarkTheme,omitempty"`
 	// TermBackground is the background image: the file name of the app's
 	// copy of it, in Dir(); "" for none.
 	TermBackground string `json:"termBackground,omitempty"`
@@ -239,6 +246,10 @@ type Settings struct {
 	// "<publisher>.<extension>/<theme>" for one installed from a VSIX or in
 	// an editor such as VS Code.
 	FileIconTheme string `json:"fileIconTheme,omitempty"`
+	// SFTPMenuOrder stores action IDs and separators for the file list and folder tree.
+	SFTPMenuOrder Names `json:"sftpMenuOrder,omitempty"`
+	// SFTPMenuHidden stores the action IDs omitted from those menus.
+	SFTPMenuHidden Names `json:"sftpMenuHidden,omitempty"`
 	// SFTPQuickDelete shows the opt-in Fast Delete (rm) menu item on this device.
 	SFTPQuickDelete bool `json:"sftpQuickDelete,omitempty"`
 	// NoConfirmSFTPQuickDelete starts fast deletion without a confirmation.
@@ -398,6 +409,7 @@ const (
 	DefaultTermFontFamily    = "JetBrains Mono, Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"
 	DefaultTermFontSize      = 13.5
 	DefaultTermTheme         = "Tomorrow Night"
+	DefaultTermLightTheme    = "Tomorrow"
 	DefaultBackgroundOpacity = 30
 )
 

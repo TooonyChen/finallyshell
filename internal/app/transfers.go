@@ -262,10 +262,6 @@ func (a *App) pickAndUpload(s *Session, dir string, folder bool) {
 	}()
 }
 
-func (a *App) pickAndDownload(s *Session, names []string) {
-	a.pickAndDownloadFrom(s, s.files.cwd, names, false)
-}
-
 func (a *App) pickAndDownloadFrom(s *Session, from string, names []string, archive bool) {
 	title, parent := locales.ChooseDownloadFolder(), a.here()
 	go func() {
@@ -418,15 +414,11 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 	if t.dir == upload {
 		return "", remotefs.Upload(ctx, t.sftp, t.src, t.dstDir, measured, progress)
 	}
-	total, err := remotefs.RemoteSize(t.sftp, t.src)
-	if err == nil {
-		err = os.MkdirAll(t.dstDir, 0o755)
-	}
-	if err != nil {
+	// The download folder of the settings may be gone.
+	if err := os.MkdirAll(t.dstDir, 0o755); err != nil {
 		return "", err
 	}
-	measured(total)
-	return remotefs.Download(ctx, t.sftp, t.src, t.dstDir, progress)
+	return remotefs.Download(ctx, t.sftp, t.src, t.dstDir, measured, progress)
 }
 
 // measure counts the bytes in an archive transfer.

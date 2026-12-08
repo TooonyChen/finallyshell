@@ -555,7 +555,7 @@ func (a *App) openWithSystem(t *editTab) {
 		local := ""
 		err := os.MkdirAll(dir, 0o700)
 		if err == nil {
-			local, err = remotefs.Download(ctx, client, p, dir, nil)
+			local, err = remotefs.Download(ctx, client, p, dir, nil, nil)
 		}
 		if err == nil {
 			err = a.plat.OpenPath(local)

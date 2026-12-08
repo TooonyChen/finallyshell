@@ -191,12 +191,17 @@ default.
 | `termLineHeight` | Line height as a multiple of the font's, 0.8 to 2. | 1 |
 | `termFontWeight` | Font weight: 300, 400, 500, 600 or 700. | 400 |
 | `termNoLigatures` | `true` turns ligatures off. | Ligatures on. |
-| `termTheme` | Ghostty color scheme name. | Tomorrow Night |
+| `termTheme` | Ghostty color scheme name when following appearance is off. | Tomorrow Night |
+| `termFollowAppearance` | `true` switches terminal colors with the window's light or dark appearance. | Off. |
+| `termLightTheme` | Ghostty scheme for light windows when following appearance is on. | Tomorrow |
+| `termDarkTheme` | Ghostty scheme for dark windows when following appearance is on. | Tomorrow Night |
 | `termBackground` | File name of the background image copy. | No image. |
 | `termBackgroundFit` | `contain` or `tile`. | Cover. |
 | `termBackgroundOpacity` | Image opacity in percent, 5 to 100. | 30 |
 | `keepManagerOpen` | `true` keeps the connection manager open after connecting. | It closes. |
 | `fileIconTheme` | `minimal`, `bundled:seti`, or `<publisher>.<name>/<theme ID>`. | Material Icon Theme |
+| `sftpMenuOrder` | Order of action IDs and `-` separators in the SFTP file list and folder tree context menus. | built-in order |
+| `sftpMenuHidden` | Action IDs hidden from both SFTP context menus. | none |
 | `sftpQuickDelete` | Show Fast Delete (rm) in the file panel's context menus. Stays on this device. | off |
 | `noConfirmSftpQuickDelete` | Start Fast Delete immediately when choosing its menu item. Stays on this device. | off (ask first) |
 | `filePathBreadcrumbs` | `true` shows breadcrumb navigation in the file panel's path bar. | Path input. |
@@ -272,7 +277,8 @@ local: `sidebarWidth`, `monitorPercent`, `terminalPercent`, `treeWidth`,
 `bottomPanelSlot`, `commandEditorShown`,
 `commandEditorWidth`, `commandEditorPercent`, `commandEditorNoEnter`,
 `commandEditorClear`, `termBackground`, `localShell`, `sshAgent`, `downloadDir`,
-`askDownloadDir`, `sftpQuickDelete`, `noConfirmSftpQuickDelete`, `sync`,
+`askDownloadDir`, `sftpQuickDelete`, `noConfirmSftpQuickDelete`,
+`sftpMenuOrder`, `sftpMenuHidden`, `sync`,
 `geoLocations`, `geoLocationsV6`, `geoOnline`, `leftPanelPage` and
 `connectionTreeExpanded` (the left panel's page and the folders open are
 where this computer's window was left, as the pane sizes are), and a

@@ -138,6 +138,10 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 		}
 		return nil, &localStartError{program: program, err: err}
 	}
+	// Until a view shows it, programs asking its colors get the window's,
+	// not Options.Theme's: the light scheme, when a dark window follows
+	// the appearance.
+	term.UseTheme(a.termColors())
 	return term, nil
 }
 

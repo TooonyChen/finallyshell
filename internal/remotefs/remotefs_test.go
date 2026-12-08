@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -86,12 +87,15 @@ func TestUploadDownloadDirectory(t *testing.T) {
 	if err != nil || rsize != size {
 		t.Fatalf("remote size %d %v", rsize, err)
 	}
-	dst, err := Download(context.Background(), c, filepath.Join(remote, "site"), back, func(n int64) { last = n })
+	dst, err := Download(context.Background(), c, filepath.Join(remote, "site"), back, nil, func(n int64) { last = n })
 	if err != nil {
 		t.Fatal(err)
 	}
 	if dst != filepath.Join(back, "site") || last != size {
 		t.Errorf("download to %s, progress %d of %d", dst, last, size)
+	}
+	if fi, err := os.Stat(filepath.Join(back, "site", "empty")); err != nil || !fi.IsDir() {
+		t.Errorf("empty directory not downloaded: %v", err)
 	}
 	got, _ = os.ReadFile(filepath.Join(back, "site", "assets", "app.bin"))
 	if !bytes.Equal(got, big) {
@@ -117,7 +121,11 @@ func TestUploadDownloadDirectory(t *testing.T) {
 func TestUploadReportsSourceRemovedMidTransfer(t *testing.T) {
 	c := newTestClient(t)
 	local, remote := t.TempDir(), t.TempDir()
-	writeFile(t, filepath.Join(local, "first.txt"), []byte("first"))
+	// More files than go at once, so that the last is not open yet when
+	// the first has been sent.
+	for i := range 4 * fileWorkers {
+		writeFile(t, filepath.Join(local, fmt.Sprintf("file%03d.txt", i)), []byte("first"))
+	}
 	missing := filepath.Join(local, "nested", "missing.txt")
 	writeFile(t, missing, []byte("second"))
 	removed := false
@@ -158,7 +166,7 @@ func TestCancel(t *testing.T) {
 	writeFile(t, filepath.Join(remote, "big.bin"), randomBytes(8<<20))
 	ctx, cancel = context.WithCancel(context.Background())
 	back := t.TempDir()
-	_, err = Download(ctx, c, filepath.Join(remote, "big.bin"), back, func(n int64) {
+	_, err = Download(ctx, c, filepath.Join(remote, "big.bin"), back, nil, func(n int64) {
 		if n > 1<<20 {
 			cancel()
 		}

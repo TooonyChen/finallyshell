@@ -14,18 +14,17 @@ import (
 
 // StageClipboardFiles downloads a selection into a private, empty directory.
 // It creates empty subdirectories and refuses to overwrite local names.
+// The files come several at once, as Download's do.
 func StageClipboardFiles(ctx context.Context, c *sftp.Client, srcs []string, dir string, measured func(int64), progress Progress) ([]string, error) {
-	var total int64
-	for _, src := range srcs {
-		size, err := remoteSize(ctx, c, src)
-		if err != nil {
-			return nil, err
-		}
-		total += size
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	// What to make, in order: every name is checked, and the size known,
+	// before the first byte comes.
+	type staged struct {
+		src, dst string
+		info     fs.FileInfo
 	}
-	measured(total)
-	var done int64
-	cnt := &counter{ctx: ctx, done: &done, progress: progress}
+	var dirs, files []staged
 	paths := make([]string, 0, len(srcs))
 	for _, src := range srcs {
 		if err := ctx.Err(); err != nil {
@@ -39,42 +38,67 @@ func StageClipboardFiles(ctx context.Context, c *sftp.Client, srcs []string, dir
 		if err != nil {
 			return nil, err
 		}
-		err = stageClipboardEntry(c, src, dst, fi, cnt)
-		if err == nil && fi.IsDir() {
-			err = stageClipboardDir(c, src, dst, cnt)
+		paths = append(paths, dst)
+		switch {
+		case fi.Mode().IsRegular():
+			files = append(files, staged{src, dst, fi})
+			continue
+		case !fi.IsDir():
+			return nil, &UnsupportedFileError{Path: src}
 		}
+		dirs = append(dirs, staged{src: src, dst: dst})
+		subdirs, subfiles, err := listRemote(ctx, c, src)
 		if err != nil {
 			return nil, err
 		}
-		paths = append(paths, dst)
+		under := func(p string) (string, error) {
+			rel, ok := strings.CutPrefix(p, src+"/")
+			if !ok {
+				return "", &UnsafeClipboardNameError{Name: p}
+			}
+			return stageClipboardPath(dst, rel)
+		}
+		for _, d := range subdirs {
+			target, err := under(d)
+			if err != nil {
+				return nil, err
+			}
+			dirs = append(dirs, staged{src: d, dst: target})
+		}
+		for _, f := range subfiles {
+			target, err := under(f.path)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, staged{f.path, target, f.info})
+		}
 	}
-	return paths, ctx.Err()
+	var total int64
+	for _, f := range files {
+		total += f.info.Size()
+	}
+	measured(total)
+	for _, d := range dirs {
+		if err := stageClipboardConflict(os.Mkdir(d.dst, 0o755), d.src, d.dst); err != nil {
+			return nil, err
+		}
+	}
+	cnt := &counter{ctx: ctx, progress: progress}
+	err := eachFile(ctx, stop, files,
+		func(f staged) string { return f.dst },
+		func(f staged) int64 { return f.info.Size() },
+		func(f staged) error {
+			return stageClipboardConflict(downloadFile(c, f.src, f.dst, f.info, cnt, os.O_EXCL), f.src, f.dst)
+		})
+	if err != nil {
+		return nil, err
+	}
+	return paths, nil
 }
 
-func stageClipboardDir(c *sftp.Client, src, dst string, cnt *counter) error {
-	return walkRemote(cnt.ctx, c, src, func(p string, fi fs.FileInfo) error {
-		rel, ok := strings.CutPrefix(p, src+"/")
-		if !ok {
-			return &UnsafeClipboardNameError{Name: p}
-		}
-		target, err := stageClipboardPath(dst, rel)
-		if err != nil {
-			return err
-		}
-		return stageClipboardEntry(c, p, target, fi, cnt)
-	})
-}
-
-func stageClipboardEntry(c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter) error {
-	var err error
-	switch {
-	case fi.IsDir():
-		err = os.Mkdir(dst, 0o755)
-	case fi.Mode().IsRegular():
-		err = downloadFile(c, src, dst, fi, cnt, os.O_EXCL)
-	default:
-		return &UnsupportedFileError{Path: src}
-	}
+// stageClipboardConflict turns the error of making dst, the local copy of
+// src, into a ClipboardNameConflictError when dst was there already.
+func stageClipboardConflict(err error, src, dst string) error {
 	var localErr *os.PathError
 	if errors.Is(err, fs.ErrExist) && errors.As(err, &localErr) && localErr.Path == dst {
 		return &ClipboardNameConflictError{Path: src}
