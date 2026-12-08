@@ -1407,7 +1407,9 @@ The existing [same-session splits](#splits) still work inside each cell.
   for equal names. The right-clicked session does not get priority in cell 1.
   All sessions join the grid: eight sessions in four cells make two pages.
   The toolbar offers **Previous page / Page N / M / Next page**; the grid
-  context menu also provides page actions. Layout changes retain every
+  context menu also provides page actions. Narrow toolbars use labeled
+  icon buttons for paging and focus mode so wider fonts do not hide controls.
+  Layout changes retain every
   member and manual ordering; unused cells on the last page stay empty.
   Replacing or removing a cell, and **Close session grid**, retain live
   connections, output, panes and file state in the list.

@@ -528,16 +528,29 @@ func (a *App) gridArea(c *ui.Context) {
 
 func (a *App) gridToolbar(c *ui.Context) {
 	g := &a.grid
-	ui.Row(c.Key("grid-toolbar")).Gap(6).Padding(4, 6).AlignItems(ui.Center).Background(theme.Surface).Shrink(0).Children(func() {
+	row := ui.Row(c.Key("grid-toolbar")).Gap(6).Padding(4, 6).AlignItems(ui.Center).Background(theme.Surface).Shrink(0)
+	compact := row.Bounds().W < 780
+	button := func(label, icon string) ui.Element {
+		text := label
+		if compact {
+			text = ""
+		}
+		b := ui.Button(c, text).Label(label).Tooltip(label).Shrink(0)
+		if compact {
+			b.Padding(3, 5).Children(func() { ui.Icon(c, icons.Get(icon)).FontSize(15) })
+		}
+		return b
+	}
+	row.Children(func() {
 		b := ui.Button(c, locales.GridTitle()).Shrink(0)
 		b.PopoverMenuButton(a.gridLayoutItems, ui.PopoverMenuButtonOptions{})
 		ui.Text(c, strconv.Itoa(g.rows)+" × "+strconv.Itoa(g.cols)).TextColor(theme.TextMuted).FontSize(11).Shrink(0)
 		if g.pageCount() > 1 {
-			if ui.Button(c, locales.GridPreviousPage()).Disabled(g.page == 0).Shrink(0).Clicked() {
+			if button(locales.GridPreviousPage(), "chevron-left").Disabled(g.page == 0).Clicked() {
 				g.after = func() { a.changeGridPage(g.page - 1) }
 			}
 			ui.Text(c, locales.GridPage(g.page+1, g.pageCount())).SingleLine().TextColor(theme.TextMuted).FontSize(11).Shrink(0)
-			if ui.Button(c, locales.GridNextPage()).Disabled(g.page == g.pageCount()-1).Shrink(0).Clicked() {
+			if button(locales.GridNextPage(), "chevron-right").Disabled(g.page == g.pageCount()-1).Clicked() {
 				g.after = func() { a.changeGridPage(g.page + 1) }
 			}
 		}
@@ -561,10 +574,12 @@ func (a *App) gridToolbar(c *ui.Context) {
 		}
 		ui.Text(c, label).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).FontSize(11).TextColor(theme.TextMuted).Tooltip(locales.GridHint())
 		focusLabel := locales.GridFocusMode()
+		focusIcon := "maximize-2"
 		if g.concentrated {
 			focusLabel = locales.GridShowPanels()
+			focusIcon = "minimize-2"
 		}
-		if ui.Button(c, focusLabel).Shrink(0).Clicked() {
+		if button(focusLabel, focusIcon).Clicked() {
 			g.concentrated = !g.concentrated
 			a.redraw()
 		}

@@ -102,3 +102,42 @@ func TestSessionGridAllPagesHiddenPanelCannotSend(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionGridNarrowToolbarWithWiderText(t *testing.T) {
+	saved := *lightTheme
+	t.Cleanup(func() { *lightTheme = saved })
+	for _, scale := range []float32{1, 1.35, 1.5} {
+		*lightTheme = saved
+		lightTheme.FontSize *= scale
+		for _, lang := range []string{"en", "zh-Hans"} {
+			t.Run(fmt.Sprintf("text=%.2f/%s", scale, lang), func(t *testing.T) {
+				a, p := testApp(t)
+				p.SetLocale(lang)
+				t.Cleanup(a.CloseAll)
+				for i := range 16 {
+					addTerm(t, a, fmt.Sprintf("node-%02d", i), fmt.Sprintf("10.0.0.%d", i+1), false)
+				}
+				a.active = 0
+				a.setGridLayout(2, 4)
+				a.grid.commandScope = gridSendAllPages
+				tt := ui.NewTester(a.View, mainWinMinWidth, mainWinMinHeight)
+				p.tt = tt
+				tt.Frame()
+				for _, label := range []string{locales.GridNextPage(), locales.GridSettings(), locales.GridFocusMode(), locales.GridCommandScope()} {
+					control, ok := tt.Access(label)
+					if !ok || control.Bounds.W == 0 || control.Bounds.X+control.Bounds.W > mainWinMinWidth {
+						t.Fatalf("wider text hides %q: found=%v bounds=%v", label, ok, control.Bounds)
+					}
+				}
+				clickButton(t, tt, locales.GridNextPage())
+				if a.grid.page != 1 || a.grid.commandScope != gridSendAllPages {
+					t.Fatal("compact page action changed the command scope or did not navigate")
+				}
+				clickButton(t, tt, locales.GridPreviousPage())
+				if a.grid.page != 0 {
+					t.Fatal("compact previous-page action did not navigate")
+				}
+			})
+		}
+	}
+}
