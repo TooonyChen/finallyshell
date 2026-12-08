@@ -1736,6 +1736,32 @@
       }
     }
   },
+  "quickShowDetails": "Show details",
+  "quickFieldParams": "Parameters",
+  "quickParamName": "Name",
+  "quickParamDefault": "Default value",
+  "quickParamAdd": "Add parameter",
+  "quickParamInsert": "Insert",
+  "quickParamHint": "Reference parameters in the command with '{{name}}'.",
+  "quickErrParamName": "Parameter names cannot be empty or contain '{' or '}'",
+  "quickErrParamDup": "Duplicate parameter name: {name}",
+  "@quickErrParamDup": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quickRunTitle": "Run command",
+  "quickRunPreview": "Preview",
+  "quickInspect": "Quick edit: {name}",
+  "@quickInspect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "cmdEditor": "Command editor",
   "cmdEditorSaveAs": "Save as command",
   "cmdEditorClear": "Clear",
