@@ -623,7 +623,7 @@ func (a *App) paneTerminal(c *ui.Context, s *Session, p *pane) {
 		}
 	}
 	if !a.grid.shown() || a.current() == s {
-		a.findBar(c, p, view)
+		a.findBar(c, s, p, view)
 	}
 	if focused {
 		a.barFocus(s, view)

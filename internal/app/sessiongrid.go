@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"finallyshell/internal/config"
 	"finallyshell/internal/icons"
@@ -17,15 +18,17 @@ import (
 // disconnect a session. A session has one visible cell and one owning window.
 type sessionGrid struct {
 	rows, cols       int
+	slots            []*Session // all pages; cells is a slice of the current page
 	cells            []*Session
+	page             int
 	focus            int
 	selected         *Session
 	refocus          bool // give the keyboard to the selected cell when it is drawn
 	peek             bool // temporarily viewing a session alone; cells are retained
 	zoomed           bool
 	concentrated     bool
-	titles           bool // reserve title rows only when explicitly pinned
-	commandAll       bool // command bar only; never the Commands tab's send target
+	titles           bool          // reserve title rows only when explicitly pinned
+	commandScope     gridSendScope // command bar only; never the Commands tab's send target
 	emptyBar         cmdBar
 	rowSize, colSize [3]float32
 	headerHover      [8]bool
@@ -52,6 +55,61 @@ func (g *sessionGrid) index(s *Session) int {
 	return slices.Index(g.cells, s)
 }
 
+func (g *sessionGrid) slot(s *Session) int {
+	if s == nil {
+		return -1
+	}
+	return slices.Index(g.slots, s)
+}
+
+func (g *sessionGrid) pageCount() int {
+	if !g.enabled() {
+		return 0
+	}
+	return len(g.slots) / len(g.cells)
+}
+
+func (g *sessionGrid) showPage(page int) {
+	g.page = page
+	size := g.rows * g.cols
+	g.cells = g.slots[page*size : (page+1)*size]
+	g.peek, g.zoomed = false, false
+	g.headerHover, g.headerMenu, g.headerDrag = [8]bool{}, [8]bool{}, nil
+}
+
+// Empty cells retain their positions, but do not leave empty trailing pages.
+func (g *sessionGrid) trimPages() {
+	size := len(g.cells)
+	end := len(g.slots)
+	for end > size && g.slots[end-1] == nil {
+		end--
+	}
+	g.slots = g.slots[:((end+size-1)/size)*size]
+	page := min(g.page, g.pageCount()-1)
+	if page != g.page {
+		g.showPage(page)
+	}
+}
+
+func (a *App) changeGridPage(page int) {
+	g := &a.grid
+	if page < 0 || page >= g.pageCount() || page == g.page && !g.peek {
+		return
+	}
+	g.showPage(page)
+	a.moving = nil
+	index := min(g.focus, len(g.cells)-1)
+	if g.cells[index] == nil {
+		for i, s := range g.cells {
+			if s != nil {
+				index = i
+				break
+			}
+		}
+	}
+	a.focusGridCell(index, true)
+}
+
 func (g *sessionGrid) equalize() {
 	for i := range g.rowSize {
 		g.rowSize[i], g.colSize[i] = 50, 50
@@ -70,38 +128,42 @@ func (a *App) setGridLayout(rows, cols int) {
 	}
 	g := &a.grid
 	first := !g.enabled()
-	previous := g.cells
-	cells := make([]*Session, rows*cols)
-	copy(cells, g.cells)
+	previous := g.slots
 	if first {
-		n := 0
-		if s := a.current(); s != nil && !s.isNewTab() && !s.isPanelTab() {
-			cells[n] = s
-			n++
-		}
 		for _, s := range a.sessions {
-			if n == len(cells) {
-				break
-			}
-			if s.isNewTab() || s.isPanelTab() || slices.Contains(cells, s) {
+			if s.isNewTab() || s.isPanelTab() {
 				continue
 			}
-			cells[n] = s
-			n++
+			previous = append(previous, s)
+		}
+		// Match the connection manager's case-insensitive name ordering.
+		// Equal names retain their session-list order.
+		slices.SortStableFunc(previous, func(x, y *Session) int {
+			return strings.Compare(strings.ToLower(x.label()), strings.ToLower(y.label()))
+		})
+	}
+	for len(previous) > 0 && previous[len(previous)-1] == nil {
+		previous = previous[:len(previous)-1]
+	}
+	size := rows * cols
+	slots := make([]*Session, max(1, (len(previous)+size-1)/size)*size)
+	copy(slots, previous)
+	g.rows, g.cols, g.slots = rows, cols, slots
+	page := 0
+	if !first {
+		page = min(g.page, len(slots)/size-1)
+		if slot := g.slot(a.current()); slot >= 0 {
+			page = slot / size
 		}
 	}
-	g.rows, g.cols, g.cells = rows, cols, cells
-	for _, s := range previous {
-		a.discardGridPlaceholder(s)
-	}
-	g.peek, g.zoomed = false, false
-	g.headerHover, g.headerMenu, g.headerDrag = [8]bool{}, [8]bool{}, nil
+	g.showPage(page)
+	a.moving = nil
 	g.equalize()
 	index := g.index(a.current())
 	if index < 0 {
-		index = min(g.focus, len(cells)-1)
-		if cells[index] == nil {
-			for i, s := range cells {
+		index = min(g.focus, len(g.cells)-1)
+		if first || g.cells[index] == nil {
+			for i, s := range g.cells {
 				if s != nil {
 					index = i
 					break
@@ -125,7 +187,12 @@ func (a *App) syncGridSelection() {
 	}
 	g.selected = cur
 	g.refocus = false
-	if index := g.index(cur); index >= 0 {
+	if slot := g.slot(cur); slot >= 0 {
+		page, index := slot/len(g.cells), slot%len(g.cells)
+		if page != g.page {
+			g.showPage(page)
+			a.moving = nil
+		}
 		if index != g.focus {
 			g.zoomed = false
 		}
@@ -176,19 +243,20 @@ func (a *App) putGridSession(index int, s *Session) {
 		a.moveToWindow(s, a.mainWin)
 	}
 	replaced := g.cells[index]
-	if old := g.index(s); old >= 0 {
-		g.cells[old], g.cells[index] = g.cells[index], s
+	if old := g.slot(s); old >= 0 {
+		g.slots[old], g.cells[index] = g.cells[index], s
 	} else {
 		g.cells[index] = s
 	}
 	a.focusGridCell(index, true)
 	a.discardGridPlaceholder(replaced)
+	g.trimPages()
 }
 
 // A pending credential prompt has no live connection to retain. Do not
 // leave an abandoned new-tab row when its destination disappears.
 func (a *App) discardGridPlaceholder(s *Session) {
-	if s == nil || !s.isNewTab() || a.grid.index(s) >= 0 {
+	if s == nil || !s.isNewTab() || a.grid.slot(s) >= 0 {
 		return
 	}
 	if a.isOpen(s) {
@@ -197,13 +265,23 @@ func (a *App) discardGridPlaceholder(s *Session) {
 }
 
 func (a *App) removeGridCell(index int) {
-	g := &a.grid
-	if index < 0 || index >= len(g.cells) {
+	if index < 0 || index >= len(a.grid.cells) {
 		return
 	}
-	s := g.cells[index]
-	g.cells[index] = nil
-	g.headerHover[index], g.headerMenu[index] = false, false
+	a.removeGridSlot(a.grid.page*len(a.grid.cells) + index)
+}
+
+func (a *App) removeGridSlot(slot int) {
+	g := &a.grid
+	if slot < 0 || slot >= len(g.slots) {
+		return
+	}
+	index, page := slot%len(g.cells), slot/len(g.cells)
+	s := g.slots[slot]
+	g.slots[slot] = nil
+	if page == g.page {
+		g.headerHover[index], g.headerMenu[index] = false, false
+	}
 	if g.headerDrag == s {
 		g.headerDrag = nil
 	}
@@ -211,7 +289,10 @@ func (a *App) removeGridCell(index int) {
 	if s != nil && a.moving != nil && s.panes.has(a.moving) {
 		a.moving = nil
 	}
-	if index == g.focus && !g.peek {
+	oldPage, peek := g.page, g.peek
+	g.trimPages()
+	g.peek = peek
+	if (page == oldPage && index == g.focus || oldPage != g.page) && !g.peek {
 		g.zoomed = false
 		for step := 1; step < len(g.cells); step++ {
 			next := (index + step) % len(g.cells)
@@ -226,8 +307,8 @@ func (a *App) removeGridCell(index int) {
 }
 
 func (a *App) forgetGridSession(s *Session) {
-	if index := a.grid.index(s); index >= 0 {
-		a.removeGridCell(index)
+	if slot := a.grid.slot(s); slot >= 0 {
+		a.removeGridSlot(slot)
 	}
 }
 
@@ -283,7 +364,7 @@ func (a *App) openGridHost(index int, h *config.Host) {
 	a.discardGridPlaceholder(replaced)
 	var open func()
 	open = func() {
-		if a.winOf(tab) != w || w.grid.index(tab) < 0 || !tab.isNewTab() {
+		if a.winOf(tab) != w || w.grid.slot(tab) < 0 || !tab.isNewTab() {
 			return
 		}
 		a.in(w, func() {
@@ -334,6 +415,15 @@ func (a *App) gridLayoutItems(m *ui.Menu) {
 			a.grid.after = func() { a.setGridLayout(layout.rows, layout.cols) }
 		}
 	}
+	if a.grid.pageCount() > 1 {
+		m.Separator()
+		if m.Item(locales.GridPreviousPage()).Disabled(a.grid.page == 0).Chosen() {
+			a.grid.after = func() { a.changeGridPage(a.grid.page - 1) }
+		}
+		if m.Item(locales.GridNextPage()).Disabled(a.grid.page == a.grid.pageCount()-1).Chosen() {
+			a.grid.after = func() { a.changeGridPage(a.grid.page + 1) }
+		}
+	}
 	m.Separator()
 	if m.Item(locales.GridExit()).Disabled(!a.grid.enabled()).Chosen() {
 		a.grid.after = a.exitSessionGrid
@@ -367,8 +457,8 @@ func (a *App) gridSessionMenu(m *ui.Menu, s *Session) {
 			}
 		}
 	})
-	if index := a.grid.index(s); index >= 0 && m.Item(locales.GridRemove()).Chosen() {
-		a.afterList = func() { a.removeGridCell(index) }
+	if slot := a.grid.slot(s); slot >= 0 && m.Item(locales.GridRemove()).Chosen() {
+		a.afterList = func() { a.removeGridSlot(slot) }
 	}
 }
 
@@ -383,13 +473,22 @@ func (a *App) gridButton(c *ui.Context) {
 
 // Show the cell number directly, rather than a dense grid glyph that
 // becomes unreadable at the small size of a session row.
-func gridSessionBadge(c *ui.Context, index int, active bool) {
+func (a *App) gridSessionLocation(slot int) (label, hint string) {
+	index := slot % len(a.grid.cells)
+	if a.grid.pageCount() > 1 {
+		page := slot/len(a.grid.cells) + 1
+		return locales.GridPageCellBadge(page, index+1), locales.GridInPageCell(page, index+1)
+	}
+	return locales.GridCellBadge(index + 1), locales.GridInCell(index + 1)
+}
+
+func (a *App) gridSessionBadge(c *ui.Context, slot int, active bool) {
 	fg, bg := theme.Accent, theme.Accent.Alpha(0.12)
 	if active {
 		fg, bg = theme.AccentText, theme.AccentText.Alpha(0.22)
 	}
-	hint := locales.GridInCell(index + 1)
-	ui.Text(c.Key("grid-badge"), locales.GridCellBadge(index+1)).SingleLine().Bold().FontSize(10.5).
+	label, hint := a.gridSessionLocation(slot)
+	ui.Text(c.Key("grid-badge"), label).SingleLine().Bold().FontSize(10.5).
 		Padding(1, 5).Radius(5).Background(bg).BorderWidth(1).BorderColor(fg.Alpha(0.25)).TextColor(fg).
 		Shrink(0).Label(hint).Tooltip(hint)
 }
@@ -433,6 +532,15 @@ func (a *App) gridToolbar(c *ui.Context) {
 		b := ui.Button(c, locales.GridTitle()).Shrink(0)
 		b.PopoverMenuButton(a.gridLayoutItems, ui.PopoverMenuButtonOptions{})
 		ui.Text(c, strconv.Itoa(g.rows)+" × "+strconv.Itoa(g.cols)).TextColor(theme.TextMuted).FontSize(11).Shrink(0)
+		if g.pageCount() > 1 {
+			if ui.Button(c, locales.GridPreviousPage()).Disabled(g.page == 0).Shrink(0).Clicked() {
+				g.after = func() { a.changeGridPage(g.page - 1) }
+			}
+			ui.Text(c, locales.GridPage(g.page+1, g.pageCount())).SingleLine().TextColor(theme.TextMuted).FontSize(11).Shrink(0)
+			if ui.Button(c, locales.GridNextPage()).Disabled(g.page == g.pageCount()-1).Shrink(0).Clicked() {
+				g.after = func() { a.changeGridPage(g.page + 1) }
+			}
+		}
 		if g.peek {
 			if ui.Button(c, locales.GridReturn()).Shrink(0).Clicked() {
 				g.after = func() { a.focusGridCell(g.focus, true) }
@@ -448,8 +556,8 @@ func (a *App) gridToolbar(c *ui.Context) {
 				label = locales.GridCell(g.focus+1) + " · " + label
 			}
 		}
-		if g.shown() && g.commandAll {
-			label = locales.GridCommandAllCount(len(a.gridCommandTargets()))
+		if g.shown() && g.commandScope != gridSendCurrent {
+			label = a.gridCommandScopeLabel()
 		}
 		ui.Text(c, label).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).FontSize(11).TextColor(theme.TextMuted).Tooltip(locales.GridHint())
 		focusLabel := locales.GridFocusMode()
@@ -481,7 +589,7 @@ func (a *App) gridToolbar(c *ui.Context) {
 }
 
 func (a *App) exitSessionGrid() {
-	cells := a.grid.cells
+	cells := a.grid.slots
 	a.grid = sessionGrid{}
 	for _, s := range cells {
 		a.discardGridPlaceholder(s)
@@ -536,16 +644,17 @@ func (a *App) gridChooseMenu(m *ui.Menu, index int) {
 			}
 			n++
 			name := s.label() + " · " + s.target()
-			label, cell := name, a.grid.index(s)
-			if cell >= 0 {
+			label, slot := name, a.grid.slot(s)
+			if slot >= 0 {
 				// Keep a readable label for accessibility and native menus too.
-				label = locales.GridCellBadge(cell+1) + " · " + name
+				badge, _ := a.gridSessionLocation(slot)
+				label = badge + " · " + name
 			}
 			item := m.Item(label).ID(paneNumber(int(s.ID))).Checked(a.grid.cells[index] == s)
-			if cell >= 0 {
+			if slot >= 0 {
 				item.Content(func(x ui.MenuItemContent) {
 					ui.Row(x.Context).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
-						gridSessionBadge(x.Context, cell, x.Highlighted)
+						a.gridSessionBadge(x.Context, slot, x.Highlighted)
 						ui.Text(x.Context, name).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).TextColor(x.Text)
 					})
 				})
@@ -596,7 +705,12 @@ func (a *App) gridCellMenu(m *ui.Menu, index int) {
 	}
 }
 
-const gridHeaderHeight = 28
+const (
+	gridHeaderHeight = 28
+	gridCornerWidth  = 54
+	gridCornerHeight = 22
+	gridCornerInset  = 6
+)
 
 func (a *App) sessionGridCell(c *ui.Context, index int) {
 	g := &a.grid
@@ -628,6 +742,7 @@ func (a *App) sessionGridCell(c *ui.Context, index int) {
 	corner := px < 24 || px > box.Bounds().W-24
 	g.headerHover[index] = hover && py < gridHeaderHeight && (g.headerHover[index] || py < 12 && corner)
 	fixed := g.titles || s == nil || s.isNewTab()
+	compact := box.Bounds().W < 240
 	show := fixed || g.headerHover[index] || g.headerMenu[index] || s != nil && g.headerDrag == s
 	if s != nil && a.current() == s && s.pane() != nil && s.pane().find.open && !fixed && !g.headerMenu[index] {
 		show = false // leave the find bar and its input unobstructed
@@ -639,7 +754,7 @@ func (a *App) sessionGridCell(c *ui.Context, index int) {
 	})
 	box.Children(func() {
 		if fixed {
-			a.gridCellHeader(c.Key("header"), index, false)
+			a.gridCellHeader(c.Key("header"), index, false, compact)
 		}
 		ui.Column(c.Key("content")).Grow(1).MinHeight(0).FillWidth().Children(func() {
 			if s == nil {
@@ -656,20 +771,40 @@ func (a *App) sessionGridCell(c *ui.Context, index int) {
 			}
 		})
 		if !fixed && show {
-			a.gridCellHeader(c.Key("header"), index, true)
+			a.gridCellHeader(c.Key("header"), index, true, compact)
 		}
+		a.gridCellCorner(c.Key("corner"), index)
 	})
 }
 
-func (a *App) gridCellHeader(c *ui.Context, index int, floating bool) {
+// A permanent marker overlays the cell, so hidden titles do not make
+// cells hard to identify. It takes no pointer input or terminal space.
+func (a *App) gridCellCorner(c *ui.Context, index int) {
+	colors := a.termColors()
+	fg, bg, border := colors.Foreground.Alpha(0.8), colors.Background.Alpha(0.9), colors.Foreground.Alpha(0.3)
+	if a.grid.focus == index {
+		fg, bg, border = theme.AccentText, theme.Accent, theme.Accent
+	}
+	ui.Text(c, locales.GridCellBadge(index+1)).Label(locales.GridCellCorner(index+1)).
+		SingleLine().Bold().FontSize(10.5).TextAlign(ui.Center).Padding(2, 6).
+		Width(gridCornerWidth).Height(gridCornerHeight).Radius(5).
+		Background(bg).BorderWidth(1).BorderColor(border).TextColor(fg).
+		Absolute().Top(gridCornerInset).Right(gridCornerInset).ZIndex(3).PassThrough()
+}
+
+func (a *App) gridCellHeader(c *ui.Context, index int, floating, compact bool) {
 	g := &a.grid
 	s := g.cells[index]
 	row := ui.Row(c.Key("cell-header")).Gap(4).Padding(2, 6).Height(gridHeaderHeight).AlignItems(ui.Center).Background(theme.Surface).Shrink(0)
 	if floating {
-		row.Absolute().Top(1).Left(1).Right(1).ZIndex(1)
+		row.Absolute().Top(1).Left(1).Right(gridCornerWidth + gridCornerInset*2).ZIndex(1)
+	} else {
+		row.PaddingRight(gridCornerWidth + gridCornerInset*2)
 	}
 	row.Children(func() {
-		ui.Text(c, paneNumber(index+1)).FontSize(10).TextColor(theme.TextMuted).Shrink(0)
+		if !compact {
+			ui.Text(c, paneNumber(index+1)).FontSize(10).TextColor(theme.TextMuted).Shrink(0)
+		}
 		if s != nil {
 			title := locales.GridPending()
 			if !s.isNewTab() {
@@ -702,13 +837,21 @@ func (a *App) gridCellHeader(c *ui.Context, index int, floating bool) {
 				zoom = locales.GridRestore()
 				zoomIcon = "minimize-2"
 			}
-			a.gridIcon(c, zoomIcon, zoom, func() { a.zoomGridCell(index) })
+			if !compact {
+				a.gridIcon(c, zoomIcon, zoom, func() { a.zoomGridCell(index) })
+			}
 		} else {
 			widgets.Muted(c, locales.GridCell(index+1)).FontSize(11).Grow(1)
 		}
 		choose := ui.Button(c, "▾").Label(locales.GridReplace()+" "+paneNumber(index+1)).Tooltip(locales.GridReplace()).Padding(3, 5).Shrink(0)
-		choose.PopoverMenuButton(func(m *ui.Menu) { a.gridChooseMenu(m, index) }, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd, Open: &g.headerMenu[index]})
-		if s != nil {
+		choose.PopoverMenuButton(func(m *ui.Menu) {
+			if compact {
+				a.gridCellMenu(m, index)
+			} else {
+				a.gridChooseMenu(m, index)
+			}
+		}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd, Open: &g.headerMenu[index]})
+		if s != nil && !compact {
 			a.gridIcon(c, "x", locales.GridRemove()+" "+paneNumber(index+1), func() { a.removeGridCell(index) })
 		}
 	})

@@ -349,15 +349,15 @@ var xshellReader = &Reader{
 
 ## 多会话分屏
 
-`mainWin.grid`（`sessiongrid.go`）只排列现有会话引用，不拥有连接和子终端。一个会话只属于一个窗口，在该窗口最多占一格；替换、移出和修改布局保留实际连接。跨窗口移动通过 `forgetGridSession` 释放源格子，仅放弃的凭据占位标签会关闭。
+`mainWin.grid`（`sessiongrid.go`）只排列现有会话引用，不拥有连接和子终端。首次布局按会话名称稳定排序，`grid.slots` 保存全部分页，`grid.cells` 引用当前页；`grid.slot` 查询全部成员，`grid.index` 只查询当前页。一个会话只属于一个窗口，在该窗口全部分页中最多占一格；替换、移出和修改布局保留实际连接。跨窗口移动通过 `forgetGridSession` 释放源格子，仅放弃的凭据占位标签会关闭。
 
-`focusGridCell` 更新当前会话，绘制其他格子不临时切换选择，所以文件、监控和发送目标一致。`syncGridSelection` 处理列表选择和临时单独查看；键盘选择在格子构建后请求焦点，空格释放终端焦点。方向键先寻找格内相邻子终端，再跨格；菜单和拖动的结构变更在格子或列表构建完成后执行。
+`focusGridCell` 更新当前会话，绘制其他格子不临时切换选择，所以文件、监控和发送目标一致。`syncGridSelection` 处理列表选择、跨页定位和临时单独查看；键盘选择在格子构建后请求焦点，空格释放终端焦点。方向键先寻找格内相邻子终端，再跨格；菜单和拖动的结构变更在格子或列表构建完成后执行。
 
-`commandbar.go` 保留共享命令栏，无当前会话时使用 `grid.emptyBar`。`grid.commandAll` 与命令页的 `sendTo` 独立；回车时 `gridCommandTargets` 重新解析本窗口实际可见且已连接的目标，排除隐藏和未放大的格子。`sendLine` 每会话只发给当前子终端一次，分别记录历史。补全／历史仍需当前已连接会话，直接终端输入不广播。
+`commandbar.go` 保留共享命令栏，无当前会话时使用 `grid.emptyBar`。`grid.commandScope` 与命令页的 `sendTo` 独立，区分当前会话、当前页可见成员和全部分页成员；回车时 `gridCommandTargets` 重新解析当前范围内本窗口已连接的目标，全部页模式包含其他页和放大时隐藏的格子。`sendLine` 每会话只发给当前子终端一次，分别记录历史。补全／历史仍需当前已连接会话，直接终端输入不广播。
 
 `openGridHost` 给具体格子和主机预留新标签，异步读取凭据后检查目标仍有效，填入时保留用户后来选择的焦点。`secrets.go` 按窗口排队密码请求，目标关闭时取消正在显示和排队的请求；迟到结果也检查目标的归属和存活。普通标签与分屏占位都覆盖，关闭后不会复活。
 
-网格比例、悬停、固定标题、专注模式和广播范围都是临时窗口状态。角落浮动操作不改变终端尺寸，专注模式绕过已保存的面板布局。`sessiongrid_test.go` 和 `sessiongrid_review_test.go` 覆盖会话归属、广播、真实 SSH／本地输入、焦点及凭据竞态。
+网格比例、分页、悬停、固定标题、专注模式和广播范围都是临时窗口状态。`gridCellCorner` 使用绝对定位和 `PassThrough` 常驻显示格号，浮动标题与查找栏避开角标；角落浮动操作不改变终端尺寸，专注模式绕过已保存的面板布局。`sessiongrid_audit_test.go` 覆盖最小窗口宽度下的窄格子菜单和面板遮挡时的全部页广播；`sessiongrid_corner_test.go` 覆盖角标定位、输入穿透、查找栏和终端尺寸；`sessiongrid_pages_test.go` 覆盖排序、分页、缩减、当前页／全部页广播和隐藏页凭据；`sessiongrid_test.go` 和 `sessiongrid_review_test.go` 覆盖会话归属、广播、真实 SSH／本地输入、焦点及凭据竞态。
 
 ## 关闭和退出
 

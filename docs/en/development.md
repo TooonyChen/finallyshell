@@ -712,22 +712,26 @@ children; the view (`paneview.go`) lays them out with nested
 ## Session grid
 
 `mainWin.grid` (`sessiongrid.go`) arranges references to existing sessions;
-it never owns connections or panes. A session has one owning window and
-at most one cell in it. Removing/replacing views and changing layouts
+it never owns connections or panes. The first layout stably sorts sessions
+by name; `grid.slots` retains all pages and `grid.cells` references the
+current page. `grid.slot` looks across all pages; `grid.index` looks only
+on the current page. A session has one owning window and at most one cell
+across its pages. Removing/replacing views and changing layouts
 retain live sessions; window moves release the source cell through
 `forgetGridSession`. Only abandoned credential placeholders are closed.
 
 `focusGridCell` updates the active session; drawing other cells never
 swaps selection, so files, monitoring and sends agree. `syncGridSelection`
-handles list selection and temporary single-session viewing. Keyboard
+handles list selection, cross-page navigation and temporary single-session viewing. Keyboard
 selection refocuses after cells are built; empty cells release terminal
 focus. Pane direction keys look for an inner neighbor before crossing
 cells. Structural menu/drag actions run after cells or lists finish building.
 
 `commandbar.go` retains one bar, using `grid.emptyBar` without a selected
-session. `grid.commandAll` is independent of the Commands tab's `sendTo`.
-At Enter, `gridCommandTargets` resolves live, visible, window-owned
-sessions and excludes hidden/zoomed-out cells. `sendLine` sends to each
+session. `grid.commandScope` is independent of the Commands tab's `sendTo`,
+distinguishing current-session, visible-page and all-pages sending. At Enter,
+`gridCommandTargets` resolves live, window-owned members of the selected scope;
+all-pages includes hidden pages and cells hidden by zoom. `sendLine` sends to each
 session's focused pane once and records history. Completion/history
 still require a selected live session; direct terminal typing is unchanged.
 
@@ -738,10 +742,17 @@ window and cancels active/queued requests when their target closes.
 Late results check tab ownership/liveness. This covers ordinary tabs as
 well as grid placeholders, so closing either cannot revive it.
 
-Grid proportions, hover state, pinned titles, focus mode and broadcast
-scope are temporary window state. Corner controls overlay cells without
+Grid proportions, pages, hover state, pinned titles, focus mode and broadcast
+scope are temporary window state. `gridCellCorner` uses absolute positioning
+and `PassThrough` for permanent cell numbers; floating titles and find
+bars leave room for the marker. Corner controls overlay cells without
 resizing terminals; focus mode bypasses saved panel layout.
-`sessiongrid_test.go` and `sessiongrid_review_test.go` cover ownership,
+`sessiongrid_audit_test.go` checks narrow-cell controls at minimum window width
+and all-pages broadcasts under a maximized panel.
+`sessiongrid_corner_test.go` covers marker positioning, pointer input, find bars
+and terminal sizes. `sessiongrid_pages_test.go` covers ordering, pagination, shrinking, current-page
+broadcast and hidden-page credentials. `sessiongrid_test.go` and
+`sessiongrid_review_test.go` cover ownership,
 broadcast, real SSH/local input, focus and credential races.
 
 ## Closing and quitting

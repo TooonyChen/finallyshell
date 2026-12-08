@@ -46,6 +46,14 @@ const (
 	popupHistory
 )
 
+type gridSendScope int
+
+const (
+	gridSendCurrent gridSendScope = iota
+	gridSendPage
+	gridSendAllPages
+)
+
 // cmdBar is a session's command bar.
 type cmdBar struct {
 	text string
@@ -110,14 +118,20 @@ func (a *App) commandBarState(s *Session) *cmdBar {
 }
 
 // Resolve at Enter, rather than remembering a list when the menu opens:
-// a removed, hidden, closed or moved session must never receive a stale send.
+// removed, closed or moved sessions must never receive a stale send.
+// The page scope sends only to visible cells; all-pages includes hidden pages
+// and cells hidden by zoom, but only while the grid itself is visible.
 func (a *App) gridCommandTargets() []*Session {
 	if !a.gridVisible() {
 		return nil
 	}
+	sessions := a.grid.cells
+	if a.grid.commandScope == gridSendAllPages {
+		sessions = a.grid.slots
+	}
 	var targets []*Session
-	for i, s := range a.grid.cells {
-		if (a.grid.zoomed && i != a.grid.focus) || !barLive(s) || a.winOf(s) != a.mainWin {
+	for i, s := range sessions {
+		if (a.grid.commandScope != gridSendAllPages && a.grid.zoomed && i != a.grid.focus) || !barLive(s) || a.winOf(s) != a.mainWin {
 			continue
 		}
 		duplicate := false
@@ -132,25 +146,35 @@ func (a *App) gridCommandTargets() []*Session {
 }
 
 func (a *App) commandBarLive(s *Session) bool {
-	if a.grid.shown() && a.grid.commandAll {
+	if a.grid.shown() && a.grid.commandScope != gridSendCurrent {
 		return len(a.gridCommandTargets()) > 0
 	}
 	return barLive(s)
 }
 
+func (a *App) gridCommandScopeLabel() string {
+	if a.grid.commandScope == gridSendAllPages {
+		return locales.GridCommandAllPagesCount(len(a.gridCommandTargets()))
+	}
+	return locales.GridCommandAllCount(len(a.gridCommandTargets()))
+}
+
 func (a *App) gridCommandButton(c *ui.Context, s *Session) {
 	label := locales.GridCommandCurrent()
-	if a.grid.commandAll {
-		label = locales.GridCommandAllCount(len(a.gridCommandTargets()))
+	if a.grid.commandScope != gridSendCurrent {
+		label = a.gridCommandScopeLabel()
 	}
 	b := ui.Button(c, label).Label(locales.GridCommandScope()).Shrink(0)
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		changed := false
-		if m.Item(locales.GridCommandCurrent()).Checked(!a.grid.commandAll).Chosen() {
-			a.grid.commandAll, changed = false, true
+		if m.Item(locales.GridCommandCurrent()).Checked(a.grid.commandScope == gridSendCurrent).Chosen() {
+			a.grid.commandScope, changed = gridSendCurrent, true
 		}
-		if m.Item(locales.GridCommandAll()).Checked(a.grid.commandAll).Chosen() {
-			a.grid.commandAll, changed = true, true
+		if m.Item(locales.GridCommandAll()).Checked(a.grid.commandScope == gridSendPage).Chosen() {
+			a.grid.commandScope, changed = gridSendPage, true
+		}
+		if m.Item(locales.GridCommandAllPages()).Checked(a.grid.commandScope == gridSendAllPages).Chosen() {
+			a.grid.commandScope, changed = gridSendAllPages, true
 		}
 		if changed {
 			bar := a.commandBarState(s)
@@ -205,8 +229,8 @@ func (a *App) commandBar(c *ui.Context, s *Session) {
 			if s != nil && !s.isNewTab() {
 				placeholder = locales.GridCell(a.grid.focus+1) + " · " + locales.GridCommandTarget(s.label())
 			}
-			if a.grid.commandAll {
-				placeholder = locales.GridCommandAllCount(len(a.gridCommandTargets()))
+			if a.grid.commandScope != gridSendCurrent {
+				placeholder = a.gridCommandScopeLabel()
 			} else if s != nil && s.split() {
 				placeholder += " · " + locales.CmdBarFocusedPane()
 			}
@@ -325,7 +349,7 @@ func (a *App) barKey(s *Session, k ui.TextKey) bool {
 // pane, with a carriage return, as Enter typed in the terminal, and keeps
 // it in the host's history, without the blanks around it; the bar is
 // emptied. The grid's explicit command-bar target can instead send once
-// per visible session. The Commands tab's target (sendtarget.go) stays
+// per session in the chosen grid scope. The Commands tab's target (sendtarget.go) stays
 // independent and never changes what Enter here does.
 func (a *App) sendBar(s *Session, e barEdit) {
 	if !a.commandBarLive(s) {
@@ -333,7 +357,7 @@ func (a *App) sendBar(s *Session, e barEdit) {
 	}
 	b := a.commandBarState(s)
 	b.popup = popupNone
-	if a.grid.shown() && a.grid.commandAll {
+	if a.grid.shown() && a.grid.commandScope != gridSendCurrent {
 		for _, target := range a.gridCommandTargets() {
 			a.sendLine(target, e.text, true)
 		}

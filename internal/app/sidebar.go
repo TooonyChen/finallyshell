@@ -366,12 +366,12 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element
 		if renaming {
 			name = func() { a.renameField(c, active) }
 		}
-		if slot := a.grid.index(s); a.grid.enabled() && slot >= 0 {
+		if slot := a.grid.slot(s); a.grid.enabled() && slot >= 0 {
 			base := name
 			name = func() {
 				ui.Row(c).Gap(4).MinWidth(0).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Grow(1).MinWidth(0).Shrink(1).Children(base)
-					gridSessionBadge(c, slot, active)
+					a.gridSessionBadge(c, slot, active)
 				})
 			}
 		}

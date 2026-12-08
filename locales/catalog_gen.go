@@ -11434,6 +11434,70 @@ func (msgs Messages) GridSettings() string {
 	return Catalog.Format(msgs.locale, "gridSettings", nil)
 }
 
+// GridPreviousPage says "Previous page"
+// in the language the app shows.
+func GridPreviousPage() string { return In(i18n.Locale()).GridPreviousPage() }
+
+// GridPreviousPage says "Previous page"
+// in the language of msgs.
+func (msgs Messages) GridPreviousPage() string {
+	return Catalog.Format(msgs.locale, "gridPreviousPage", nil)
+}
+
+// GridNextPage says "Next page"
+// in the language the app shows.
+func GridNextPage() string { return In(i18n.Locale()).GridNextPage() }
+
+// GridNextPage says "Next page"
+// in the language of msgs.
+func (msgs Messages) GridNextPage() string {
+	return Catalog.Format(msgs.locale, "gridNextPage", nil)
+}
+
+// GridPage says "Page {page} / {count}"
+// in the language the app shows.
+func GridPage(page int, count int) string { return In(i18n.Locale()).GridPage(page, count) }
+
+// GridPage says "Page {page} / {count}"
+// in the language of msgs.
+func (msgs Messages) GridPage(page int, count int) string {
+	return Catalog.Format(msgs.locale, "gridPage", map[string]any{"page": page, "count": count})
+}
+
+// GridPageCellBadge says "Page {page} · Cell {number}"
+// in the language the app shows.
+func GridPageCellBadge(page int, number int) string {
+	return In(i18n.Locale()).GridPageCellBadge(page, number)
+}
+
+// GridPageCellBadge says "Page {page} · Cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridPageCellBadge(page int, number int) string {
+	return Catalog.Format(msgs.locale, "gridPageCellBadge", map[string]any{"page": page, "number": number})
+}
+
+// GridInPageCell says "Shown on page {page}, cell {number}"
+// in the language the app shows.
+func GridInPageCell(page int, number int) string {
+	return In(i18n.Locale()).GridInPageCell(page, number)
+}
+
+// GridInPageCell says "Shown on page {page}, cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridInPageCell(page int, number int) string {
+	return Catalog.Format(msgs.locale, "gridInPageCell", map[string]any{"page": page, "number": number})
+}
+
+// GridCellCorner says "Cell {number} corner marker"
+// in the language the app shows.
+func GridCellCorner(number int) string { return In(i18n.Locale()).GridCellCorner(number) }
+
+// GridCellCorner says "Cell {number} corner marker"
+// in the language of msgs.
+func (msgs Messages) GridCellCorner(number int) string {
+	return Catalog.Format(msgs.locale, "gridCellCorner", map[string]any{"number": number})
+}
+
 // GridHorizontal says "Side by side"
 // in the language the app shows.
 func GridHorizontal() string { return In(i18n.Locale()).GridHorizontal() }
@@ -11754,21 +11818,21 @@ func (msgs Messages) GridCommandCurrent() string {
 	return Catalog.Format(msgs.locale, "gridCommandCurrent", nil)
 }
 
-// GridCommandAll says "All visible grid sessions"
+// GridCommandAll says "Visible sessions on current page"
 // in the language the app shows.
 func GridCommandAll() string { return In(i18n.Locale()).GridCommandAll() }
 
-// GridCommandAll says "All visible grid sessions"
+// GridCommandAll says "Visible sessions on current page"
 // in the language of msgs.
 func (msgs Messages) GridCommandAll() string {
 	return Catalog.Format(msgs.locale, "gridCommandAll", nil)
 }
 
-// GridCommandAllCount says "All visible grid sessions ({number})"
+// GridCommandAllCount says "Current page: {number} visible sessions"
 // in the language the app shows.
 func GridCommandAllCount(number int) string { return In(i18n.Locale()).GridCommandAllCount(number) }
 
-// GridCommandAllCount says "All visible grid sessions ({number})"
+// GridCommandAllCount says "Current page: {number} visible sessions"
 // in the language of msgs.
 func (msgs Messages) GridCommandAllCount(number int) string {
 	return Catalog.Format(msgs.locale, "gridCommandAllCount", map[string]any{"number": number})
@@ -11782,4 +11846,26 @@ func GridCommandScope() string { return In(i18n.Locale()).GridCommandScope() }
 // in the language of msgs.
 func (msgs Messages) GridCommandScope() string {
 	return Catalog.Format(msgs.locale, "gridCommandScope", nil)
+}
+
+// GridCommandAllPages says "Grid sessions on all pages"
+// in the language the app shows.
+func GridCommandAllPages() string { return In(i18n.Locale()).GridCommandAllPages() }
+
+// GridCommandAllPages says "Grid sessions on all pages"
+// in the language of msgs.
+func (msgs Messages) GridCommandAllPages() string {
+	return Catalog.Format(msgs.locale, "gridCommandAllPages", nil)
+}
+
+// GridCommandAllPagesCount says "All pages: {number} grid sessions"
+// in the language the app shows.
+func GridCommandAllPagesCount(number int) string {
+	return In(i18n.Locale()).GridCommandAllPagesCount(number)
+}
+
+// GridCommandAllPagesCount says "All pages: {number} grid sessions"
+// in the language of msgs.
+func (msgs Messages) GridCommandAllPagesCount(number int) string {
+	return Catalog.Format(msgs.locale, "gridCommandAllPagesCount", map[string]any{"number": number})
 }

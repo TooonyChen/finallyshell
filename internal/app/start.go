@@ -53,7 +53,7 @@ func (a *App) NewTab() {
 // selectedNewTab is the selected new tab available for a regular connection.
 // A tab in a grid cell is reserved for that cell's pending connection.
 func (a *App) selectedNewTab() *Session {
-	if s := a.current(); s != nil && s.isNewTab() && !s.isPanelTab() && a.grid.index(s) < 0 {
+	if s := a.current(); s != nil && s.isNewTab() && !s.isPanelTab() && a.grid.slot(s) < 0 {
 		return s
 	}
 	return nil

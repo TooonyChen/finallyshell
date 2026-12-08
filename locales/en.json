@@ -1899,6 +1899,16 @@
   "connectSelectedBody": "Open a session to each selected connection?",
   "gridTitle": "Session grid",
   "gridSettings": "Session grid settings",
+  "gridPreviousPage": "Previous page",
+  "gridNextPage": "Next page",
+  "gridPage": "Page {page} / {count}",
+  "@gridPage": { "placeholders": { "page": { "type": "int" }, "count": { "type": "int" } } },
+  "gridPageCellBadge": "Page {page} · Cell {number}",
+  "@gridPageCellBadge": { "placeholders": { "page": { "type": "int" }, "number": { "type": "int" } } },
+  "gridInPageCell": "Shown on page {page}, cell {number}",
+  "@gridInPageCell": { "placeholders": { "page": { "type": "int" }, "number": { "type": "int" } } },
+  "gridCellCorner": "Cell {number} corner marker",
+  "@gridCellCorner": { "placeholders": { "number": { "type": "int" } } },
   "gridHorizontal": "Side by side",
   "gridVertical": "Top and bottom",
   "gridFour": "4 cells (2 × 2)",
@@ -1931,8 +1941,8 @@
   "gridPinTitles": "Pin cell titles",
   "gridNoSavedHosts": "No saved connections in this folder",
   "gridCommandCurrent": "Current session",
-  "gridCommandAll": "All visible grid sessions",
-  "gridCommandAllCount": "All visible grid sessions ({number})",
+  "gridCommandAll": "Visible sessions on current page",
+  "gridCommandAllCount": "Current page: {number} visible sessions",
   "gridCommandScope": "Command bar target",
   "@gridCellBadge": {
     "placeholders": {
@@ -1962,6 +1972,9 @@
       }
     }
   },
+  "gridCommandAllPages": "Grid sessions on all pages",
+  "gridCommandAllPagesCount": "All pages: {number} grid sessions",
+  "@gridCommandAllPagesCount": {"placeholders": {"number": {"type": "int"}}},
   "@gridCommandAllCount": {
     "placeholders": {
       "number": {

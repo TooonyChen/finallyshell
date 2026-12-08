@@ -1402,10 +1402,15 @@ The existing [same-session splits](#splits) still work inside each cell.
 
 ![Four sessions with compact titles and a shared command bar](../screenshots/session-grid-en.png)
 
-- The first layout takes the current session, then other open sessions
-  in list order. Expanding retains cells and leaves new ones empty.
-  Shrinking, replacing or removing a cell, and **Close session grid**,
-  retain live connections, output, panes and file state in the list.
+- The first layout sorts all open SSH and local sessions in this window
+  by their displayed machine names, ignoring case and retaining list order
+  for equal names. The right-clicked session does not get priority in cell 1.
+  All sessions join the grid: eight sessions in four cells make two pages.
+  The toolbar offers **Previous page / Page N / M / Next page**; the grid
+  context menu also provides page actions. Layout changes retain every
+  member and manual ordering; unused cells on the last page stay empty.
+  Replacing or removing a cell, and **Close session grid**, retain live
+  connections, output, panes and file state in the list.
   The cell's × removes its view; closing the session still uses the
   session list's close action. Pending credential placeholders are
   canceled when their destination is abandoned.
@@ -1414,10 +1419,13 @@ The existing [same-session splits](#splits) still work inside each cell.
   without disconnecting its predecessor. The chooser lists open
   sessions and saved hosts in nested connection folders, in their saved
   order; ungrouped hosts appear at the root. Both the chooser and list
-  use blue **Cell N** badges, while a check marks the chooser's current
-  session. A session occupies at most one cell per window.
-- Selecting a list member selects its cell. Selecting an outside session
-  or a new tab temporarily shows it alone; **Return to session grid**
+  use blue **Cell N** badges, or **Page N · Cell N** when there are multiple
+  pages, while a check marks the chooser's current session. A session
+  occupies at most one cell across all pages; choosing a member on another
+  page swaps it with the destination too.
+- Selecting a list member reveals its page and selects its cell. Selecting
+  a removed member, a session opened after the grid or a new tab
+  temporarily shows it alone; **Return to session grid**
   restores the cells. Moving a session to another window releases its
   old cell and retains the session using the existing window workflow.
 - The blue border marks the current cell; files, monitoring and commands
@@ -1426,7 +1434,14 @@ The existing [same-session splits](#splits) still work inside each cell.
   selecting an empty cell releases the previous terminal's input focus.
   Next/previous-tab keys from an empty cell start at the first/last
   session and skip panel rows.
-- Titles are hidden by default. Hover near either upper corner for
+- A small **Cell N** marker stays at the upper right of every cell. The
+  selected cell is blue; other markers use the terminal colors. It overlays
+  the view without reserving terminal rows and lets pointer input through.
+  Numbers identify cells within the current page; the toolbar shows the
+  page number. Floating title buttons leave the marker clear; with titles
+  unpinned, the find bar appears below it.
+- Narrow cells move zoom and removal into their dropdown menu to keep
+  controls clear of the marker. Titles are hidden by default. Hover near either upper corner for
   floating name, status and zoom/replace/remove controls; this overlay
   does not resize the terminal or select the cell. Clicking its title
   selects and focuses that terminal. Controls stay visible while a menu
@@ -1441,29 +1456,37 @@ The existing [same-session splits](#splits) still work inside each cell.
   left page exits focus mode. Full screen and focus mode keep the keys
   for visible inner panes working even over a maximized bottom panel.
 
+![Second page with permanent cell numbers and no title rows](../screenshots/session-grid-pages-en.png)
+
 The shared command bar keeps its height for empty, disconnected and
-credential-pending cells. Its target defaults to **Current session**;
-explicitly choose **All visible grid sessions** to send Enter once to
-each visible connected session's focused pane, recording each history.
-The target count excludes empty/disconnected cells, outside sessions
-and other windows. An enlarged cell is the only broadcast target;
-temporary single-session viewing sends to that session alone. A hidden
-grid under a maximized panel is not a broadcast target. Direct terminal
+credential-pending cells. Its target menu offers three scopes:
+
+- **Current session** (default): the selected session only.
+- **Visible sessions on current page**: connected members currently shown
+  on this page; an enlarged cell is the only target while zoomed.
+- **Grid sessions on all pages**: connected members across every page of
+  this window, including other pages and cells hidden by zoom.
+
+The button, input placeholder and toolbar show the scope and actual target
+count. Enter sends once to each target's focused pane and records each
+history. Empty/disconnected cells, outside sessions and other windows are
+excluded. Page and layout changes retain the scope; closing the grid resets
+it. Temporary single-session viewing sends to that session alone. A grid
+hidden under a maximized panel is not a broadcast target. Direct terminal
 typing and the Commands tab's send target remain independent.
 
-Broadcast input also works from an empty/disconnected cell if another
-visible cell is connected. History and completion still use the selected
-connected session and are disabled without one. Closing the grid resets
-the command-bar target.
+Broadcast input also works from an empty/disconnected cell if the selected
+scope has a connected target. History and completion still use the selected
+connected session and are disabled without one.
 
 Saved-host connections use the normal credential flow, reserving a
 placeholder for the chosen cell and host. Prompts are queued within each
-window. Replacing/removing that destination, shrinking the layout,
-canceling, closing the tab or deleting the host cancels its pending
-request. Late credentials cannot revive a closed tab, replace an
+window. Page changes and smaller layouts retain placeholders and requests
+on later pages. Replacing/removing that destination, closing the grid,
+canceling, closing the tab or deleting the host cancels its pending request. Late credentials cannot revive a closed tab, replace an
 unrelated session or steal a newer selection's focus.
 
-The grid, pinned-title preference and broadcast scope belong to the
+The grid, pages, pinned-title preference and broadcast scope belong to the
 current window only; they are neither saved across restarts nor synced.
 
 ![Eight cells with sidebars and panels hidden](../screenshots/session-grid-focus-en.png)
@@ -1528,7 +1551,7 @@ and lists its keys (see [Terminal › Command bar](#terminal--command-bar)).
   show up too (bash writes its history file when the shell exits).
 - Enter defaults to this session's focused pane, independently of the
   Commands tab's "Send to". A [session grid](#session-grid) offers an
-  explicit **All visible grid sessions** target. The
+  explicit **Visible sessions on current page** or **Grid sessions on all pages** target. The
   [Commands tab](#commands-tab) and its [command editor](#command-editor)
   keep their own target for sending to several sessions.
 - The Split button, after "History" (an icon of a square split in two),

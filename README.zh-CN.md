@@ -132,7 +132,7 @@ macOS 上按 <kbd>Cmd</kbd>+<kbd>O</kbd>，其他系统按 <kbd>Ctrl</kbd>+<kbd>
 
 会话的终端可以分屏，和 Ghostty、Windows Terminal 一样：<kbd>Cmd</kbd>+<kbd>D</kbd>（<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd>）在获得焦点的分屏旁边再开一个同一台服务器上的 shell，<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>（<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>-</kbd>）在它下面开一个，用的是同一个连接，不用重新登录；命令输入框右侧的分屏按钮把这些放在一个菜单里，还有放大、平均分配和关闭。点一下分屏，或用 <kbd>Cmd</kbd>+<kbd>Option</kbd>+方向键（<kbd>Alt</kbd>+方向键）在分屏之间移动，拖动分隔条调整大小，放大一个分屏占满终端，用 <kbd>Cmd</kbd>+<kbd>W</kbd>（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd>）关闭它。命令输入框和“命令”页发给获得焦点的分屏，文件面板跟随它的目录。
 
-“**多会话分屏**”把独立 SSH 和本地会话排列为左右／上下二分或 4/6/8 格，支持拖入交换、按文件夹选择连接、调整大小、放大和专注模式。标题悬停浮动，节省终端空间；移出格子保留连接。文件与监控跟随当前格子，共享命令栏可明确选择“当前全部分屏会话”，每会话只发给当前子终端一次。[详细说明](docs/zh-CN/features.md#多会话分屏)。
+“**多会话分屏**”把独立 SSH 和本地会话排列为左右／上下二分或 4/6/8 格，按机器名排序全部已打开会话，超过格数时可在顶部翻页，支持拖入交换、按文件夹选择连接、调整大小、放大和专注模式。标题悬停浮动，右上角常驻格号角标，节省终端空间；移出格子保留连接。文件与监控跟随当前格子，共享命令栏可明确选择“当前页可见会话”或“全部页分屏会话”，每会话只发给当前子终端一次。[详细说明](docs/zh-CN/features.md#多会话分屏)。
 
 <p align="center">
   <img src="docs/screenshots/session-grid-zh-CN.png" width="960" alt="独立会话分屏和节省空间的格子标题">

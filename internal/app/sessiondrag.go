@@ -225,8 +225,12 @@ func rectHas(r ui.Rect, p ui.Point) bool {
 func (a *App) chooseRow(c *ui.Context, i int) {
 	a.sessList.Choose(i)
 	if a.grid.enabled() {
-		if slot := a.grid.index(a.sessions[i]); slot >= 0 {
-			a.focusGridCell(slot, false)
+		if slot := a.grid.slot(a.sessions[i]); slot >= 0 {
+			if page := slot / len(a.grid.cells); page != a.grid.page {
+				a.grid.showPage(page)
+				a.moving = nil
+			}
+			a.focusGridCell(slot%len(a.grid.cells), false)
 		} else {
 			a.syncGridSelection()
 		}

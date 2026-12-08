@@ -1128,6 +1128,12 @@
   "connectSelectedBody": "为每个选中的连接打开会话？",
   "gridTitle": "多会话分屏",
   "gridSettings": "会话分屏设置",
+  "gridPreviousPage": "上一页",
+  "gridNextPage": "下一页",
+  "gridPage": "第 {page} / {count} 页",
+  "gridPageCellBadge": "页 {page} · 格 {number}",
+  "gridInPageCell": "位于第 {page} 页的格 {number}",
+  "gridCellCorner": "格 {number} 角标",
   "gridHorizontal": "左右二分",
   "gridVertical": "上下二分",
   "gridFour": "四分（2 × 2）",
@@ -1160,8 +1166,8 @@
   "gridPinTitles": "固定显示格子标题",
   "gridNoSavedHosts": "此文件夹没有已保存连接",
   "gridCommandCurrent": "当前会话",
-  "gridCommandAll": "当前全部分屏会话",
-  "gridCommandAllCount": "当前全部分屏会话（{number}）",
+  "gridCommandAll": "当前页可见会话",
+  "gridCommandAllCount": "当前页可见会话（{number}）",
   "gridCommandScope": "命令输入栏发送目标",
   "@gridCellBadge": {
     "placeholders": {
@@ -1191,6 +1197,8 @@
       }
     }
   },
+  "gridCommandAllPages": "全部页分屏会话",
+  "gridCommandAllPagesCount": "全部页分屏会话（{number}）",
   "@gridCommandAllCount": {
     "placeholders": {
       "number": {
