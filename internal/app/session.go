@@ -402,6 +402,14 @@ func (a *App) terminalOptions(h *config.Host) terminal.Options {
 	a.mouseOptions(&o)
 	a.keyOptions(&o)
 	a.appearanceOptions(&o)
+	switch a.settings.TermCursorStyle.Normal() {
+	case config.CursorBar:
+		o.Cursor = terminal.CursorBar
+	case config.CursorUnderline:
+		o.Cursor = terminal.CursorUnderline
+	default:
+		o.Cursor = terminal.CursorBlock
+	}
 	return o
 }
 

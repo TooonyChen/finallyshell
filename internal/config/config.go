@@ -153,8 +153,7 @@ type Settings struct {
 	// other symbols.
 	OptionAsAlt bool `json:"optionAsAlt,omitempty"`
 
-	// The Terminal page of the options: the defaults of the hosts whose
-	// own setting is "Default".
+	// The Terminal page of the options.
 	//
 	// TermBackspace is what Backspace sends: "" for ^?, or
 	// BackspaceCtrlH. Read it with TermBackspaceKey or HostBackspace.
@@ -166,6 +165,9 @@ type Settings struct {
 	// UTF-8, else one of Encodings. Read it with TermEncodingName or
 	// HostEncoding.
 	TermEncoding Encoding `json:"termEncoding,omitempty"`
+	// TermCursorStyle is the default shape in new local and SSH terminals.
+	// An empty or unknown value means a block; read it with Normal.
+	TermCursorStyle CursorStyle `json:"termCursorStyle,omitempty"`
 	// LocalShell is the program a local terminal runs, with its
 	// arguments, as a command line split into words as a shell would
 	// (LocalShellCommand): "" for the terminal's default, the login
@@ -390,6 +392,25 @@ func (a Appearance) Normal() Appearance {
 		return a
 	}
 	return AppearanceSystem
+}
+
+// CursorStyle is the default shape of a terminal's cursor (Settings.TermCursorStyle).
+type CursorStyle string
+
+const (
+	CursorBlock     CursorStyle = "block"
+	CursorBar       CursorStyle = "bar"
+	CursorUnderline CursorStyle = "underline"
+)
+
+// Normal returns one of the supported cursor shapes, a block by default.
+func (s CursorStyle) Normal() CursorStyle {
+	switch s {
+	case CursorBar, CursorUnderline:
+		return s
+	default:
+		return CursorBlock
+	}
 }
 
 // RightClick is what a right click in a terminal does (Settings.RightClick).

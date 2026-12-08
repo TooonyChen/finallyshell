@@ -5096,14 +5096,64 @@ func (msgs Messages) KeySeqDefault(value string) string {
 	return Catalog.Format(msgs.locale, "keySeqDefault", map[string]any{"value": value})
 }
 
-// KeySequencesNote says "Hosts set to \"Default\" in their connection settings use these. Changes apply the next time a session connects."
+// KeySequencesNote says "Hosts set to \"Default\" use these encoding and key settings the next time they connect."
 // in the language the app shows.
 func KeySequencesNote() string { return In(i18n.Locale()).KeySequencesNote() }
 
-// KeySequencesNote says "Hosts set to \"Default\" in their connection settings use these. Changes apply the next time a session connects."
+// KeySequencesNote says "Hosts set to \"Default\" use these encoding and key settings the next time they connect."
 // in the language of msgs.
 func (msgs Messages) KeySequencesNote() string {
 	return Catalog.Format(msgs.locale, "keySequencesNote", nil)
+}
+
+// FieldCursorStyle says "Cursor style"
+// in the language the app shows.
+func FieldCursorStyle() string { return In(i18n.Locale()).FieldCursorStyle() }
+
+// FieldCursorStyle says "Cursor style"
+// in the language of msgs.
+func (msgs Messages) FieldCursorStyle() string {
+	return Catalog.Format(msgs.locale, "fieldCursorStyle", nil)
+}
+
+// CursorStyleBlock says "Block"
+// in the language the app shows.
+func CursorStyleBlock() string { return In(i18n.Locale()).CursorStyleBlock() }
+
+// CursorStyleBlock says "Block"
+// in the language of msgs.
+func (msgs Messages) CursorStyleBlock() string {
+	return Catalog.Format(msgs.locale, "cursorStyleBlock", nil)
+}
+
+// CursorStyleBar says "Vertical bar"
+// in the language the app shows.
+func CursorStyleBar() string { return In(i18n.Locale()).CursorStyleBar() }
+
+// CursorStyleBar says "Vertical bar"
+// in the language of msgs.
+func (msgs Messages) CursorStyleBar() string {
+	return Catalog.Format(msgs.locale, "cursorStyleBar", nil)
+}
+
+// CursorStyleUnderline says "Underline"
+// in the language the app shows.
+func CursorStyleUnderline() string { return In(i18n.Locale()).CursorStyleUnderline() }
+
+// CursorStyleUnderline says "Underline"
+// in the language of msgs.
+func (msgs Messages) CursorStyleUnderline() string {
+	return Catalog.Format(msgs.locale, "cursorStyleUnderline", nil)
+}
+
+// CursorStyleHint says "Sets the default for local and SSH terminals when opened or reconnected, including new splits."
+// in the language the app shows.
+func CursorStyleHint() string { return In(i18n.Locale()).CursorStyleHint() }
+
+// CursorStyleHint says "Sets the default for local and SSH terminals when opened or reconnected, including new splits."
+// in the language of msgs.
+func (msgs Messages) CursorStyleHint() string {
+	return Catalog.Format(msgs.locale, "cursorStyleHint", nil)
 }
 
 // TerminalSessionTabs says "Session tabs"

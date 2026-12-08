@@ -54,6 +54,20 @@ func TestSyncedSettingsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSyncedCursorStyle(t *testing.T) {
+	s := Settings{TermCursorStyle: CursorUnderline}
+	synced := SyncedSettings(s)
+	if got := string(synced["termCursorStyle"]); got != `"underline"` {
+		t.Fatalf("synced cursor style = %q", got)
+	}
+	if got := WithSyncedSettings(Settings{}, synced).TermCursorStyle; got != CursorUnderline {
+		t.Errorf("applied cursor style = %q", got)
+	}
+	if got := WithSyncedSettings(s, SyncedSettings(Settings{})).TermCursorStyle; got != "" {
+		t.Errorf("a synced reset left cursor style %q", got)
+	}
+}
+
 func TestSyncedSettingsIconTheme(t *testing.T) {
 	for theme, synced := range map[string]bool{"": false, "minimal": true, "bundled:seti": true, "pkief.material/x": false} {
 		_, ok := SyncedSettings(Settings{FileIconTheme: theme})["fileIconTheme"]

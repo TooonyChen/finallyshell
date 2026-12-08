@@ -88,7 +88,7 @@ var (
 		"noAutoSelectTab", "minimizeToTray", "noConfirmClose", "confirmCloseSession", "keepAliveSeconds",
 		"copyOnSelect", "rightClick", "noLinkClick", "wheelLines",
 		"shortcuts", "optionAsAlt",
-		"termBackspace", "termDelete", "termEncoding",
+		"termBackspace", "termDelete", "termEncoding", "termCursorStyle",
 		"termFontFamily", "termFontSize", "termLineHeight", "termFontWeight", "termNoLigatures", "termTheme",
 		"termFollowAppearance", "termLightTheme", "termDarkTheme",
 		"termBackgroundFit", "termBackgroundOpacity",

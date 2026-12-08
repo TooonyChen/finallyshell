@@ -9,8 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// choice is a choice of the Terminal page and the connection editor's
-// terminal options: what Backspace or Delete sends, or the encoding.
+// choice is an option on the Terminal page or in the connection editor.
 type choice[K ~string] struct {
 	value K
 	label func() string
@@ -33,6 +32,12 @@ var deleteChoices = []choice[config.DeleteKey]{
 	{config.DeleteVT220, locales.KeySeqVT220},
 	{config.DeleteDEL, locales.KeySeqDEL},
 	{config.DeleteCtrlH, locales.KeySeqCtrlH},
+}
+
+var cursorStyleChoices = []choice[config.CursorStyle]{
+	{config.CursorBlock, locales.CursorStyleBlock},
+	{config.CursorBar, locales.CursorStyleBar},
+	{config.CursorUnderline, locales.CursorStyleUnderline},
 }
 
 // choiceSelect is a select of choices showing *value, named name for
@@ -73,9 +78,8 @@ func choiceSelect[K ~string](c *ui.Context, name string, value *K, choices []cho
 }
 
 // terminalDefaultsPage is the Terminal page of the options: the encoding
-// of the hosts whose own choice is "Default", and what Backspace and
-// Delete send to them; the coding agents' icons on session tabs, and the
-// program of local terminals.
+// and key sequences for hosts that use the defaults, the cursor shape,
+// the coding agents' icons on session tabs, and the local shell.
 func (a *App) terminalDefaultsPage(c *ui.Context) {
 	ui.Form(c, func() {
 		ui.Field(c, locales.FieldEncoding(), func() {
@@ -105,11 +109,19 @@ func (a *App) terminalDefaultsPage(c *ui.Context) {
 				a.changeSettings(func() { a.settings.TermDelete = del })
 			}
 		})
+		ui.Field(c, locales.FieldCursorStyle(), func() {
+			style := a.settings.TermCursorStyle.Normal()
+			if choiceSelect(c, locales.FieldCursorStyle(), &style, cursorStyleChoices, nil) {
+				a.changeSettings(func() { a.settings.TermCursorStyle = orZero(style, config.CursorBlock) })
+			}
+		}).Description(locales.CursorStyleHint())
 	})
 	defaults := a.settings.TermEncodingName() == config.EncodingUTF8 &&
-		a.settings.TermBackspaceKey() == config.BackspaceDEL && a.settings.TermDeleteKey() == config.DeleteVT220
+		a.settings.TermBackspaceKey() == config.BackspaceDEL && a.settings.TermDeleteKey() == config.DeleteVT220 &&
+		a.settings.TermCursorStyle == ""
 	a.lookFooter(c, locales.KeySequencesNote(), func() {
 		a.settings.TermEncoding, a.settings.TermBackspace, a.settings.TermDelete = "", "", ""
+		a.settings.TermCursorStyle = ""
 	}, defaults)
 	a.agentIconsOption(c)
 	a.localShellOption(c)

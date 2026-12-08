@@ -147,6 +147,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `termEncoding` | 选“默认”的主机用的服务器字符编码：`gbk`、`gb18030`、`big5`、`shift_jis`、`euc-jp`、`euc-kr`、`iso-8859-1` 或 `windows-1252`。 | `utf-8`，不转码（不认识的值也是）。 |
 | `termBackspace` | `ctrl-h`：选“默认”的主机退格键发送 `^H`。 | `^?` |
 | `termDelete` | `del` 或 `ctrl-h`：选“默认”的主机删除键发送什么。 | `ESC [3~` |
+| `termCursorStyle` | 新建本地和 SSH 终端的默认光标样式：`block`（块状）、`bar`（竖线）或 `underline`（短横线）。此项参与同步。选回块状时不保存这个键。 | `block`（空值或不认识的值也是）。 |
 | `localShell` | 本地终端运行的程序和参数，一行命令，像 shell 那样分成多个参数（可以用引号），比如 `pwsh -NoLogo` 或 `/opt/homebrew/bin/fish -l`。这台电脑自己的，不同步。 | 登录 shell；Windows 上是 PowerShell。 |
 | `optionAsAlt` | `true` 时在 macOS 上把 Option 用作 Alt（Meta）键。 | 关。 |
 | `termFontFamily` | 终端字体，逗号隔开的列表。 | JetBrains Mono, Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace |

@@ -956,7 +956,7 @@ SFTP 每个文件都要来回好几次，传大量小文件的文件夹很慢。
 
 ### 终端
 
-“终端”页是字符编码和按键序列的全局默认值，连接编辑器里选“默认”的主机用它们。
+“终端”页设置默认光标样式，以及字符编码和按键序列的全局默认值。连接编辑器里选“默认”的主机使用这里的编码和按键设置。
 
 - 字符编码：UTF-8（默认）、GBK、GB18030、Big5、Shift_JIS、EUC-JP、EUC-KR、ISO-8859-1 或 Windows-1252。要和服务器的 locale 一样：老的中文服务器 locale 是 GBK 的，选 UTF-8 时中文是乱码。
   - libghostty-vt 只解码 UTF-8，所以程序在 SSH 和终端之间转码（`internal/termenc`，用 `golang.org/x/text`）。服务器的输出解码成 UTF-8 再给终端，一个字被拆在两个包里也能拼回来，解不了的字节显示成 U+FFFD。键盘输入、粘贴和终端的回复编码后再发给服务器，这个编码里没有的字发成 `?`（不用 x/text 默认的 0x1A，那在 shell 里是 Ctrl+Z）。选 UTF-8 时不转码。
@@ -964,7 +964,10 @@ SFTP 每个文件都要来回好几次，传大量小文件的文件夹很慢。
   - 在 `settings.json` 里是 `termEncoding`、`hosts.json` 里是 `encoding`，值是 `utf-8`、`gbk`、`gb18030`、`big5`、`shift_jis`、`euc-jp`、`euc-kr`、`iso-8859-1`、`windows-1252`。不认识的按 UTF-8。
 - 退格键发送：`^?`（ASCII DEL，默认）或 `^H`（Control-H，一些老系统和串口控制台要这个）。连接时把服务器终端的 erase 字符设成一样的。Alt+退格键发送 Esc 加同一个字符。FinalShell 的第三项“VT220 - Delete”（`ESC [3~`）在 shell 里是向后删除，所以没有加。
 - 删除键发送：`ESC [3~`（VT220，默认）、`^?` 或 `^H`。只换掉不带修饰键的 Delete；Ctrl+Delete 等仍然发送插件的 `ESC [3;5~`，程序按带修饰键的 Delete 读它。
-- 改了在下次连接时生效（转码和 erase 字符都是连接时定的）。这一页有“恢复默认”。在 `settings.json` 里是 `termBackspace`（`ctrl-h`；没有是 `^?`）和 `termDelete`（`del`、`ctrl-h`；没有是 `ESC [3~`）。不认识的值按默认处理。
+- 编码和按键设置在下次连接时生效（转码和 erase 字符都是连接时定的）。按键设置在 `settings.json` 里是 `termBackspace`（`ctrl-h`；没有是 `^?`）和 `termDelete`（`del`、`ctrl-h`；没有是 `ESC [3~`）。不认识的值按默认处理。
+- 光标样式有**块状**（默认）、**竖线**和**短横线**。修改适用于新建的本地和 SSH 终端，包括新开的分屏和重新连接后的终端。已经打开的分屏保持原来的默认样式。终端程序可以临时改变光标样式；当程序重置样式时，光标会恢复到该终端打开时的默认样式。
+
+“恢复默认”会把光标样式恢复为块状，同时重置编码和按键设置。
 
 “本地终端”下的“本地终端程序”是[本地终端](#本地终端)运行的程序和参数，比如 `wsl.exe`、`cmd.exe`、`pwsh -NoLogo` 或 `/opt/homebrew/bin/fish -l`。留空（占位文字“默认 shell”）运行用户的登录 shell，Windows 上运行 PowerShell。这一行像 shell 那样分成多个参数，但不展开变量和通配符：空白分开参数，单引号和双引号里的空白不分开（`sh -c 'echo hi; exec bash'`），反斜杠转义下一个字符；Windows 上反斜杠就是它自己，路径不用写两遍（`"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo`）。引号没有闭合时标签里显示错误。程序在 `PATH` 里查找。改了之后新打开或重新连接的本地终端才用它。在 `settings.json` 里是 `localShell`；它是这台电脑自己的，不同步，因为不同电脑上的程序和路径不一样。
 

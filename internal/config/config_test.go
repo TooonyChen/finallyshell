@@ -19,7 +19,7 @@ func TestSettings(t *testing.T) {
 		NoAutoSelectTab: true, MinimizeToTray: true, NoConfirmClose: true,
 		CopyOnSelect: true, RightClick: RightClickCopyOrPaste, NoLinkClick: true, WheelLines: 5, KeepManagerOpen: true,
 		DownloadDir: "/srv/incoming", AskDownloadDir: true,
-		TermBackspace: BackspaceCtrlH, TermDelete: DeleteDEL, TermEncoding: EncodingGBK,
+		TermBackspace: BackspaceCtrlH, TermDelete: DeleteDEL, TermEncoding: EncodingGBK, TermCursorStyle: CursorBar,
 	}
 	if err := SaveSettings(want); err != nil {
 		t.Fatal(err)
@@ -45,6 +45,17 @@ func TestSettings(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(filepath.Join(Dir(), "settings.json")); string(data) != "{}" {
 		t.Errorf("defaults saved as %s", data)
+	}
+}
+
+func TestCursorStyleNormal(t *testing.T) {
+	for input, want := range map[CursorStyle]CursorStyle{
+		"": CursorBlock, "future-style": CursorBlock,
+		CursorBlock: CursorBlock, CursorBar: CursorBar, CursorUnderline: CursorUnderline,
+	} {
+		if got := input.Normal(); got != want {
+			t.Errorf("%q normalizes to %q, want %q", input, got, want)
+		}
 	}
 }
 

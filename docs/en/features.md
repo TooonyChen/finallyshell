@@ -2551,9 +2551,9 @@ deleted, it is created again when downloading.
 
 ### Terminal
 
-The Terminal page holds the global defaults for the character encoding
-and the key sequences. Hosts set to "Default" in the connection editor use
-them.
+The Terminal page holds the default cursor style and the global defaults
+for character encoding and key sequences. Hosts set to "Default" in the
+connection editor use the global encoding and key settings.
 
 - Character encoding: UTF-8 (the default), GBK, GB18030, Big5, Shift_JIS,
   EUC-JP, EUC-KR, ISO-8859-1 or Windows-1252. It has to match the server's
@@ -2583,11 +2583,19 @@ them.
 - Delete sends: `ESC [3~` (VT220, the default), `^?` or `^H`. Only Delete
   without modifiers changes; Ctrl+Delete and the like still send the
   plugin's `ESC [3;5~`, which programs read as Delete with modifiers.
-- Changes apply the next time a session connects, since the conversion and
-  the erase character are set when connecting. The page has "Restore
-  defaults". In `settings.json` these are `termBackspace` (`ctrl-h`;
-  missing means `^?`) and `termDelete` (`del`, `ctrl-h`; missing means
-  `ESC [3~`). Unknown values mean the default.
+- Encoding and key changes apply the next time a session connects, since
+  the conversion and the erase character are set when connecting. In
+  `settings.json`, the key settings are `termBackspace` (`ctrl-h`; missing
+  means `^?`) and `termDelete` (`del`, `ctrl-h`; missing means `ESC [3~`).
+  Unknown values mean the default.
+- Cursor style: **Block** (default), **Vertical bar**, or **Underline**.
+  The change applies to new local and SSH terminals, including new splits
+  and reconnected terminals. Already open panes keep their previous
+  default. Programs can temporarily change the shape; when they reset it,
+  the terminal returns to the default it was opened with.
+
+"Restore defaults" resets the cursor style to Block along with the
+encoding and key settings.
 
 Under "Local terminal", the "Local terminal program" field is the program
 a [local terminal](#local-terminal) runs, with its arguments, for example
