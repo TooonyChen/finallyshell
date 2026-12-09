@@ -1430,34 +1430,86 @@ func (msgs Messages) ShowInFolder() string {
 	return Catalog.Format(msgs.locale, "showInFolder", nil)
 }
 
-// ReplaceTitle says "Replace existing items?"
+// NameConflictTitle says "{count, plural, one {An item with the same name already exists in {dir}} other {# items with the same names already e…"
 // in the language the app shows.
-func ReplaceTitle() string { return In(i18n.Locale()).ReplaceTitle() }
-
-// ReplaceTitle says "Replace existing items?"
-// in the language of msgs.
-func (msgs Messages) ReplaceTitle() string {
-	return Catalog.Format(msgs.locale, "replaceTitle", nil)
+func NameConflictTitle(count int, dir string) string {
+	return In(i18n.Locale()).NameConflictTitle(count, dir)
 }
 
-// ReplaceBody says "{count, plural, one {# item with the same name already exists in {dir}.} other {# items with the same names already e…"
-// in the language the app shows.
-func ReplaceBody(count int, dir string) string { return In(i18n.Locale()).ReplaceBody(count, dir) }
-
-// ReplaceBody says "{count, plural, one {# item with the same name already exists in {dir}.} other {# items with the same names already e…"
+// NameConflictTitle says "{count, plural, one {An item with the same name already exists in {dir}} other {# items with the same names already e…"
 // in the language of msgs.
-func (msgs Messages) ReplaceBody(count int, dir string) string {
-	return Catalog.Format(msgs.locale, "replaceBody", map[string]any{"count": count, "dir": dir})
+func (msgs Messages) NameConflictTitle(count int, dir string) string {
+	return Catalog.Format(msgs.locale, "nameConflictTitle", map[string]any{"count": count, "dir": dir})
 }
 
-// Replace says "Replace"
+// NameConflictBody says "Folders with the same names will be merged into the ones there. What should happen to files with the same names, incl…"
 // in the language the app shows.
-func Replace() string { return In(i18n.Locale()).Replace() }
+func NameConflictBody() string { return In(i18n.Locale()).NameConflictBody() }
 
-// Replace says "Replace"
+// NameConflictBody says "Folders with the same names will be merged into the ones there. What should happen to files with the same names, incl…"
 // in the language of msgs.
-func (msgs Messages) Replace() string {
-	return Catalog.Format(msgs.locale, "replace", nil)
+func (msgs Messages) NameConflictBody() string {
+	return Catalog.Format(msgs.locale, "nameConflictBody", nil)
+}
+
+// NameConflictBodyFiles says "What should happen to the files with the same names?"
+// in the language the app shows.
+func NameConflictBodyFiles() string { return In(i18n.Locale()).NameConflictBodyFiles() }
+
+// NameConflictBodyFiles says "What should happen to the files with the same names?"
+// in the language of msgs.
+func (msgs Messages) NameConflictBodyFiles() string {
+	return Catalog.Format(msgs.locale, "nameConflictBodyFiles", nil)
+}
+
+// NameConflictFolderMerges says "Folder · will merge"
+// in the language the app shows.
+func NameConflictFolderMerges() string { return In(i18n.Locale()).NameConflictFolderMerges() }
+
+// NameConflictFolderMerges says "Folder · will merge"
+// in the language of msgs.
+func (msgs Messages) NameConflictFolderMerges() string {
+	return Catalog.Format(msgs.locale, "nameConflictFolderMerges", nil)
+}
+
+// NameConflictFolder says "Folder"
+// in the language the app shows.
+func NameConflictFolder() string { return In(i18n.Locale()).NameConflictFolder() }
+
+// NameConflictFolder says "Folder"
+// in the language of msgs.
+func (msgs Messages) NameConflictFolder() string {
+	return Catalog.Format(msgs.locale, "nameConflictFolder", nil)
+}
+
+// NameConflictFile says "File"
+// in the language the app shows.
+func NameConflictFile() string { return In(i18n.Locale()).NameConflictFile() }
+
+// NameConflictFile says "File"
+// in the language of msgs.
+func (msgs Messages) NameConflictFile() string {
+	return Catalog.Format(msgs.locale, "nameConflictFile", nil)
+}
+
+// SkipFiles says "Skip files"
+// in the language the app shows.
+func SkipFiles() string { return In(i18n.Locale()).SkipFiles() }
+
+// SkipFiles says "Skip files"
+// in the language of msgs.
+func (msgs Messages) SkipFiles() string {
+	return Catalog.Format(msgs.locale, "skipFiles", nil)
+}
+
+// ReplaceFiles says "Replace files"
+// in the language the app shows.
+func ReplaceFiles() string { return In(i18n.Locale()).ReplaceFiles() }
+
+// ReplaceFiles says "Replace files"
+// in the language of msgs.
+func (msgs Messages) ReplaceFiles() string {
+	return Catalog.Format(msgs.locale, "replaceFiles", nil)
 }
 
 // UploadDirection says "Upload"
@@ -1608,6 +1660,16 @@ func ArchiveNoShell() string { return In(i18n.Locale()).ArchiveNoShell() }
 // in the language of msgs.
 func (msgs Messages) ArchiveNoShell() string {
 	return Catalog.Format(msgs.locale, "archiveNoShell", nil)
+}
+
+// ArchiveCannotSkip says "tar on the server can't keep existing files (it has neither --skip-old-files nor -k), so nothing was sent. Retry over…"
+// in the language the app shows.
+func ArchiveCannotSkip() string { return In(i18n.Locale()).ArchiveCannotSkip() }
+
+// ArchiveCannotSkip says "tar on the server can't keep existing files (it has neither --skip-old-files nor -k), so nothing was sent. Retry over…"
+// in the language of msgs.
+func (msgs Messages) ArchiveCannotSkip() string {
+	return Catalog.Format(msgs.locale, "archiveCannotSkip", nil)
 }
 
 // ArchiveDamaged says "The archive arrived damaged ({error}): the files unpacked from it may be wrong. Download it again."
@@ -8492,11 +8554,11 @@ func (msgs Messages) MoveIntoItself() string {
 	return Catalog.Format(msgs.locale, "moveIntoItself", nil)
 }
 
-// MoveFolderExists says "“{name}” already exists there. Folders are never merged, and a file and a folder never replace each other."
+// MoveFolderExists says "“{name}” already exists there and is not the same kind: a folder and a file (or a link) never replace each other …"
 // in the language the app shows.
 func MoveFolderExists(name string) string { return In(i18n.Locale()).MoveFolderExists(name) }
 
-// MoveFolderExists says "“{name}” already exists there. Folders are never merged, and a file and a folder never replace each other."
+// MoveFolderExists says "“{name}” already exists there and is not the same kind: a folder and a file (or a link) never replace each other …"
 // in the language of msgs.
 func (msgs Messages) MoveFolderExists(name string) string {
 	return Catalog.Format(msgs.locale, "moveFolderExists", map[string]any{"name": name})

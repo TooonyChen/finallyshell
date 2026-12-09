@@ -112,7 +112,7 @@ func TestFolderOverSlowLink(t *testing.T) {
 		calls++
 	}
 	start := time.Now()
-	if err := Upload(context.Background(), c, filepath.Join(local, "tree"), remote, func(n int64) { size = n }, progress); err != nil {
+	if err := Upload(context.Background(), c, filepath.Join(local, "tree"), remote, ConflictReplace, func(n int64) { size = n }, progress); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); took > limit {
@@ -127,7 +127,7 @@ func TestFolderOverSlowLink(t *testing.T) {
 	var measured int64
 	last, calls = 0, 0
 	start = time.Now()
-	if _, err := Download(context.Background(), c, filepath.Join(remote, "tree"), back, func(n int64) { measured = n }, progress); err != nil {
+	if _, err := Download(context.Background(), c, filepath.Join(remote, "tree"), back, ConflictReplace, func(n int64) { measured = n }, progress); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); took > limit {
@@ -169,7 +169,7 @@ func TestFolderFirstError(t *testing.T) {
 	if err := os.MkdirAll(blocked, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Download(context.Background(), c, filepath.Join(remote, "tree"), back, nil, nil)
+	_, err := Download(context.Background(), c, filepath.Join(remote, "tree"), back, ConflictReplace, nil, nil)
 	var pathErr *os.PathError
 	if !errors.As(err, &pathErr) || pathErr.Path != blocked {
 		t.Fatalf("download reported %v, want the error of %s", err, blocked)
@@ -191,7 +191,7 @@ func TestFolderFirstError(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dst, "up", "f150.txt"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	err = Upload(context.Background(), c, filepath.Join(local, "up"), dst, nil, nil)
+	err = Upload(context.Background(), c, filepath.Join(local, "up"), dst, ConflictReplace, nil, nil)
 	if err == nil || IsCanceled(err) {
 		t.Fatalf("upload over a folder reported %v", err)
 	}
@@ -204,7 +204,7 @@ func TestFolderCancel(t *testing.T) {
 		writeFile(t, filepath.Join(local, "tree", fmt.Sprintf("f%03d.bin", i)), randomBytes(8<<10))
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	err := Upload(ctx, c, filepath.Join(local, "tree"), remote, nil, func(n int64) {
+	err := Upload(ctx, c, filepath.Join(local, "tree"), remote, ConflictReplace, nil, func(n int64) {
 		if n > 100<<10 {
 			cancel()
 		}
@@ -223,7 +223,7 @@ func TestFolderCancel(t *testing.T) {
 	}
 
 	ctx, cancel = context.WithCancel(context.Background())
-	_, err = Download(ctx, c, filepath.Join(local, "tree"), back, nil, func(n int64) {
+	_, err = Download(ctx, c, filepath.Join(local, "tree"), back, ConflictReplace, nil, func(n int64) {
 		if n > 100<<10 {
 			cancel()
 		}
@@ -238,7 +238,7 @@ func TestFolderCancel(t *testing.T) {
 	// A canceled listing fetches nothing.
 	ctx, cancel = context.WithCancel(context.Background())
 	cancel()
-	if _, err := Download(ctx, c, filepath.Join(local, "tree"), t.TempDir(), nil, nil); !IsCanceled(err) {
+	if _, err := Download(ctx, c, filepath.Join(local, "tree"), t.TempDir(), ConflictReplace, nil, nil); !IsCanceled(err) {
 		t.Fatalf("download with a canceled context: %v", err)
 	}
 }
@@ -287,7 +287,7 @@ func TestSmallFileChanged(t *testing.T) {
 
 			n = cnt()
 			dst = filepath.Join(back, "up")
-			if err := uploadFile(c, p, dst, listed, n); err != nil {
+			if err := uploadFile(c, p, dst, listed, n, false); err != nil {
 				t.Fatal(err)
 			}
 			if got, _ := os.ReadFile(dst); !bytes.Equal(got, want) {
@@ -313,7 +313,7 @@ func TestSmallFileMode(t *testing.T) {
 		if err := os.Chmod(p, mode); err != nil {
 			t.Fatal(err)
 		}
-		if err := Upload(context.Background(), c, p, remote, nil, nil); err != nil {
+		if err := Upload(context.Background(), c, p, remote, ConflictReplace, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		fi, err := os.Stat(filepath.Join(remote, name))
@@ -442,7 +442,7 @@ func TestLargeFilesBesideSmall(t *testing.T) {
 	c := newTestClient(t)
 	remote, back := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(remote, "d", "sub", "f.txt"), []byte("f"))
-	if _, err := Download(context.Background(), c, remote+"//d/./", back, nil, nil); err != nil {
+	if _, err := Download(context.Background(), c, remote+"//d/./", back, ConflictReplace, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(back, "d", "sub", "f.txt")); string(got) != "f" {

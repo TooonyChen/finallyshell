@@ -91,6 +91,8 @@ func transferErrorText(err error) string {
 		return locales.ArchiveDamaged(damaged.Err.Error())
 	case errors.As(err, &bad):
 		return locales.ArchiveWindowsName(bad.Name)
+	case errors.Is(err, remotefs.ErrTarCannotSkip):
+		return locales.ArchiveCannotSkip()
 	case errors.Is(err, remotefs.ErrNoShell):
 		return locales.ArchiveNoShell()
 	}
@@ -131,7 +133,7 @@ func (a *App) canRetryOverSFTP(t *transferJob) bool {
 
 // retryOverSFTP replaces the failed archive transfer t with plain SFTP
 // transfers of the same files to the same place, at the end of the
-// queue. The user agreed to replace what is there for t already.
+// queue, replacing or skipping the files there as the user chose for t.
 func (a *App) retryOverSFTP(t *transferJob) {
 	q := &a.transfers
 	i := slices.Index(q.jobs, t)
@@ -140,6 +142,6 @@ func (a *App) retryOverSFTP(t *transferJob) {
 	}
 	q.jobs = slices.Delete(q.jobs, i, i+1)
 	for _, src := range t.srcs {
-		a.enqueue(&transferJob{sess: t.sess, sftp: t.sess.sftp, dir: t.dir, src: src, dstDir: t.dstDir})
+		a.enqueue(&transferJob{sess: t.sess, sftp: t.sess.sftp, dir: t.dir, src: src, dstDir: t.dstDir, conflict: t.conflict})
 	}
 }

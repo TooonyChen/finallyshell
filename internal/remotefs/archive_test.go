@@ -56,7 +56,7 @@ func TestScripts(t *testing.T) {
 	if got, want := downloadScript("/srv/my app", []string{"it's", "-rf"}), `cd '/srv/my app' && COPYFILE_DISABLE=1 exec tar -czf - -- 'it'\''s' '-rf'`; got != want {
 		t.Errorf("download script %s", got)
 	}
-	if got, want := uploadScript("/tmp/x y"), `mkdir -p -- '/tmp/x y' && cd '/tmp/x y' && exec tar -xzof -`; got != want {
+	if got, want := uploadScript("/tmp/x y", ConflictReplace), `mkdir -p -- '/tmp/x y' && cd '/tmp/x y' && exec tar -xzof -`; got != want {
 		t.Errorf("upload script %s", got)
 	}
 	if got := dirArg("-odd"); got != "'./-odd'" {
@@ -268,7 +268,7 @@ func TestExtractNeverFollowsLinks(t *testing.T) {
 		entry{name: "proj/up/evil", typ: tar.TypeReg, body: "pwned"},
 		entry{name: "proj/ok", typ: tar.TypeSymlink, link: "abs/target.txt"},
 	)
-	skipped, err := ExtractArchive(context.Background(), ar, dst, []string{"proj"}, nil)
+	skipped, err := ExtractArchive(context.Background(), ar, dst, []string{"proj"}, ConflictReplace, nil)
 	if err != nil || !slices.Equal(skipped.Outside, []string{"proj/abs", "proj/climb"}) || len(skipped.NotAllowed) != 0 {
 		t.Fatalf("skipped %+v, err %v", skipped, err)
 	}
@@ -438,7 +438,7 @@ func TestScriptsWithLocalTar(t *testing.T) {
 	src, remote, back := t.TempDir(), filepath.Join(t.TempDir(), "made by mkdir", "it's"), t.TempDir()
 	paths := makeTree(t, src)
 
-	up := exec.Command("sh", "-c", uploadScript(remote))
+	up := exec.Command("sh", "-c", uploadScript(remote, ConflictReplace))
 	stdin, _ := up.StdinPipe()
 	var stderr bytes.Buffer
 	up.Stderr = &stderr
@@ -477,11 +477,11 @@ func TestScriptsWithLocalTar(t *testing.T) {
 // Without exec on the server, or without a connection, an archive
 // transfer fails at once.
 func TestArchiveWithoutExec(t *testing.T) {
-	if _, _, err := DownloadArchive(context.Background(), nil, []string{"/a/b"}, t.TempDir(), nil); !errors.Is(err, ErrNoShell) {
+	if _, _, err := DownloadArchive(context.Background(), nil, []string{"/a/b"}, t.TempDir(), ConflictReplace, nil); !errors.Is(err, ErrNoShell) {
 		t.Errorf("no client: %v", err)
 	}
 	client := sshtest.Start(t).Dial(t)
-	err := UploadArchive(context.Background(), client, []string{t.TempDir()}, "/tmp", nil)
+	err := UploadArchive(context.Background(), client, []string{t.TempDir()}, "/tmp", ConflictReplace, nil)
 	if err == nil || !strings.Contains(err.Error(), "cannot run tar") {
 		t.Errorf("exec refused: %v", err)
 	}
@@ -531,7 +531,7 @@ func TestArchiveLive(t *testing.T) {
 
 	src, back := t.TempDir(), t.TempDir()
 	paths := makeTree(t, src)
-	if err := UploadArchive(context.Background(), client, paths, remote, nil); err != nil {
+	if err := UploadArchive(context.Background(), client, paths, remote, ConflictReplace, nil); err != nil {
 		t.Fatal(err)
 	}
 	if target, err := sc.ReadLink(path.Join(remote, "proj", "link")); err != nil || target != "a.txt" {
@@ -549,7 +549,7 @@ func TestArchiveLive(t *testing.T) {
 		t.Errorf("remote size %d, local %d (%v)", got, want, err)
 	}
 	var done int64
-	local, skipped, err := DownloadArchive(context.Background(), client, remotePaths, back, func(n int64, _ string) { done = n })
+	local, skipped, err := DownloadArchive(context.Background(), client, remotePaths, back, ConflictReplace, func(n int64, _ string) { done = n })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -564,14 +564,14 @@ func TestArchiveLive(t *testing.T) {
 	}
 
 	// tar fails on a missing name, and says so.
-	_, _, err = DownloadArchive(context.Background(), client, []string{path.Join(remote, "missing")}, t.TempDir(), nil)
+	_, _, err = DownloadArchive(context.Background(), client, []string{path.Join(remote, "missing")}, t.TempDir(), ConflictReplace, nil)
 	var te *TarError
 	if !errors.As(err, &te) || te.Status == 0 || !strings.Contains(te.Stderr, "missing") {
 		t.Errorf("missing: %v", err)
 	}
 	t.Logf("missing: %v", err)
 	// A folder that cannot be made.
-	err = UploadArchive(context.Background(), client, paths[:1], "/proc/no-such/dir", nil)
+	err = UploadArchive(context.Background(), client, paths[:1], "/proc/no-such/dir", ConflictReplace, nil)
 	if !errors.As(err, &te) || !strings.Contains(te.Stderr, "mkdir") {
 		t.Errorf("mkdir: %v", err)
 	}
@@ -580,7 +580,7 @@ func TestArchiveLive(t *testing.T) {
 	// Canceling stops both ways mid-stream.
 	writeFile(t, filepath.Join(src, "huge", "big.bin"), randomBytes(24<<20))
 	ctx, cancel := context.WithCancel(context.Background())
-	err = UploadArchive(ctx, client, []string{filepath.Join(src, "huge")}, remote, func(n int64, _ string) {
+	err = UploadArchive(ctx, client, []string{filepath.Join(src, "huge")}, remote, ConflictReplace, func(n int64, _ string) {
 		if n > 2<<20 {
 			cancel()
 		}
@@ -588,12 +588,12 @@ func TestArchiveLive(t *testing.T) {
 	if !IsCanceled(err) {
 		t.Errorf("upload: %v", err)
 	}
-	if err := Upload(context.Background(), sc, filepath.Join(src, "huge"), remote, nil, nil); err != nil {
+	if err := Upload(context.Background(), sc, filepath.Join(src, "huge"), remote, ConflictReplace, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	dst := t.TempDir()
 	ctx, cancel = context.WithCancel(context.Background())
-	_, _, err = DownloadArchive(ctx, client, []string{path.Join(remote, "huge")}, dst, func(n int64, _ string) {
+	_, _, err = DownloadArchive(ctx, client, []string{path.Join(remote, "huge")}, dst, ConflictReplace, func(n int64, _ string) {
 		if n > 2<<20 {
 			cancel()
 		}
@@ -605,7 +605,7 @@ func TestArchiveLive(t *testing.T) {
 		t.Error("the part of big.bin is left")
 	}
 	// The connection is still good for the next one.
-	if _, _, err := DownloadArchive(context.Background(), client, []string{path.Join(remote, "single.txt")}, t.TempDir(), nil); err != nil {
+	if _, _, err := DownloadArchive(context.Background(), client, []string{path.Join(remote, "single.txt")}, t.TempDir(), ConflictReplace, nil); err != nil {
 		t.Errorf("after cancel: %v", err)
 	}
 }
@@ -614,7 +614,7 @@ func TestArchiveLive(t *testing.T) {
 // skips links.
 func extractAll(t *testing.T, ctx context.Context, r io.Reader, dir string, roots []string, progress ArchiveProgress) error {
 	t.Helper()
-	skipped, err := ExtractArchive(ctx, r, dir, roots, progress)
+	skipped, err := ExtractArchive(ctx, r, dir, roots, ConflictReplace, progress)
 	if skipped.Len() != 0 {
 		t.Errorf("skipped %+v", skipped)
 	}
@@ -649,7 +649,7 @@ func TestExtractChainedLinks(t *testing.T) {
 		entry{name: "x/loop1", typ: tar.TypeSymlink, link: "loop2"},
 		entry{name: "x/loop2", typ: tar.TypeSymlink, link: "loop1"},
 	)
-	skipped, err := ExtractArchive(context.Background(), ar, dst, []string{"x"}, nil)
+	skipped, err := ExtractArchive(context.Background(), ar, dst, []string{"x"}, ConflictReplace, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +671,7 @@ func TestExtractChainedLinks(t *testing.T) {
 	dst2 := t.TempDir()
 	os.Symlink(parent, filepath.Join(dst2, "mine"))
 	ar = makeArchive(t, entry{name: "x/", typ: tar.TypeDir}, entry{name: "x/l", typ: tar.TypeSymlink, link: "../mine/secret.txt"})
-	if skipped, err := ExtractArchive(context.Background(), ar, dst2, []string{"x"}, nil); err != nil || !slices.Equal(skipped.Outside, []string{"x/l"}) {
+	if skipped, err := ExtractArchive(context.Background(), ar, dst2, []string{"x"}, ConflictReplace, nil); err != nil || !slices.Equal(skipped.Outside, []string{"x/l"}) {
 		t.Errorf("through the user's link: %+v %v", skipped, err)
 	}
 }
@@ -718,7 +718,7 @@ func TestExtractLinksNotAllowed(t *testing.T) {
 		entry{name: "proj/a.txt", typ: tar.TypeReg, body: "alpha"},
 		entry{name: "proj/out", typ: tar.TypeSymlink, link: "/etc"},
 	)
-	skipped, err := ExtractArchive(context.Background(), ar, dst, []string{"proj"}, nil)
+	skipped, err := ExtractArchive(context.Background(), ar, dst, []string{"proj"}, ConflictReplace, nil)
 	if err != nil || !slices.Equal(skipped.NotAllowed, []string{"proj/link"}) || !slices.Equal(skipped.Outside, []string{"proj/out"}) || skipped.Len() != 2 {
 		t.Errorf("skipped %+v, err %v", skipped, err)
 	}
@@ -730,7 +730,7 @@ func TestExtractLinksNotAllowed(t *testing.T) {
 		return &os.LinkError{Op: "symlink", Old: old, New: new, Err: fs.ErrPermission}
 	}
 	ar = makeArchive(t, entry{name: "proj/", typ: tar.TypeDir}, entry{name: "proj/link", typ: tar.TypeSymlink, link: "a.txt"})
-	if _, err := ExtractArchive(context.Background(), ar, t.TempDir(), []string{"proj"}, nil); !errors.Is(err, fs.ErrPermission) {
+	if _, err := ExtractArchive(context.Background(), ar, t.TempDir(), []string{"proj"}, ConflictReplace, nil); !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("other error: %v", err)
 	}
 }
@@ -742,7 +742,7 @@ func TestExtractDamagedTrailer(t *testing.T) {
 		ar := makeArchive(t, entry{name: "proj/", typ: tar.TypeDir}, entry{name: "proj/a.txt", typ: tar.TypeReg, body: "alpha"})
 		b := ar.Bytes()
 		b[len(b)-at] ^= 0xff
-		_, err := ExtractArchive(context.Background(), bytes.NewReader(b), t.TempDir(), []string{"proj"}, nil)
+		_, err := ExtractArchive(context.Background(), bytes.NewReader(b), t.TempDir(), []string{"proj"}, ConflictReplace, nil)
 		var damaged *DamagedArchiveError
 		if !errors.As(err, &damaged) || !errors.Is(err, gzip.ErrChecksum) {
 			t.Errorf("trailer byte -%d: %v", at, err)

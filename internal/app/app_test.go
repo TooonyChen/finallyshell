@@ -306,10 +306,10 @@ func TestDropUploadAndDownload(t *testing.T) {
 	tt.DropFiles(box.X+40, box.Y+120, report)
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Frame()
-	if !tt.HasText(locales.ReplaceTitle()) {
+	if !tt.HasText(locales.NameConflictTitle(1, s.files.cwd)) {
 		t.Errorf("no question shown; texts %q", tt.Texts())
 	}
-	if err := tt.Click(locales.Replace()); err != nil {
+	if err := tt.Click(locales.ReplaceFiles()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the replacing upload", func() bool { return len(a.transfers.jobs) == 3 && a.transfers.active() == 0 })

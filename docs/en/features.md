@@ -255,7 +255,7 @@ Closing the window brings the panel back under the terminal.
   one, not above it: it can go on another screen or behind, and be
   minimized. Cmd+W closes it on macOS; Escape does not, as it cancels
   what the panel is doing.
-- The panel's dialogs (rename, delete, replace, signal, trace route)
+- The panel's dialogs (rename, delete, names taken, signal, trace route)
   show in the window. "Put in the command bar" brings the main window to
   the front on the session.
 - Dragging the session moves its panel row with it; the panel row cannot
@@ -1795,17 +1795,36 @@ note at the bottom of the table names it:
 - the up button and the breadcrumbs of the path bar, for the folders above.
 
 A folder never goes into itself or a folder inside it, and a drop on the
-folder the rows are in does nothing. When the folder has an item of the
-same name, the items whose names are free move at once, and the panel
-asks before replacing a file, as an upload does; Cancel leaves both
-files as they were. A folder is never merged with another or replaced by
-a file, and a file never replaces a folder: such an item stays where it
-was. Links move as links. When some items can't be moved (a name taken by
-a folder, permission denied, a server that won't move across disks), a
-dialog lists each with the reason; the others stay moved. The toolbar
+folder the rows are in does nothing. When the folder has items of the same
+names, the items whose names are free move at once, and the panel asks
+about the others, as Windows Explorer does, with the dialog of uploads and
+downloads (see [Names already taken](#names-already-taken)). It lists the
+names taken, each with its kind; a folder going onto a folder says
+"Folder · will merge":
+
+- **Replace files**: a folder merges into the folder of the same name:
+  what is only in the folder moved arrives, what is only in the other
+  stays, and a file of the same name, inside the folders too, replaces the
+  one there. The folder moved is removed once it is empty.
+- **Skip files**: the folders merge the same way, but a file of the same
+  name stays where it is, and so does the one there. The folders that
+  still hold such files stay where they were, with them.
+- **Cancel** (or Escape): none of the names taken moves.
+
+A merge renames what it moves, a whole folder at once when its name is
+free, and only removes a folder that has become empty, never anything in
+it. A folder and a file (or a link) of the same name never replace each
+other or merge, at the top or inside a merge: that item stays where it
+was. A link to a folder is a link, not a folder: nothing merges into or
+from it. Links move as links. When some items can't be moved (a name
+taken by an item of the other kind, permission denied, a server that
+won't move across disks), a dialog lists each with the reason; for a
+folder merged, the reason names the first path inside it that did not
+move, and the rest of it moved. Files skipped are not listed. The toolbar
 shows a spinner while a move runs, and nothing else can be dragged until
 it ends. Both folders are read again afterwards, and the tree follows a
-folder that moved.
+folder that moved; for a folder merged, it reads the folders under both
+again.
 
 Files dropped from Explorer or Finder still upload, as below. Moving
 needs the mouse: Rename doesn't take a path, so without dragging, use
@@ -1837,6 +1856,28 @@ round trip take about 3 seconds each way. A file that fits one request
 move many chunks at once, go at most 4 at a time. The first file that
 fails stops the others and is the error shown. A downloaded folder
 includes its empty folders.
+
+#### Names already taken
+
+When the folder an upload or a download goes into already has items of
+the same names, plain or [packed](#archive-transfer), the app asks before
+anything goes, with the dialog of [moving](#moving-by-dragging): the
+names taken with their kinds, then Cancel, Skip files and Replace files,
+which has the focus.
+
+- **Replace files**: folders merge into the folders there, and files
+  replace the files of the same names, also inside the folders.
+- **Skip files**: folders merge the same way, and a file whose name is
+  taken, or a link there in its place, is left as it is; it is not sent,
+  and its bytes don't count in the transfer's total. A plain upload
+  creates each file only if it is not there, in the same request, so
+  skipping costs no extra round trip, except for a file that is there.
+- **Cancel** (or Escape): nothing of that upload or download goes, the
+  items whose names are free included.
+
+A folder onto a file, or a file onto a folder, still fails the transfer
+with its error. Retrying a transfer, or retrying a packed one over SFTP,
+does what was chosen again.
 
 To paste remote files or folders into a local file manager, select them
 in the file table and choose **Copy**, or press Cmd+C
@@ -1874,9 +1915,17 @@ shows "Download as archive" or "Upload as archive", the progress of the
 files' bytes (counted while the transfer already runs), and the file
 being packed or unpacked. Cancel stops tar on the server and closes its
 channel; a file half written on this computer is removed. Existing items
-of the same name are asked about once before starting, then replaced.
-Folders, empty ones too, symbolic links, modes and modification times are
-kept; owners, devices and sockets are not.
+of the same names are asked about once before starting, as for the other
+transfers ([Names already taken](#names-already-taken)). With Skip files,
+the server's tar keeps the files there: GNU tar with `--skip-old-files`,
+bsdtar and BusyBox with `-k`. The upload tries which one the server's tar
+takes first, and when it takes neither, it fails before it writes anything
+and says so; "Retry over SFTP" then skips the files the usual way. A
+download with Skip files leaves the files and links there, and stops
+rather than remove anything in the way (a file or a link where a folder
+goes, a folder where a file goes). Folders, empty ones too, symbolic
+links, modes and modification times are kept; owners, devices and sockets
+are not.
 
 When `tar` is missing on the server, or fails, the transfer fails with
 what it printed, and "Retry over SFTP" sends the same items the usual
@@ -1910,8 +1959,9 @@ The "Transfers" tab at the bottom right shows progress, speed, time left
 and a cancel button. At most 3 transfers run at the same time; the rest
 wait in a queue.
 
-- When the destination already has an item with the same name, the app
-  asks whether to replace it.
+- When the destination already has items with the same names, the app
+  asks whether to replace or skip the files of the same names (folders
+  merge), or to cancel: see [Names already taken](#names-already-taken).
 - A failed or canceled transfer can be retried ("Retry"). It is queued
   again on the same session with its current connection; a session that is
   closed or not connected cannot retry.

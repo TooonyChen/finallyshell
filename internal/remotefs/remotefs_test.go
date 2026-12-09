@@ -66,7 +66,7 @@ func TestUploadDownloadDirectory(t *testing.T) {
 	os.MkdirAll(filepath.Join(local, "site", "empty"), 0o755)
 
 	var size, last int64
-	if err := Upload(context.Background(), c, filepath.Join(local, "site"), remote, func(n int64) { size = n }, func(n int64) { last = n }); err != nil {
+	if err := Upload(context.Background(), c, filepath.Join(local, "site"), remote, ConflictReplace, func(n int64) { size = n }, func(n int64) { last = n }); err != nil {
 		t.Fatal(err)
 	}
 	if size != int64(len(big))+11 {
@@ -87,7 +87,7 @@ func TestUploadDownloadDirectory(t *testing.T) {
 	if err != nil || rsize != size {
 		t.Fatalf("remote size %d %v", rsize, err)
 	}
-	dst, err := Download(context.Background(), c, filepath.Join(remote, "site"), back, nil, func(n int64) { last = n })
+	dst, err := Download(context.Background(), c, filepath.Join(remote, "site"), back, ConflictReplace, nil, func(n int64) { last = n })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +113,22 @@ func TestUploadDownloadDirectory(t *testing.T) {
 	if len(names) != 3 || names[0] != "assets" || names[1] != "empty" || names[2] != "index.html" {
 		t.Errorf("listing %v: directories first, then files", names)
 	}
-	if found := RemoteExisting(c, filepath.Join(remote, "site"), []string{"index.html", "nope"}); len(found) != 1 {
-		t.Errorf("existing %v", found)
+	// What an upload of site's items, and of a folder named as a file of
+	// it, would find there.
+	writeFile(t, filepath.Join(local, "x", "index.html", "in"), nil)
+	found := RemoteExisting(c, filepath.Join(remote, "site"), []string{
+		filepath.Join(local, "site", "index.html"), filepath.Join(local, "site", "assets"),
+		filepath.Join(local, "x", "index.html"), filepath.Join(local, "nope"),
+	})
+	want := []Taken{{Name: "index.html"}, {Name: "assets", Folder: true, FolderThere: true}, {Name: "index.html", Folder: true}}
+	if !slices.Equal(found, want) || found[0].Merges() || !found[1].Merges() || found[2].Merges() {
+		t.Errorf("existing %+v", found)
+	}
+	// And a download of site's items into back/site.
+	found = LocalExisting(filepath.Join(back, "site"), []string{"index.html", "assets", "nope"})
+	RemoteKinds(c, filepath.Join(remote, "site"), found)
+	if want := []Taken{{Name: "index.html"}, {Name: "assets", Folder: true, FolderThere: true}}; !slices.Equal(found, want) {
+		t.Errorf("existing here %+v", found)
 	}
 }
 
@@ -130,7 +144,7 @@ func TestUploadReportsSourceRemovedMidTransfer(t *testing.T) {
 	writeFile(t, missing, []byte("second"))
 	removed := false
 	var removeErr error
-	err := Upload(context.Background(), c, local, remote, nil, func(done int64) {
+	err := Upload(context.Background(), c, local, remote, ConflictReplace, nil, func(done int64) {
 		if done != 0 && !removed {
 			removed = true
 			removeErr = os.Remove(missing)
@@ -151,7 +165,7 @@ func TestCancel(t *testing.T) {
 	writeFile(t, filepath.Join(local, "big.bin"), randomBytes(8<<20))
 
 	ctx, cancel := context.WithCancel(context.Background())
-	err := Upload(ctx, c, filepath.Join(local, "big.bin"), remote, nil, func(n int64) {
+	err := Upload(ctx, c, filepath.Join(local, "big.bin"), remote, ConflictReplace, nil, func(n int64) {
 		if n > 1<<20 {
 			cancel()
 		}
@@ -166,7 +180,7 @@ func TestCancel(t *testing.T) {
 	writeFile(t, filepath.Join(remote, "big.bin"), randomBytes(8<<20))
 	ctx, cancel = context.WithCancel(context.Background())
 	back := t.TempDir()
-	_, err = Download(ctx, c, filepath.Join(remote, "big.bin"), back, nil, func(n int64) {
+	_, err = Download(ctx, c, filepath.Join(remote, "big.bin"), back, ConflictReplace, nil, func(n int64) {
 		if n > 1<<20 {
 			cancel()
 		}

@@ -201,9 +201,8 @@
   "transferProgress": "{done} of {total}, {speed}/s",
   "cancel": "Cancel",
   "showInFolder": "Show in folder",
-  "replaceTitle": "Replace existing items?",
-  "replaceBody": "{count, plural, one {# item with the same name already exists in {dir}.} other {# items with the same names already exist in {dir}.}}",
-  "@replaceBody": {
+  "nameConflictTitle": "{count, plural, one {An item with the same name already exists in {dir}} other {# items with the same names already exist in {dir}}}",
+  "@nameConflictTitle": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -213,7 +212,13 @@
       }
     }
   },
-  "replace": "Replace",
+  "nameConflictBody": "Folders with the same names will be merged into the ones there. What should happen to files with the same names, including those inside the folders?",
+  "nameConflictBodyFiles": "What should happen to the files with the same names?",
+  "nameConflictFolderMerges": "Folder · will merge",
+  "nameConflictFolder": "Folder",
+  "nameConflictFile": "File",
+  "skipFiles": "Skip files",
+  "replaceFiles": "Replace files",
   "uploadDirection": "Upload",
   "downloadDirection": "Download",
   "uploadAsArchive": "Upload as archive…",
@@ -253,6 +258,7 @@
   },
   "archiveWindowsName": "{name} is not a valid file name on Windows",
   "archiveNoShell": "No SSH connection to run tar over",
+  "archiveCannotSkip": "tar on the server can't keep existing files (it has neither --skip-old-files nor -k), so nothing was sent. Retry over SFTP, or upload again and choose Replace files.",
   "archiveDamaged": "The archive arrived damaged ({error}): the files unpacked from it may be wrong. Download it again.",
   "managerTitle": "Connections",
   "newHost": "New",
@@ -1388,7 +1394,7 @@
     }
   },
   "moveIntoItself": "A folder can't go into itself or a folder inside it.",
-  "moveFolderExists": "“{name}” already exists there. Folders are never merged, and a file and a folder never replace each other.",
+  "moveFolderExists": "“{name}” already exists there and is not the same kind: a folder and a file (or a link) never replace each other or merge.",
   "@moveFolderExists": {
     "placeholders": {
       "name": {
