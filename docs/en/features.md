@@ -2310,7 +2310,13 @@ and kept in `quickcommands.json` (see
   your groups in their order, each with how many commands it has, and
   "New group", which names a new group in place (Enter keeps the name,
   Esc gives it up). A group's context menu renames it or deletes it,
-  after asking; its commands are kept, in no group, under "All".
+  after asking; its commands are kept, in no group, under "All". Drag a
+  group onto the upper or lower half of another group to put it before
+  or after that group; a blue line shows the insertion point. Release
+  saves the order, which stays across restarts. Escape cancels the drag.
+  "All" stays first and "New group" stays last. Dragging a group keeps
+  the selected group and its commands unchanged; dragging a command
+  onto a group still moves that command into it.
 - The commands of the group chosen are buttons on the right, in rows
   that wrap. A button shows the command's name and, in gray, the command
   when it is one line, or how many lines it has ("3 lines"); a command
@@ -2372,6 +2378,8 @@ and kept in `quickcommands.json` (see
 - The Commands tab can be maximized or open in a window of its own (see
   [above](#bottom-panel-maximized-or-in-a-window)), for a whole board of
   commands; its buttons send to its session.
+
+![Dragging a quick-command group with a blue insertion line](../screenshots/quick-command-group-order-en.png)
 
 Not supported: commands with parameters to fill in, commands of one host only, syncing the
 commands, and a shortcut per command.

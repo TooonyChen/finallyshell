@@ -73,6 +73,10 @@ type groupNaming struct {
 // onto a group to move it into it.
 type quickDrag struct{ id string }
 
+// quickGroupDrag reorders groups; it is distinct from a command moved
+// into a group so that the two drags cannot change each other's data.
+type quickGroupDrag struct{ id string }
+
 // quick returns the quick commands, reading quickcommands.json the first
 // time. A file that cannot be read gives an empty list; LoadQuickCommands
 // copies a broken one aside first, else nothing is saved over it.
@@ -231,11 +235,12 @@ const quickGroupsWidth = 170
 // groups, and New group.
 func (a *App) quickGroups(c *ui.Context, store *config.QuickCommands) {
 	q := &a.quickUI
+	var act func()
 	ui.Column(c).Width(quickGroupsWidth).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(colors.line).Children(func() {
 		ui.Scroll(c).Grow(1).MinHeight(0).Padding(6).Gap(2).Children(func() {
-			a.quickGroupRow(c, store, nil)
+			a.quickGroupRow(c, store, nil, &act)
 			for _, g := range store.Groups {
-				a.quickGroupRow(c, store, g)
+				a.quickGroupRow(c, store, g, &act)
 			}
 			if q.naming != nil && q.naming.id == "" {
 				a.groupNameField(c)
@@ -251,12 +256,16 @@ func (a *App) quickGroups(c *ui.Context, store *config.QuickCommands) {
 			}
 		})
 	})
+	// Build every row against the same order before applying a drop.
+	if act != nil {
+		act()
+	}
 }
 
 // quickGroupRow is the row of g, or of All for nil: a click shows its
-// commands, a command dropped on a group moves into it, and a group's
-// context menu renames or deletes it.
-func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *config.QuickGroup) {
+// commands, dragging a group reorders it, a command dropped on a group
+// moves into it, and a group's context menu renames or deletes it.
+func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *config.QuickGroup, act *func()) {
 	q := &a.quickUI
 	id, name, count := "", locales.QuickAll(), len(store.Commands)
 	if g != nil {
@@ -275,6 +284,28 @@ func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *confi
 		row.Background(theme.SurfaceHover)
 	}
 	if g != nil {
+		row.Cursor(ui.CursorGrab).Drag(quickGroupDrag{id})
+		if row.Dragging() {
+			row.Opacity(0.4)
+		}
+		_, y, _ := row.PointerPosition()
+		after := y >= row.Bounds().H/2
+		if d, over := ui.DragOver[quickGroupDrag](row); over && d.id != id && store.Group(d.id) != nil {
+			row.DrawOver(func(p *ui.Painter, r ui.Rect) {
+				y := r.Y
+				if after {
+					y += r.H
+				}
+				p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 8, H: 2}, theme.Accent, 1)
+			})
+		}
+		if d, ok := ui.Drop[quickGroupDrag](row); ok {
+			*act = func() {
+				if store.MoveGroup(d.id, id, after) {
+					a.saveQuick()
+				}
+			}
+		}
 		if _, over := ui.DragOver[quickDrag](row); over {
 			row.Border(1, theme.Accent)
 		}

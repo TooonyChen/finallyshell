@@ -337,7 +337,9 @@ for every host:
 }
 ```
 
-- `groups` and `commands` are in the order the tab shows them. A
+- `groups` and `commands` are in the order the tab shows them. Dragging
+  a group saves the new `groups` order without changing IDs or command
+  membership; no extra ordering field is needed. A
   command's `group` is a group's `id`; a command without one, or whose
   group is gone, is in no group and shows under "All" only.
 - `name` is the button's text; an empty one shows the first line of

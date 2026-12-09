@@ -254,6 +254,29 @@ func (q *QuickCommands) AddGroup(name string) *QuickGroup {
 	return g
 }
 
+// MoveGroup moves id before to, or after it when after is true. It keeps
+// the group's identity and commands, and reports whether its order changed.
+func (q *QuickCommands) MoveGroup(id, to string, after bool) bool {
+	from := slices.IndexFunc(q.Groups, func(g *QuickGroup) bool { return g.ID == id })
+	at := slices.IndexFunc(q.Groups, func(g *QuickGroup) bool { return g.ID == to })
+	if from < 0 || at < 0 || from == at {
+		return false
+	}
+	if after {
+		at++
+	}
+	if from < at {
+		at--
+	}
+	if at == from {
+		return false
+	}
+	g := q.Groups[from]
+	rest := slices.Delete(slices.Clone(q.Groups), from, from+1)
+	q.Groups = slices.Insert(rest, at, g)
+	return true
+}
+
 // RemoveGroup removes the group with the ID; its commands stay, in no
 // group. It reports whether there was one.
 func (q *QuickCommands) RemoveGroup(id string) bool {
