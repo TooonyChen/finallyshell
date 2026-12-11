@@ -73,6 +73,30 @@ func TestHostHelpers(t *testing.T) {
 	}
 }
 
+func TestNewHostAndFolderIDs(t *testing.T) {
+	for _, tc := range []struct {
+		prefix string
+		newID  func() string
+	}{
+		{"h", NewHostID},
+		{"f", NewFolderID},
+	} {
+		t.Run(tc.prefix, func(t *testing.T) {
+			seen := make(map[string]bool)
+			for range 1024 {
+				id := tc.newID()
+				if !strings.HasPrefix(id, tc.prefix) || id == tc.prefix {
+					t.Fatalf("ID %q must have prefix %q and a suffix", id, tc.prefix)
+				}
+				if seen[id] {
+					t.Fatalf("duplicate ID %q", id)
+				}
+				seen[id] = true
+			}
+		})
+	}
+}
+
 func TestLoadNoFile(t *testing.T) {
 	t.Setenv("FINALLYSHELL_DIR", t.TempDir())
 	s, err := LoadHosts()
