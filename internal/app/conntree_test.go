@@ -531,6 +531,27 @@ func TestConnectionPageShortcut(t *testing.T) {
 	}
 }
 
+// The grid's focus mode hides the left panel too: the shortcut that
+// switches its page leaves focus mode to show it, as it leaves full
+// screen.
+func TestConnectionPageShortcutInGridFocusMode(t *testing.T) {
+	a, _, tt, _, _ := panelApp(t)
+	a.setGridLayout(1, 2)
+	a.grid.concentrated = true
+	tt.Frame()
+	if tt.HasText(locales.SearchConnections()) {
+		t.Fatal("the left panel shows in the grid's focus mode")
+	}
+	k := a.shortcut(scLeftPanel)
+	tt.Key(k.Mods, k.Key)
+	if a.grid.concentrated || a.left.page != leftConnections {
+		t.Fatalf("focus %v, page %d", a.grid.concentrated, a.left.page)
+	}
+	if !tt.HasText(locales.SearchConnections()) {
+		t.Error("the left panel does not show")
+	}
+}
+
 // The sessions page's header button between the options and "+" opens
 // the connection manager, with its tooltip in either language, at the
 // default width and the narrowest; a second click brings the open one to

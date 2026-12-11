@@ -14,6 +14,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"image"
 	"image/color"
@@ -23,6 +24,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"finallyshell/locales"
 
@@ -45,6 +48,8 @@ var langs = []struct{ test, out string }{{"en", "en"}, {"zh-Hans", "zh-CN"}}
 // shots are the frames, by name without the language and ".png". A from
 // with %s takes the language as the test spells it.
 var shots = []shot{
+	{from: "session-grid-4-%s", to: "session-grid", title: locales.AppTitle},
+	{from: "session-grid-8-focus-%s", to: "session-grid-focus", title: locales.AppTitle},
 	{from: "readme-main-%s", to: "main", title: locales.AppTitle},
 	{from: "readme-quick-connect-%s", to: "quick-connect", title: locales.AppTitle},
 	{from: "readme-connections-%s", to: "connections", title: locales.AppTitle, crop: image.Rect(0, 390, 640, 820)},
@@ -79,20 +84,30 @@ const (
 )
 
 func main() {
-	tmp, err := os.MkdirTemp("", "screenshots")
-	check(err)
-	defer os.RemoveAll(tmp)
+	from := flag.String("from", "", "collect frames from an existing SHOT_DIR test run")
+	only := flag.String("only", "", "comma-separated screenshot names to collect (default: all)")
+	flag.Parse()
+	tmp := *from
+	if tmp == "" {
+		var err error
+		tmp, err = os.MkdirTemp("", "screenshots")
+		check(err)
+		defer os.RemoveAll(tmp)
 
-	cmd := exec.Command("go", "test", "-count=1", "./internal/app")
-	cmd.Env = append(os.Environ(), "SHOT_DIR="+tmp)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	check(cmd.Run())
+		cmd := exec.Command("go", "test", "-count=1", "./internal/app")
+		cmd.Env = append(os.Environ(), "SHOT_DIR="+tmp)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		check(cmd.Run())
+	}
 
 	out := filepath.Join("docs", "screenshots")
 	check(os.MkdirAll(out, 0o755))
 	lang := ""
 	i18n.SetLocaleFunc(func() string { return lang })
 	for _, s := range shots {
+		if *only != "" && !slices.Contains(strings.Split(*only, ","), s.to) {
+			continue
+		}
 		for _, l := range langs {
 			lang = l.test
 			name := l.test

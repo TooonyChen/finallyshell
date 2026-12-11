@@ -18,6 +18,7 @@ pull requests) are in [CONTRIBUTING.md](../../CONTRIBUTING.md) and
 - [Adding an options page](#adding-an-options-page)
 - [Adding an import source](#adding-an-import-source)
 - [Panes of a session](#panes-of-a-session)
+- [Session grid](#session-grid)
 - [Closing and quitting](#closing-and-quitting)
 - [Single instance](#single-instance)
 - [Adding a UI string](#adding-a-ui-string)
@@ -107,6 +108,10 @@ The list of frames, their titles and crops is `shots` in
 `TestReadmeScreenshots` in `internal/app/readme_test.go`; the child window
 scenes (connection manager, connection editor, options, import, file
 editor) come from the existing tests of those windows.
+
+To reuse frames from an existing `SHOT_DIR` test run, pass `-from <dir>`.
+Use `-only main,session-grid,session-grid-focus` to collect just those
+scenes in both languages; omitting `-only` collects all scenes.
 
 ## Website
 
@@ -374,6 +379,7 @@ internal/
     terminal.go      terminal area
     panes.go         a session's panes: the pane (what is per terminal) and the tree of splits, inserting, removing, equalizing, the neighbor in a direction; the session's focused pane and its terminal
     paneview.go      the panes on screen and their actions: splitting, closing, focus, zoom, a pane whose shell ended, the splits' views, the row's menu items and badge
+    sessiongrid.go   a window's session references, layouts, cell focus, folder-aware chooser and pending connections
     findbar.go       the find bar on the terminal, driving the plugin's Search
     commandbar.go    the command bar under the terminal: its keys, the path, command and history popups, words and fields
     commandbar_data.go what the popups read: folders over SFTP, command names over an exec channel (or SFTP), the hosts' history, the server's shell history
@@ -702,6 +708,52 @@ children; the view (`paneview.go`) lays them out with nested
   there. While the grip is pressed (`App.moving`) it stays built, since a
   press ends with its element and MyGo's drag with the press.
 - Nothing about panes is saved.
+
+## Session grid
+
+`mainWin.grid` (`sessiongrid.go`) arranges references to existing sessions;
+it never owns connections or panes. The first layout stably sorts sessions
+by name; `grid.slots` retains all pages and `grid.cells` references the
+current page. `grid.slot` looks across all pages; `grid.index` looks only
+on the current page. A session has one owning window and at most one cell
+across its pages. Removing/replacing views and changing layouts
+retain live sessions; window moves release the source cell through
+`forgetGridSession`. Only abandoned credential placeholders are closed.
+
+`focusGridCell` updates the active session; drawing other cells never
+swaps selection, so files, monitoring and sends agree. `syncGridSelection`
+handles list selection, cross-page navigation and temporary single-session viewing. Keyboard
+selection refocuses after cells are built; empty cells release terminal
+focus. Pane direction keys look for an inner neighbor before crossing
+cells. Structural menu/drag actions run after cells or lists finish building.
+
+`commandbar.go` retains one bar, using `grid.emptyBar` without a selected
+session. `grid.commandScope` is independent of the Commands tab's `sendTo`,
+distinguishing current-session, visible-page and all-pages sending. At Enter,
+`gridCommandTargets` resolves live, window-owned members of the selected scope;
+all-pages includes hidden pages and cells hidden by zoom. `sendLine` sends to each
+session's focused pane once and records history. Completion/history
+still require a selected live session; direct terminal typing is unchanged.
+
+`openGridHost` reserves a new tab for a specific cell/host, checks that
+destination after asynchronous secret reads, and preserves any newer
+selection when filling it. `secrets.go` queues password requests per
+window and cancels active/queued requests when their target closes.
+Late results check tab ownership/liveness. This covers ordinary tabs as
+well as grid placeholders, so closing either cannot revive it.
+
+Grid proportions, pages, hover state, pinned titles, focus mode and broadcast
+scope are temporary window state. `gridCellCorner` uses absolute positioning
+and `PassThrough` for permanent cell numbers; floating titles and find
+bars leave room for the marker. Corner controls overlay cells without
+resizing terminals; focus mode bypasses saved panel layout.
+`sessiongrid_audit_test.go` checks narrow-cell controls at minimum window width
+and all-pages broadcasts under a maximized panel.
+`sessiongrid_corner_test.go` covers marker positioning, pointer input, find bars
+and terminal sizes. `sessiongrid_pages_test.go` covers ordering, pagination, shrinking, current-page
+broadcast and hidden-page credentials. `sessiongrid_test.go` and
+`sessiongrid_review_test.go` cover ownership,
+broadcast, real SSH/local input, focus and credential races.
 
 ## Closing and quitting
 

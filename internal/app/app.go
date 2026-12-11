@@ -159,8 +159,9 @@ type mainWin struct {
 	sessions []*Session // new tabs included
 	active   int
 	sessList ui.ListState
-	listDrop listDrop   // a session row dragged over the list (sessiondrag.go)
-	start    startState // the start page shown while no row is selected
+	listDrop listDrop    // a session row dragged over the list (sessiondrag.go)
+	start    startState  // the start page shown while no row is selected
+	grid     sessionGrid // independent session views of this window
 
 	rename renameState // the session row being renamed (rename.go)
 	// notices are toasts asked for between frames, as by a goroutine,
@@ -191,7 +192,10 @@ type mainWin struct {
 	pwOpen     bool
 	pwNeed     *secretNeed
 	pwThen     func()
-	pwCancel   func() // on Cancel, for "Connect all" (connectall.go)
+	pwCancel   func()   // on Cancel, for a batch or a pending grid connection
+	pwTab      *Session // the destination of the active credential request
+	pwGridHost *config.Host
+	pwQueue    []passwordRequest
 	pwText     string
 	pwRemember bool  // "Remember password"
 	pwErr      error // why the last one did not work, or nil
@@ -401,7 +405,9 @@ func (a *App) buildMain(c *ui.Context) {
 	a.saveLayoutAtRest(c)
 	a.saveCmdTextAtRest(c)
 	a.syncTick(c)
+	a.resumePasswordPrompts()
 	a.leavePanelRow(-1)
+	a.syncGridSelection()
 	a.retitlePanelWindows()
 	if a.fullScreen.on {
 		a.terminalArea(c)
@@ -416,6 +422,17 @@ func (a *App) buildMain(c *ui.Context) {
 // rows, which are never selected.
 func (a *App) cycle(d int) {
 	n := len(a.sessions)
+	if a.active < 0 && n > 0 {
+		// No session is selected, as with an empty grid cell focused:
+		// the first session going forward, the last going back.
+		a.active = 0
+		if d < 0 {
+			a.active = n - 1
+		}
+		if !a.current().isPanelTab() {
+			return
+		}
+	}
 	for range n {
 		a.active = ((a.active+d)%n + n) % n
 		if !a.current().isPanelTab() {
@@ -493,11 +510,18 @@ func (a *App) openSession(h *config.Host) { a.openSessionIn(a.selectedNewTab(), 
 // asks for those the store does not have either: h's own, then its
 // proxy's and jump hosts', one at a time.
 func (a *App) openSessionIn(tab *Session, h *config.Host) {
-	if a.readChainSecrets(h, func() { a.openSessionIn(tab, h) }) {
+	if tab != nil && !a.isOpen(tab) {
+		return
+	}
+	resume := func() { a.openSessionIn(tab, h) }
+	if a.readChainSecrets(h, resume) {
 		return
 	}
 	if need := a.missingSecret(h); need != nil {
-		a.askSecret(need, func() { a.openSessionIn(tab, h) })
+		if !a.deferPasswordPrompt(tab, resume) {
+			a.askSecret(need, resume)
+			a.pwTab = tab
+		}
 		return
 	}
 	pw := a.passwords[h.ID]
@@ -523,11 +547,15 @@ func (a *App) reconnect(s *Session) {
 	}
 	// A jump host or a proxy with a password not known yet, as the host
 	// was edited to go through it, or one forgotten as it did not work.
-	if a.readChainSecrets(s.Host, func() { a.reconnect(s) }) {
+	resume := func() { a.reconnect(s) }
+	if a.readChainSecrets(s.Host, resume) {
 		return
 	}
 	if need := a.missingSecret(s.Host); need != nil {
-		a.askSecret(need, func() { a.reconnect(s) })
+		if !a.deferPasswordPrompt(s, resume) {
+			a.askSecret(need, resume)
+			a.pwTab = s
+		}
 		return
 	}
 	s.stopConnection(true)
@@ -551,19 +579,22 @@ func (a *App) closeRow(s *Session) {
 	if i < 0 {
 		return
 	}
+	a.forgetPasswordRequests(s)
 	if q := a.replace; q != nil && q.sess == s {
 		a.declineReplace(q)
 	}
 	a.transfers.cancelSession(s)
 	s.disconnect()
+	keepEmptyGrid := a.grid.shown() && a.current() == nil
 	a.sessions = slices.Delete(a.sessions, i, i+1)
 	if a.active >= len(a.sessions) || a.active > i {
 		a.active--
 	}
-	if a.active < 0 && len(a.sessions) > 0 {
+	if a.active < 0 && len(a.sessions) > 0 && !keepEmptyGrid {
 		a.active = 0
 	}
 	a.leavePanelRow(-1)
+	a.forgetGridSession(s)
 	a.closeIfEmpty(a.mainWin)
 }
 

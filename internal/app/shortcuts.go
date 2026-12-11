@@ -512,6 +512,8 @@ func (a *App) shortcuts(c *ui.Context) {
 	}
 	cur := a.current()
 	split := cur != nil && cur.split() && a.terminalShown()
+	grid := a.gridVisible()
+	tabChanged := false
 	switch {
 	case pressed(scManager):
 		a.openManager()
@@ -519,8 +521,10 @@ func (a *App) shortcuts(c *ui.Context) {
 		a.NewTab()
 	case pressed(scNextTab):
 		a.cycle(1)
+		tabChanged = true
 	case pressed(scPreviousTab):
 		a.cycle(-1)
+		tabChanged = true
 	case pressed(scCloseTab):
 		a.closeCurrent() // its focused pane first, while it has several
 	case pressed(scFind):
@@ -531,7 +535,7 @@ func (a *App) shortcuts(c *ui.Context) {
 		a.toggleBarFocus()
 	case pressed(scLeftPanel):
 		a.switchLeftPanel()
-	case pressed(scBottomPanel) && !a.fullScreen.on && a.terminalShown() && a.panelRowOf(a.current()) == nil:
+	case pressed(scBottomPanel) && !a.fullScreen.on && !a.grid.focusMode() && !a.panelMaximized() && a.panelRowOf(a.current()) == nil:
 		// Only where the panel under the terminal shows.
 		a.toggleBottomPanel()
 	// The panes' keys take their keys only where they act, so that the
@@ -543,14 +547,14 @@ func (a *App) shortcuts(c *ui.Context) {
 		a.splitPane(cur, splitDown)
 	case split && pressed(scZoomPane):
 		a.toggleZoom(cur)
-	case split && pressed(scFocusPaneLeft):
-		a.movePaneFocus(cur, paneLeft)
-	case split && pressed(scFocusPaneRight):
-		a.movePaneFocus(cur, paneRight)
-	case split && pressed(scFocusPaneUp):
-		a.movePaneFocus(cur, paneUp)
-	case split && pressed(scFocusPaneDown):
-		a.movePaneFocus(cur, paneDown)
+	case (split || grid) && pressed(scFocusPaneLeft):
+		a.moveTerminalFocus(cur, paneLeft)
+	case (split || grid) && pressed(scFocusPaneRight):
+		a.moveTerminalFocus(cur, paneRight)
+	case (split || grid) && pressed(scFocusPaneUp):
+		a.moveTerminalFocus(cur, paneUp)
+	case (split || grid) && pressed(scFocusPaneDown):
+		a.moveTerminalFocus(cur, paneDown)
 	case split && pressed(scMovePaneLeft):
 		a.swapPane(cur, paneLeft)
 	case split && pressed(scMovePaneRight):
@@ -568,8 +572,14 @@ func (a *App) shortcuts(c *ui.Context) {
 		for i, d := range digitKeys {
 			if c.Shortcut(k.Mods, d) && i < len(a.sessions) {
 				a.active = i
+				tabChanged = true
 			}
 		}
+	}
+	if tabChanged && a.grid.enabled() {
+		a.leavePanelRow(-1)
+		a.syncGridSelection()
+		a.grid.refocus = a.gridVisible()
 	}
 }
 

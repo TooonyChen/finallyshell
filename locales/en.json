@@ -1902,5 +1902,90 @@
   "errAgentRefused": "The server refused every key in the SSH agent",
   "errAgentSign": "The SSH agent did not sign the login (denied, or it failed): {error}",
   "connectSelected": "Connect Selected",
-  "connectSelectedBody": "Open a session to each selected connection?"
+  "connectSelectedBody": "Open a session to each selected connection?",
+  "gridTitle": "Session grid",
+  "gridSettings": "Session grid settings",
+  "gridPreviousPage": "Previous page",
+  "gridNextPage": "Next page",
+  "gridPage": "Page {page} / {count}",
+  "@gridPage": { "placeholders": { "page": { "type": "int" }, "count": { "type": "int" } } },
+  "gridPageCellBadge": "Page {page} · Cell {number}",
+  "@gridPageCellBadge": { "placeholders": { "page": { "type": "int" }, "number": { "type": "int" } } },
+  "gridInPageCell": "Shown on page {page}, cell {number}",
+  "@gridInPageCell": { "placeholders": { "page": { "type": "int" }, "number": { "type": "int" } } },
+  "gridCellCorner": "Cell {number} corner marker",
+  "@gridCellCorner": { "placeholders": { "number": { "type": "int" } } },
+  "gridHorizontal": "Side by side",
+  "gridVertical": "Top and bottom",
+  "gridFour": "4 cells (2 × 2)",
+  "gridSix": "6 cells (2 × 3)",
+  "gridEight": "8 cells (2 × 4)",
+  "gridRotate": "Rotate layout",
+  "gridEqualize": "Equalize cells",
+  "gridSingle": "View this session alone",
+  "gridReturn": "Return to session grid",
+  "gridExit": "Close session grid",
+  "gridFocusMode": "Hide sidebars and panels",
+  "gridShowPanels": "Show sidebars and panels",
+  "gridChoose": "Choose session",
+  "gridExisting": "Open sessions",
+  "gridNewConnection": "Connect to saved host",
+  "gridEmpty": "Drag a session here",
+  "gridEmptyNote": "Or choose an open session or saved connection",
+  "gridReplace": "Choose or replace session",
+  "gridRemove": "Remove from session grid",
+  "gridZoom": "Enlarge this cell",
+  "gridRestore": "Restore session grid",
+  "gridAdd": "Place in session grid",
+  "gridPending": "Waiting for connection credentials…",
+  "gridNoSessions": "No other sessions in this window",
+  "gridHint": "Panels and commands follow the selected cell",
+  "gridCell": "Cell {number}",
+  "gridCellBadge": "Cell {number}",
+  "gridInCell": "Shown in cell {number}",
+  "gridCommandTarget": "Send to: {name}",
+  "gridPinTitles": "Pin cell titles",
+  "gridNoSavedHosts": "No saved connections in this folder",
+  "gridCommandCurrent": "Current session",
+  "gridCommandAll": "Visible sessions on current page",
+  "gridCommandAllCount": "Current page: {number} visible sessions",
+  "gridCommandScope": "Command bar target",
+  "@gridCellBadge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@gridCell": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@gridInCell": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@gridCommandTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gridCommandAllPages": "Grid sessions on all pages",
+  "gridCommandAllPagesCount": "All pages: {number} grid sessions",
+  "@gridCommandAllPagesCount": {"placeholders": {"number": {"type": "int"}}},
+  "@gridCommandAllCount": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  }
 }

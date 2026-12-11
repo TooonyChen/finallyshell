@@ -67,7 +67,7 @@ func TestMoveSessionToWindows(t *testing.T) {
 	tt.Frame()
 	tt.RightClickAt(rowCenter(t, tt, "db-1"))
 	menu := tt.Menu()
-	if i := slices.Index(menu, locales.MoveToNewWindow()); i != 2 || slices.Contains(menu, locales.MoveToWindow()) {
+	if i := slices.Index(menu, locales.MoveToNewWindow()); i < 0 || i != slices.Index(menu, locales.DuplicateSession())+1 || slices.Contains(menu, locales.MoveToWindow()) {
 		t.Errorf("menu %q", menu)
 	}
 	tt.CloseMenu()

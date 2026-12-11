@@ -11475,3 +11475,459 @@ func ConnectSelectedBody() string { return In(i18n.Locale()).ConnectSelectedBody
 func (msgs Messages) ConnectSelectedBody() string {
 	return Catalog.Format(msgs.locale, "connectSelectedBody", nil)
 }
+
+// GridTitle says "Session grid"
+// in the language the app shows.
+func GridTitle() string { return In(i18n.Locale()).GridTitle() }
+
+// GridTitle says "Session grid"
+// in the language of msgs.
+func (msgs Messages) GridTitle() string {
+	return Catalog.Format(msgs.locale, "gridTitle", nil)
+}
+
+// GridSettings says "Session grid settings"
+// in the language the app shows.
+func GridSettings() string { return In(i18n.Locale()).GridSettings() }
+
+// GridSettings says "Session grid settings"
+// in the language of msgs.
+func (msgs Messages) GridSettings() string {
+	return Catalog.Format(msgs.locale, "gridSettings", nil)
+}
+
+// GridPreviousPage says "Previous page"
+// in the language the app shows.
+func GridPreviousPage() string { return In(i18n.Locale()).GridPreviousPage() }
+
+// GridPreviousPage says "Previous page"
+// in the language of msgs.
+func (msgs Messages) GridPreviousPage() string {
+	return Catalog.Format(msgs.locale, "gridPreviousPage", nil)
+}
+
+// GridNextPage says "Next page"
+// in the language the app shows.
+func GridNextPage() string { return In(i18n.Locale()).GridNextPage() }
+
+// GridNextPage says "Next page"
+// in the language of msgs.
+func (msgs Messages) GridNextPage() string {
+	return Catalog.Format(msgs.locale, "gridNextPage", nil)
+}
+
+// GridPage says "Page {page} / {count}"
+// in the language the app shows.
+func GridPage(page int, count int) string { return In(i18n.Locale()).GridPage(page, count) }
+
+// GridPage says "Page {page} / {count}"
+// in the language of msgs.
+func (msgs Messages) GridPage(page int, count int) string {
+	return Catalog.Format(msgs.locale, "gridPage", map[string]any{"page": page, "count": count})
+}
+
+// GridPageCellBadge says "Page {page} · Cell {number}"
+// in the language the app shows.
+func GridPageCellBadge(page int, number int) string {
+	return In(i18n.Locale()).GridPageCellBadge(page, number)
+}
+
+// GridPageCellBadge says "Page {page} · Cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridPageCellBadge(page int, number int) string {
+	return Catalog.Format(msgs.locale, "gridPageCellBadge", map[string]any{"page": page, "number": number})
+}
+
+// GridInPageCell says "Shown on page {page}, cell {number}"
+// in the language the app shows.
+func GridInPageCell(page int, number int) string {
+	return In(i18n.Locale()).GridInPageCell(page, number)
+}
+
+// GridInPageCell says "Shown on page {page}, cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridInPageCell(page int, number int) string {
+	return Catalog.Format(msgs.locale, "gridInPageCell", map[string]any{"page": page, "number": number})
+}
+
+// GridCellCorner says "Cell {number} corner marker"
+// in the language the app shows.
+func GridCellCorner(number int) string { return In(i18n.Locale()).GridCellCorner(number) }
+
+// GridCellCorner says "Cell {number} corner marker"
+// in the language of msgs.
+func (msgs Messages) GridCellCorner(number int) string {
+	return Catalog.Format(msgs.locale, "gridCellCorner", map[string]any{"number": number})
+}
+
+// GridHorizontal says "Side by side"
+// in the language the app shows.
+func GridHorizontal() string { return In(i18n.Locale()).GridHorizontal() }
+
+// GridHorizontal says "Side by side"
+// in the language of msgs.
+func (msgs Messages) GridHorizontal() string {
+	return Catalog.Format(msgs.locale, "gridHorizontal", nil)
+}
+
+// GridVertical says "Top and bottom"
+// in the language the app shows.
+func GridVertical() string { return In(i18n.Locale()).GridVertical() }
+
+// GridVertical says "Top and bottom"
+// in the language of msgs.
+func (msgs Messages) GridVertical() string {
+	return Catalog.Format(msgs.locale, "gridVertical", nil)
+}
+
+// GridFour says "4 cells (2 × 2)"
+// in the language the app shows.
+func GridFour() string { return In(i18n.Locale()).GridFour() }
+
+// GridFour says "4 cells (2 × 2)"
+// in the language of msgs.
+func (msgs Messages) GridFour() string {
+	return Catalog.Format(msgs.locale, "gridFour", nil)
+}
+
+// GridSix says "6 cells (2 × 3)"
+// in the language the app shows.
+func GridSix() string { return In(i18n.Locale()).GridSix() }
+
+// GridSix says "6 cells (2 × 3)"
+// in the language of msgs.
+func (msgs Messages) GridSix() string {
+	return Catalog.Format(msgs.locale, "gridSix", nil)
+}
+
+// GridEight says "8 cells (2 × 4)"
+// in the language the app shows.
+func GridEight() string { return In(i18n.Locale()).GridEight() }
+
+// GridEight says "8 cells (2 × 4)"
+// in the language of msgs.
+func (msgs Messages) GridEight() string {
+	return Catalog.Format(msgs.locale, "gridEight", nil)
+}
+
+// GridRotate says "Rotate layout"
+// in the language the app shows.
+func GridRotate() string { return In(i18n.Locale()).GridRotate() }
+
+// GridRotate says "Rotate layout"
+// in the language of msgs.
+func (msgs Messages) GridRotate() string {
+	return Catalog.Format(msgs.locale, "gridRotate", nil)
+}
+
+// GridEqualize says "Equalize cells"
+// in the language the app shows.
+func GridEqualize() string { return In(i18n.Locale()).GridEqualize() }
+
+// GridEqualize says "Equalize cells"
+// in the language of msgs.
+func (msgs Messages) GridEqualize() string {
+	return Catalog.Format(msgs.locale, "gridEqualize", nil)
+}
+
+// GridSingle says "View this session alone"
+// in the language the app shows.
+func GridSingle() string { return In(i18n.Locale()).GridSingle() }
+
+// GridSingle says "View this session alone"
+// in the language of msgs.
+func (msgs Messages) GridSingle() string {
+	return Catalog.Format(msgs.locale, "gridSingle", nil)
+}
+
+// GridReturn says "Return to session grid"
+// in the language the app shows.
+func GridReturn() string { return In(i18n.Locale()).GridReturn() }
+
+// GridReturn says "Return to session grid"
+// in the language of msgs.
+func (msgs Messages) GridReturn() string {
+	return Catalog.Format(msgs.locale, "gridReturn", nil)
+}
+
+// GridExit says "Close session grid"
+// in the language the app shows.
+func GridExit() string { return In(i18n.Locale()).GridExit() }
+
+// GridExit says "Close session grid"
+// in the language of msgs.
+func (msgs Messages) GridExit() string {
+	return Catalog.Format(msgs.locale, "gridExit", nil)
+}
+
+// GridFocusMode says "Hide sidebars and panels"
+// in the language the app shows.
+func GridFocusMode() string { return In(i18n.Locale()).GridFocusMode() }
+
+// GridFocusMode says "Hide sidebars and panels"
+// in the language of msgs.
+func (msgs Messages) GridFocusMode() string {
+	return Catalog.Format(msgs.locale, "gridFocusMode", nil)
+}
+
+// GridShowPanels says "Show sidebars and panels"
+// in the language the app shows.
+func GridShowPanels() string { return In(i18n.Locale()).GridShowPanels() }
+
+// GridShowPanels says "Show sidebars and panels"
+// in the language of msgs.
+func (msgs Messages) GridShowPanels() string {
+	return Catalog.Format(msgs.locale, "gridShowPanels", nil)
+}
+
+// GridChoose says "Choose session"
+// in the language the app shows.
+func GridChoose() string { return In(i18n.Locale()).GridChoose() }
+
+// GridChoose says "Choose session"
+// in the language of msgs.
+func (msgs Messages) GridChoose() string {
+	return Catalog.Format(msgs.locale, "gridChoose", nil)
+}
+
+// GridExisting says "Open sessions"
+// in the language the app shows.
+func GridExisting() string { return In(i18n.Locale()).GridExisting() }
+
+// GridExisting says "Open sessions"
+// in the language of msgs.
+func (msgs Messages) GridExisting() string {
+	return Catalog.Format(msgs.locale, "gridExisting", nil)
+}
+
+// GridNewConnection says "Connect to saved host"
+// in the language the app shows.
+func GridNewConnection() string { return In(i18n.Locale()).GridNewConnection() }
+
+// GridNewConnection says "Connect to saved host"
+// in the language of msgs.
+func (msgs Messages) GridNewConnection() string {
+	return Catalog.Format(msgs.locale, "gridNewConnection", nil)
+}
+
+// GridEmpty says "Drag a session here"
+// in the language the app shows.
+func GridEmpty() string { return In(i18n.Locale()).GridEmpty() }
+
+// GridEmpty says "Drag a session here"
+// in the language of msgs.
+func (msgs Messages) GridEmpty() string {
+	return Catalog.Format(msgs.locale, "gridEmpty", nil)
+}
+
+// GridEmptyNote says "Or choose an open session or saved connection"
+// in the language the app shows.
+func GridEmptyNote() string { return In(i18n.Locale()).GridEmptyNote() }
+
+// GridEmptyNote says "Or choose an open session or saved connection"
+// in the language of msgs.
+func (msgs Messages) GridEmptyNote() string {
+	return Catalog.Format(msgs.locale, "gridEmptyNote", nil)
+}
+
+// GridReplace says "Choose or replace session"
+// in the language the app shows.
+func GridReplace() string { return In(i18n.Locale()).GridReplace() }
+
+// GridReplace says "Choose or replace session"
+// in the language of msgs.
+func (msgs Messages) GridReplace() string {
+	return Catalog.Format(msgs.locale, "gridReplace", nil)
+}
+
+// GridRemove says "Remove from session grid"
+// in the language the app shows.
+func GridRemove() string { return In(i18n.Locale()).GridRemove() }
+
+// GridRemove says "Remove from session grid"
+// in the language of msgs.
+func (msgs Messages) GridRemove() string {
+	return Catalog.Format(msgs.locale, "gridRemove", nil)
+}
+
+// GridZoom says "Enlarge this cell"
+// in the language the app shows.
+func GridZoom() string { return In(i18n.Locale()).GridZoom() }
+
+// GridZoom says "Enlarge this cell"
+// in the language of msgs.
+func (msgs Messages) GridZoom() string {
+	return Catalog.Format(msgs.locale, "gridZoom", nil)
+}
+
+// GridRestore says "Restore session grid"
+// in the language the app shows.
+func GridRestore() string { return In(i18n.Locale()).GridRestore() }
+
+// GridRestore says "Restore session grid"
+// in the language of msgs.
+func (msgs Messages) GridRestore() string {
+	return Catalog.Format(msgs.locale, "gridRestore", nil)
+}
+
+// GridAdd says "Place in session grid"
+// in the language the app shows.
+func GridAdd() string { return In(i18n.Locale()).GridAdd() }
+
+// GridAdd says "Place in session grid"
+// in the language of msgs.
+func (msgs Messages) GridAdd() string {
+	return Catalog.Format(msgs.locale, "gridAdd", nil)
+}
+
+// GridPending says "Waiting for connection credentials…"
+// in the language the app shows.
+func GridPending() string { return In(i18n.Locale()).GridPending() }
+
+// GridPending says "Waiting for connection credentials…"
+// in the language of msgs.
+func (msgs Messages) GridPending() string {
+	return Catalog.Format(msgs.locale, "gridPending", nil)
+}
+
+// GridNoSessions says "No other sessions in this window"
+// in the language the app shows.
+func GridNoSessions() string { return In(i18n.Locale()).GridNoSessions() }
+
+// GridNoSessions says "No other sessions in this window"
+// in the language of msgs.
+func (msgs Messages) GridNoSessions() string {
+	return Catalog.Format(msgs.locale, "gridNoSessions", nil)
+}
+
+// GridHint says "Panels and commands follow the selected cell"
+// in the language the app shows.
+func GridHint() string { return In(i18n.Locale()).GridHint() }
+
+// GridHint says "Panels and commands follow the selected cell"
+// in the language of msgs.
+func (msgs Messages) GridHint() string {
+	return Catalog.Format(msgs.locale, "gridHint", nil)
+}
+
+// GridCell says "Cell {number}"
+// in the language the app shows.
+func GridCell(number int) string { return In(i18n.Locale()).GridCell(number) }
+
+// GridCell says "Cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridCell(number int) string {
+	return Catalog.Format(msgs.locale, "gridCell", map[string]any{"number": number})
+}
+
+// GridCellBadge says "Cell {number}"
+// in the language the app shows.
+func GridCellBadge(number int) string { return In(i18n.Locale()).GridCellBadge(number) }
+
+// GridCellBadge says "Cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridCellBadge(number int) string {
+	return Catalog.Format(msgs.locale, "gridCellBadge", map[string]any{"number": number})
+}
+
+// GridInCell says "Shown in cell {number}"
+// in the language the app shows.
+func GridInCell(number int) string { return In(i18n.Locale()).GridInCell(number) }
+
+// GridInCell says "Shown in cell {number}"
+// in the language of msgs.
+func (msgs Messages) GridInCell(number int) string {
+	return Catalog.Format(msgs.locale, "gridInCell", map[string]any{"number": number})
+}
+
+// GridCommandTarget says "Send to: {name}"
+// in the language the app shows.
+func GridCommandTarget(name string) string { return In(i18n.Locale()).GridCommandTarget(name) }
+
+// GridCommandTarget says "Send to: {name}"
+// in the language of msgs.
+func (msgs Messages) GridCommandTarget(name string) string {
+	return Catalog.Format(msgs.locale, "gridCommandTarget", map[string]any{"name": name})
+}
+
+// GridPinTitles says "Pin cell titles"
+// in the language the app shows.
+func GridPinTitles() string { return In(i18n.Locale()).GridPinTitles() }
+
+// GridPinTitles says "Pin cell titles"
+// in the language of msgs.
+func (msgs Messages) GridPinTitles() string {
+	return Catalog.Format(msgs.locale, "gridPinTitles", nil)
+}
+
+// GridNoSavedHosts says "No saved connections in this folder"
+// in the language the app shows.
+func GridNoSavedHosts() string { return In(i18n.Locale()).GridNoSavedHosts() }
+
+// GridNoSavedHosts says "No saved connections in this folder"
+// in the language of msgs.
+func (msgs Messages) GridNoSavedHosts() string {
+	return Catalog.Format(msgs.locale, "gridNoSavedHosts", nil)
+}
+
+// GridCommandCurrent says "Current session"
+// in the language the app shows.
+func GridCommandCurrent() string { return In(i18n.Locale()).GridCommandCurrent() }
+
+// GridCommandCurrent says "Current session"
+// in the language of msgs.
+func (msgs Messages) GridCommandCurrent() string {
+	return Catalog.Format(msgs.locale, "gridCommandCurrent", nil)
+}
+
+// GridCommandAll says "Visible sessions on current page"
+// in the language the app shows.
+func GridCommandAll() string { return In(i18n.Locale()).GridCommandAll() }
+
+// GridCommandAll says "Visible sessions on current page"
+// in the language of msgs.
+func (msgs Messages) GridCommandAll() string {
+	return Catalog.Format(msgs.locale, "gridCommandAll", nil)
+}
+
+// GridCommandAllCount says "Current page: {number} visible sessions"
+// in the language the app shows.
+func GridCommandAllCount(number int) string { return In(i18n.Locale()).GridCommandAllCount(number) }
+
+// GridCommandAllCount says "Current page: {number} visible sessions"
+// in the language of msgs.
+func (msgs Messages) GridCommandAllCount(number int) string {
+	return Catalog.Format(msgs.locale, "gridCommandAllCount", map[string]any{"number": number})
+}
+
+// GridCommandScope says "Command bar target"
+// in the language the app shows.
+func GridCommandScope() string { return In(i18n.Locale()).GridCommandScope() }
+
+// GridCommandScope says "Command bar target"
+// in the language of msgs.
+func (msgs Messages) GridCommandScope() string {
+	return Catalog.Format(msgs.locale, "gridCommandScope", nil)
+}
+
+// GridCommandAllPages says "Grid sessions on all pages"
+// in the language the app shows.
+func GridCommandAllPages() string { return In(i18n.Locale()).GridCommandAllPages() }
+
+// GridCommandAllPages says "Grid sessions on all pages"
+// in the language of msgs.
+func (msgs Messages) GridCommandAllPages() string {
+	return Catalog.Format(msgs.locale, "gridCommandAllPages", nil)
+}
+
+// GridCommandAllPagesCount says "All pages: {number} grid sessions"
+// in the language the app shows.
+func GridCommandAllPagesCount(number int) string {
+	return In(i18n.Locale()).GridCommandAllPagesCount(number)
+}
+
+// GridCommandAllPagesCount says "All pages: {number} grid sessions"
+// in the language of msgs.
+func (msgs Messages) GridCommandAllPagesCount(number int) string {
+	return Catalog.Format(msgs.locale, "gridCommandAllPagesCount", map[string]any{"number": number})
+}

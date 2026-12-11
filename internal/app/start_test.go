@@ -447,9 +447,10 @@ func TestNewTabRows(t *testing.T) {
 		}
 	}
 
-	// A new tab's menu has Close alone.
+	// A new tab's menu has the grid's layouts, as the session rows have,
+	// and Close.
 	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected())) // the + button is "New tab" too
-	if items := tt.Menu(); len(items) != 1 {
+	if items := tt.Menu(); !slices.Equal(items, []string{locales.GridTitle(), "-", locales.Close()}) {
 		t.Errorf("menu %q", items)
 	}
 	if err := tt.ChooseMenuItem(locales.Close()); err != nil {

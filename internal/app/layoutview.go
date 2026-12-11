@@ -201,6 +201,10 @@ func fitPercent(pct, h float32, l splitLimits) float32 {
 // arrangement places them.
 func (a *App) mainWindow(c *ui.Context) {
 	a.mainW, a.mainH = c.Size()
+	if a.grid.focusMode() {
+		a.terminalArea(c)
+		return
+	}
 	a.widenRightColumn(c)
 	m := a.layoutNow(a.mainW, a.mainH)
 	withRight := func() { a.centerAndRight(c, &m) }

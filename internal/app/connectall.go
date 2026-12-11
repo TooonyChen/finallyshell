@@ -126,23 +126,14 @@ func (a *App) connectEach(tab *Session, hosts []*config.Host) {
 			return
 		}
 		if need := a.missingSecret(h); need != nil {
-			rest := hosts[1:]
-			a.askSecret(need, again)
-			a.pwCancel = func() { a.connectEach(tab, rest) }
+			if !a.deferPasswordPrompt(nil, again) {
+				rest := hosts[1:]
+				a.askSecret(need, again)
+				a.pwCancel = func() { a.connectEach(tab, rest) }
+			}
 			return
 		}
 		a.openSessionIn(tab, h)
 		tab, hosts = nil, hosts[1:]
 	}
-}
-
-// passwordCancelled runs what the prompt was to do on Cancel, once the
-// prompt has closed without a password.
-func (a *App) passwordCancelled() {
-	if a.pwOpen || a.pwCancel == nil {
-		return
-	}
-	cancel := a.pwCancel
-	a.pwCancel = nil
-	cancel()
 }

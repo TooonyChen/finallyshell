@@ -84,9 +84,11 @@ func (a *App) panelMaximized() bool {
 	return s != nil && s.panelMax && a.panelRowOf(s) == nil
 }
 
-// terminalShown tells whether the main window shows the terminal of the
-// selected session, which a maximized panel hides.
-func (a *App) terminalShown() bool { return !a.panelMaximized() }
+// Full screen and the grid's focus mode draw the terminal area directly.
+// Otherwise a maximized bottom panel covers it.
+func (a *App) terminalShown() bool {
+	return a.fullScreen.on || a.grid.focusMode() || !a.panelMaximized()
+}
 
 // setPanelMaximized shows s's bottom panel in place of its terminal, or
 // the terminal again.

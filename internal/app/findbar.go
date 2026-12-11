@@ -33,7 +33,7 @@ func (a *App) openFind() {
 // keyboard back to the terminal, view. It comes after the terminal's view
 // in the frame, which drives the search, so that the count it shows is
 // the frame's.
-func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
+func (a *App) findBar(c *ui.Context, s *Session, p *pane, view ui.Element) {
 	f := &p.find
 	if !f.open {
 		return
@@ -43,7 +43,11 @@ func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
 	f.match = max(st.Selected-1, 0)
 	before := f.match
 	var bar ui.Element
-	ui.Box(c.Key(f.opened)).Absolute().Top(0).Right(16).Width(460).MaxWidthPercent(92).ZIndex(2).
+	top := float32(0)
+	if a.grid.shown() && a.grid.index(s) >= 0 && !a.grid.titles {
+		top = gridCornerHeight + gridCornerInset // leave the permanent cell marker visible
+	}
+	ui.Box(c.Key(f.opened)).Absolute().Top(top).Right(16).Width(460).MaxWidthPercent(92).ZIndex(2).
 		Radius(0, 0, 6, 6).Clip().Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
 		bar = ui.FindBar(c, &f.open, &f.query, st.Total, &f.match)
 	})
