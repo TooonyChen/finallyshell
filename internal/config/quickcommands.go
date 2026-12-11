@@ -39,6 +39,12 @@ type QuickGroup struct {
 	extra extras
 }
 
+// QuickParam 是快捷命令中的占位符参数定义。
+type QuickParam struct {
+	Name    string `json:"name"`
+	Default string `json:"default,omitempty"`
+}
+
 // QuickCommand is a saved command.
 type QuickCommand struct {
 	ID string `json:"id"`
@@ -53,6 +59,10 @@ type QuickCommand struct {
 	// runs; without it the last line is typed but not run. A file without
 	// the key has it on.
 	Enter bool `json:"enter"`
+	// Params 是该命令声明的占位符参数列表，在 Text 中通过 {{name}} 引用。
+	Params []QuickParam `json:"params,omitempty"`
+	// ParamHistory 记录各占位符参数最近发送到终端执行的历史值（最新值在最前）。
+	ParamHistory map[string][]string `json:"paramHistory,omitempty"`
 
 	extra extras
 }
@@ -383,4 +393,100 @@ func (c *QuickCommand) Title() string {
 		}
 	}
 	return ""
+}
+
+// scanPlaceholder 从 text[start:]（已知以 "{{" 开头）中解析一个合法的 {{name}} 占位符。
+// 返回去除首尾空白后的参数名和占位符结束位置（不含）；若不合法则返回 "", 0。
+func scanPlaceholder(text string, start int) (name string, end int) {
+	rest := text[start+2:]
+	closeIdx := strings.Index(rest, "}}")
+	if closeIdx < 0 {
+		return "", 0
+	}
+	raw := rest[:closeIdx]
+	// 占位符内部不允许包含换行符或花括号，避免误匹配 Shell / awk / Go 模板语法。
+	if strings.ContainsAny(raw, "{}\r\n") {
+		return "", 0
+	}
+	name = strings.TrimSpace(raw)
+	if name == "" {
+		return "", 0
+	}
+	return name, start + 2 + closeIdx + 2
+}
+
+// QuickCommandPlaceholders 按首次出现顺序提取 text 中所有合法的 {{name}} 占位符名称（去重）。
+func QuickCommandPlaceholders(text string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for i := 0; i < len(text); {
+		rel := strings.Index(text[i:], "{{")
+		if rel < 0 {
+			break
+		}
+		pos := i + rel
+		if name, end := scanPlaceholder(text, pos); end > 0 {
+			if !seen[name] {
+				seen[name] = true
+				out = append(out, name)
+			}
+			i = end
+			continue
+		}
+		i = pos + 1
+	}
+	return out
+}
+
+// ResolvedParams 返回命令文本中实际引用的占位符参数列表（按首次出现顺序去重），
+// 并结合 Params 中声明的默认值进行预填。
+func (c *QuickCommand) ResolvedParams() []QuickParam {
+	names := QuickCommandPlaceholders(c.Text)
+	if len(names) == 0 {
+		return nil
+	}
+	defaults := make(map[string]string, len(c.Params))
+	for _, p := range c.Params {
+		if n := strings.TrimSpace(p.Name); n != "" {
+			if _, exists := defaults[n]; !exists {
+				defaults[n] = p.Default
+			}
+		}
+	}
+	out := make([]QuickParam, len(names))
+	for i, name := range names {
+		out[i] = QuickParam{Name: name, Default: defaults[name]}
+	}
+	return out
+}
+
+// ExpandQuickCommand 单遍扫描 text，将合法的 {{name}} 占位符替换为 values 中对应的值。
+// 若 values 中不包含某个 name，则保留原占位符文本不变；替换后的值不会被再次解析。
+func ExpandQuickCommand(text string, values map[string]string) string {
+	if len(values) == 0 || !strings.Contains(text, "{{") {
+		return text
+	}
+	var b strings.Builder
+	b.Grow(len(text))
+	for i := 0; i < len(text); {
+		rel := strings.Index(text[i:], "{{")
+		if rel < 0 {
+			b.WriteString(text[i:])
+			break
+		}
+		pos := i + rel
+		b.WriteString(text[i:pos])
+		if name, end := scanPlaceholder(text, pos); end > 0 {
+			if v, ok := values[name]; ok {
+				b.WriteString(v)
+			} else {
+				b.WriteString(text[pos:end])
+			}
+			i = end
+			continue
+		}
+		b.WriteByte('{')
+		i = pos + 1
+	}
+	return b.String()
 }
