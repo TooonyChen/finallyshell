@@ -68,6 +68,9 @@ func (a *App) statusBanner(c *ui.Context, s *Session) {
 		if s.status != statusConnecting && isAgentError(s.err) && ui.Button(c, locales.AgentSettings()).Clicked() {
 			a.openAgentSettings()
 		}
+		if changed := hostKeyChangedError(s.err); s.status != statusConnecting && changed != nil && ui.Button(c, locales.ReplaceHostKey()).Clicked() {
+			a.hostKeyChange = &hostKeyChangeDialog{sess: s, changed: changed}
+		}
 		if s.status != statusConnecting && ui.Button(c, locales.Reconnect()).Clicked() {
 			a.reconnect(s)
 		}

@@ -196,6 +196,9 @@ type mainWin struct {
 	pwRemember bool  // "Remember password"
 	pwErr      error // why the last one did not work, or nil
 
+	// Asking whether to replace a changed host key in known_hosts (dialogs.go).
+	hostKeyChange *hostKeyChangeDialog
+
 	// afterList is what a session row's menu asked for, as moving the
 	// session to another window, which runs once the list is built.
 	afterList func()

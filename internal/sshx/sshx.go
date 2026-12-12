@@ -5,6 +5,9 @@ package sshx
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -31,8 +34,13 @@ var (
 
 // HostKeyChangedError is a host whose key is not the one known_hosts has.
 type HostKeyChangedError struct {
-	Fingerprint string
-	File        string
+	Host           string
+	KeyType        string
+	Fingerprint    string
+	OldFingerprint string
+	File           string
+	remote         string
+	newKey         ssh.PublicKey
 }
 
 func (e *HostKeyChangedError) Error() string {
@@ -116,7 +124,23 @@ func hostKeyCallback(opts Options) (ssh.HostKeyCallback, error) {
 			return err
 		}
 		if len(keyErr.Want) > 0 {
-			return &HostKeyChangedError{Fingerprint: ssh.FingerprintSHA256(key), File: path}
+			var oldFP string
+			if keyErr.Want[0].Key != nil {
+				oldFP = ssh.FingerprintSHA256(keyErr.Want[0].Key)
+			}
+			var remoteAddr string
+			if remote != nil {
+				remoteAddr = remote.String()
+			}
+			return &HostKeyChangedError{
+				Host:           hostname,
+				KeyType:        key.Type(),
+				Fingerprint:    ssh.FingerprintSHA256(key),
+				OldFingerprint: oldFP,
+				File:           path,
+				remote:         remoteAddr,
+				newKey:         key,
+			}
 		}
 		if opts.AskHostKey == nil {
 			return ErrHostKeyRejected
@@ -141,6 +165,142 @@ func hostKeyCallback(opts Options) (ssh.HostKeyCallback, error) {
 		_, err = fmt.Fprintln(out, knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key))
 		return err
 	}, nil
+}
+
+// ReplaceKnownHost removes saved known_hosts entries matching changed and
+// writes the new host key that the user confirmed, if present.
+func ReplaceKnownHost(changed *HostKeyChangedError) error {
+	if changed == nil || changed.File == "" || changed.Host == "" {
+		return errors.New("missing host key change info")
+	}
+	target := knownhosts.Normalize(changed.Host)
+	targets := []string{target}
+	if changed.remote != "" {
+		if r := knownhosts.Normalize(changed.remote); r != "" && !strings.EqualFold(r, target) {
+			targets = append(targets, r)
+		}
+	}
+
+	knownHostsMu.Lock()
+	defer knownHostsMu.Unlock()
+
+	data, err := os.ReadFile(changed.File)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	var lines []string
+	if len(data) > 0 {
+		raw := strings.Split(string(data), "\n")
+		if len(raw) > 0 && raw[len(raw)-1] == "" {
+			raw = raw[:len(raw)-1]
+		}
+		for _, line := range raw {
+			trimmed := strings.TrimRight(line, "\r")
+			stripped := strings.TrimSpace(trimmed)
+			if stripped == "" || strings.HasPrefix(stripped, "#") {
+				lines = append(lines, trimmed)
+				continue
+			}
+			marker, hosts, pubKey, comment, _, perr := ssh.ParseKnownHosts([]byte(trimmed))
+			if perr != nil || marker != "" {
+				lines = append(lines, trimmed)
+				continue
+			}
+			var kept []string
+			removed := false
+			for _, h := range hosts {
+				if knownHostMatches(h, targets) {
+					removed = true
+					continue
+				}
+				kept = append(kept, h)
+			}
+			if !removed {
+				lines = append(lines, trimmed)
+				continue
+			}
+			if len(kept) > 0 {
+				rebuilt := knownhosts.Line(kept, pubKey)
+				if comment != "" {
+					rebuilt += " " + comment
+				}
+				lines = append(lines, rebuilt)
+			}
+		}
+	}
+
+	if changed.newKey != nil {
+		lines = append(lines, knownhosts.Line([]string{target}, changed.newKey))
+	}
+
+	var out []byte
+	if len(lines) > 0 {
+		out = []byte(strings.Join(lines, "\n") + "\n")
+	}
+	return writeKnownHostsAtomic(changed.File, out)
+}
+
+func knownHostMatches(entry string, targets []string) bool {
+	if strings.HasPrefix(entry, "!") {
+		return false
+	}
+	if strings.HasPrefix(entry, "|1|") {
+		parts := strings.Split(entry, "|")
+		if len(parts) != 4 {
+			return false
+		}
+		salt, err := base64.StdEncoding.DecodeString(parts[2])
+		if err != nil {
+			return false
+		}
+		want, err := base64.StdEncoding.DecodeString(parts[3])
+		if err != nil {
+			return false
+		}
+		for _, t := range targets {
+			mac := hmac.New(sha1.New, salt)
+			mac.Write([]byte(t))
+			if hmac.Equal(mac.Sum(nil), want) {
+				return true
+			}
+		}
+		return false
+	}
+	norm := knownhosts.Normalize(entry)
+	for _, t := range targets {
+		if strings.EqualFold(norm, t) {
+			return true
+		}
+	}
+	return false
+}
+
+func writeKnownHostsAtomic(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
 }
 
 // authMethods are the ways h logs in. With an agent, the agent's

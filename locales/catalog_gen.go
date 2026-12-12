@@ -11525,3 +11525,63 @@ func ConnectSelectedBody() string { return In(i18n.Locale()).ConnectSelectedBody
 func (msgs Messages) ConnectSelectedBody() string {
 	return Catalog.Format(msgs.locale, "connectSelectedBody", nil)
 }
+
+// ReplaceHostKey says "Update host key"
+// in the language the app shows.
+func ReplaceHostKey() string { return In(i18n.Locale()).ReplaceHostKey() }
+
+// ReplaceHostKey says "Update host key"
+// in the language of msgs.
+func (msgs Messages) ReplaceHostKey() string {
+	return Catalog.Format(msgs.locale, "replaceHostKey", nil)
+}
+
+// HostKeyChangedTitle says "Host key has changed"
+// in the language the app shows.
+func HostKeyChangedTitle() string { return In(i18n.Locale()).HostKeyChangedTitle() }
+
+// HostKeyChangedTitle says "Host key has changed"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedTitle() string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedTitle", nil)
+}
+
+// HostKeyChangedBody says "The host key for {host} no longer matches the saved record. Someone may be intercepting the connection. Replace the s…"
+// in the language the app shows.
+func HostKeyChangedBody(host string) string { return In(i18n.Locale()).HostKeyChangedBody(host) }
+
+// HostKeyChangedBody says "The host key for {host} no longer matches the saved record. Someone may be intercepting the connection. Replace the s…"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedBody(host string) string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedBody", map[string]any{"host": host})
+}
+
+// HostKeyOldFingerprint says "Saved fingerprint"
+// in the language the app shows.
+func HostKeyOldFingerprint() string { return In(i18n.Locale()).HostKeyOldFingerprint() }
+
+// HostKeyOldFingerprint says "Saved fingerprint"
+// in the language of msgs.
+func (msgs Messages) HostKeyOldFingerprint() string {
+	return Catalog.Format(msgs.locale, "hostKeyOldFingerprint", nil)
+}
+
+// HostKeyNewFingerprint says "New fingerprint"
+// in the language the app shows.
+func HostKeyNewFingerprint() string { return In(i18n.Locale()).HostKeyNewFingerprint() }
+
+// HostKeyNewFingerprint says "New fingerprint"
+// in the language of msgs.
+func (msgs Messages) HostKeyNewFingerprint() string {
+	return Catalog.Format(msgs.locale, "hostKeyNewFingerprint", nil)
+}
+
+// ReplaceHostKeyAndReconnect says "Replace and reconnect"
+// in the language the app shows.
+func ReplaceHostKeyAndReconnect() string { return In(i18n.Locale()).ReplaceHostKeyAndReconnect() }
+
+// ReplaceHostKeyAndReconnect says "Replace and reconnect"
+// in the language of msgs.
+func (msgs Messages) ReplaceHostKeyAndReconnect() string {
+	return Catalog.Format(msgs.locale, "replaceHostKeyAndReconnect", nil)
+}

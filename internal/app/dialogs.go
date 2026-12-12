@@ -1,9 +1,11 @@
 package app
 
 import (
+	"errors"
 	"slices"
 
 	"finallyshell/internal/remotefs"
+	"finallyshell/internal/sshx"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -19,6 +21,17 @@ func (a *App) dialogs(c *ui.Context) {
 		if !open && s.hostKeyQ != nil { // Escape or a click outside
 			s.hostKeyQ.Answer <- false
 			s.hostKeyQ = nil
+		}
+	}
+	if d := a.hostKeyChange; d != nil {
+		if !a.isOpen(d.sess) || d.sess.status == statusConnecting || hostKeyChangedError(d.sess.err) == nil {
+			a.hostKeyChange = nil
+		} else {
+			open := true
+			ui.Modal(c, &open, func() { a.hostKeyChangedView(c, d) })
+			if !open && a.hostKeyChange == d {
+				a.hostKeyChange = nil
+			}
 		}
 	}
 	a.panelDialogs(c)
@@ -123,6 +136,64 @@ func (a *App) hostKeyView(c *ui.Context, s *Session) {
 			}
 		})
 	})
+}
+
+type hostKeyChangeDialog struct {
+	sess    *Session
+	changed *sshx.HostKeyChangedError
+	err     error
+}
+
+func hostKeyChangedError(err error) *sshx.HostKeyChangedError {
+	var changed *sshx.HostKeyChangedError
+	if errors.As(err, &changed) {
+		return changed
+	}
+	return nil
+}
+
+func (a *App) hostKeyChangedView(c *ui.Context, d *hostKeyChangeDialog) {
+	ch := d.changed
+	ui.Column(c).Width(480).Gap(10).Children(func() {
+		ui.Text(c, locales.HostKeyChangedTitle()).FontSize(16).Bold().TextColor(theme.Danger)
+		ui.Text(c, locales.HostKeyChangedBody(ch.Host))
+		ui.Column(c).Gap(6).Padding(8).Radius(6).Background(colors.note).Children(func() {
+			if ch.OldFingerprint != "" {
+				ui.Column(c).Gap(2).Children(func() {
+					widgets.Muted(c, locales.HostKeyOldFingerprint())
+					ui.Text(c, ch.OldFingerprint).Font("monospace").Selectable()
+				})
+			}
+			ui.Column(c).Gap(2).Children(func() {
+				label := locales.HostKeyNewFingerprint()
+				if ch.KeyType != "" {
+					label += " (" + ch.KeyType + ")"
+				}
+				widgets.Muted(c, label)
+				ui.Text(c, ch.Fingerprint).Font("monospace").Selectable()
+			})
+		})
+		if d.err != nil {
+			ui.Text(c, d.err.Error()).TextColor(theme.Danger)
+		}
+		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+			if ui.Button(c, locales.Cancel()).Clicked() {
+				a.hostKeyChange = nil
+			}
+			if ui.PrimaryButton(c, locales.ReplaceHostKeyAndReconnect()).Clicked() {
+				a.replaceHostKeyAndReconnect(d)
+			}
+		})
+	})
+}
+
+func (a *App) replaceHostKeyAndReconnect(d *hostKeyChangeDialog) {
+	if err := sshx.ReplaceKnownHost(d.changed); err != nil {
+		d.err = err
+		return
+	}
+	a.hostKeyChange = nil
+	a.reconnect(d.sess)
 }
 
 // nameConflictView asks q: the items whose names are taken, each with

@@ -1907,5 +1907,11 @@
   "errAgentRefused": "The server refused every key in the SSH agent",
   "errAgentSign": "The SSH agent did not sign the login (denied, or it failed): {error}",
   "connectSelected": "Connect Selected",
-  "connectSelectedBody": "Open a session to each selected connection?"
+  "connectSelectedBody": "Open a session to each selected connection?",
+  "replaceHostKey": "Update host key",
+  "hostKeyChangedTitle": "Host key has changed",
+  "hostKeyChangedBody": "The host key for {host} no longer matches the saved record. Someone may be intercepting the connection. Replace the saved key and reconnect only if you know the server was reinstalled or its host key was rotated.",
+  "hostKeyOldFingerprint": "Saved fingerprint",
+  "hostKeyNewFingerprint": "New fingerprint",
+  "replaceHostKeyAndReconnect": "Replace and reconnect"
 }

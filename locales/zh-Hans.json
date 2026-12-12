@@ -1136,5 +1136,11 @@
   "errAgentRefused": "服务器拒绝了 agent 里的所有私钥",
   "errAgentSign": "SSH Agent 没有签名（被拒绝或出错）：{error}",
   "connectSelected": "连接所选",
-  "connectSelectedBody": "为每个选中的连接打开会话？"
+  "connectSelectedBody": "为每个选中的连接打开会话？",
+  "replaceHostKey": "更新主机密钥",
+  "hostKeyChangedTitle": "主机密钥已变更",
+  "hostKeyChangedBody": "{host} 的主机密钥与本地记录不一致，可能存在中间人攻击。仅在确认服务器已重装或主动更换过密钥时，再替换旧记录并重新连接。",
+  "hostKeyOldFingerprint": "已保存指纹",
+  "hostKeyNewFingerprint": "新指纹",
+  "replaceHostKeyAndReconnect": "替换并重新连接"
 }

@@ -216,7 +216,10 @@ Options › General; 0 turns keepalives off.
 
 On the first connection to a host, a dialog shows the host key
 fingerprint. Once trusted, it is written to `finallyshell/known_hosts` in
-the config directory. A connection whose host key has changed is refused.
+the config directory. A connection whose host key has changed is refused;
+the error banner offers an "Update host key" button that warns about the
+change, shows the old and new fingerprints, and after confirmation
+replaces the saved entry and reconnects.
 
 ### Bottom panel maximized or in a window
 
