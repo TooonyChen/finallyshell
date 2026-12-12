@@ -4618,11 +4618,11 @@ func (msgs Messages) OptionKeepAliveLabel() string {
 	return Catalog.Format(msgs.locale, "optionKeepAliveLabel", nil)
 }
 
-// OptionKeepAliveNote says "Keeps quiet connections from being dropped by routers, firewalls and proxies. When three in a row get no answer, the …"
+// OptionKeepAliveNote says "Keeps quiet connections from being dropped by routers, firewalls and proxies. After three timeouts with no incoming d…"
 // in the language the app shows.
 func OptionKeepAliveNote() string { return In(i18n.Locale()).OptionKeepAliveNote() }
 
-// OptionKeepAliveNote says "Keeps quiet connections from being dropped by routers, firewalls and proxies. When three in a row get no answer, the …"
+// OptionKeepAliveNote says "Keeps quiet connections from being dropped by routers, firewalls and proxies. After three timeouts with no incoming d…"
 // in the language of msgs.
 func (msgs Messages) OptionKeepAliveNote() string {
 	return Catalog.Format(msgs.locale, "optionKeepAliveNote", nil)

@@ -613,7 +613,7 @@
   "optionKeepAliveBefore": "Send a keepalive every",
   "optionKeepAliveAfter": "seconds",
   "optionKeepAliveLabel": "Seconds between keepalives",
-  "optionKeepAliveNote": "Keeps quiet connections from being dropped by routers, firewalls and proxies. When three in a row get no answer, the session shows “Connection lost”. 0 turns keepalives off. Applies to connections made after the change.",
+  "optionKeepAliveNote": "Keeps quiet connections from being dropped by routers, firewalls and proxies. After three timeouts with no incoming data, the session shows “Connection lost”. 0 turns keepalives off. Applies to connections made after the change.",
   "mouseSelection": "Selection",
   "optionCopyOnSelect": "Copy on select",
   "optionCopyOnSelectNote": "Text you select with the mouse is copied to the clipboard.",

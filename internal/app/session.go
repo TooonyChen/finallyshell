@@ -375,9 +375,8 @@ func (a *App) openPaneShell(ctx context.Context, s *Session, p *pane, client *ss
 const keepAliveTimeout = 15
 
 // keepAlive is the keepalive of a new connection, as the settings have
-// it: every interval, giving up on a connection after three answers in
-// a row have not come. It reads the settings, so it runs on the UI
-// thread.
+// it. Three consecutive timeouts with no incoming data end the connection.
+// It reads the settings on the UI thread.
 func (a *App) keepAlive() sshx.KeepAliveConfig {
 	n := a.settings.KeepAliveInterval()
 	if n == 0 {

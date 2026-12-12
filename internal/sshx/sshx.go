@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"finallyshell/internal/config"
@@ -219,6 +220,9 @@ func Dial(h *config.Host, opts Options) (*ssh.Client, error) {
 	// Timeout is the TCP connection's: logging in has none, as an agent
 	// may wait for the user to approve each signature.
 	cfg := &ssh.ClientConfig{User: h.User, Auth: auth, HostKeyCallback: hk, Timeout: 15 * time.Second}
+	if opts.KeepAlive.Interval > 0 {
+		opts.KeepAlive.received = new(atomic.Bool)
+	}
 	client, err := dialRoute(h, opts, cfg)
 	if agentLogin != nil {
 		err = agentLogin.refused(err)

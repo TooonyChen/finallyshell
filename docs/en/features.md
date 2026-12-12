@@ -203,16 +203,16 @@ not polled, so no extra exec channel is opened (some jump hosts do not
 allow one).
 
 Each connection sends an SSH keepalive (`keepalive@openssh.com`) every
-30 seconds, as OpenSSH's `ServerAliveInterval` does, so that routers,
-firewalls and proxies don't drop a session that is quiet, or whose
-program prints nothing for a while. It does not need the server monitor
-or its exec channel, and the connection to each jump host on the way
-sends its own; through a SOCKS5 or HTTP proxy, the host's keepalive
-crosses the proxy. Any answer counts. When three in a row get no answer
-(15 seconds each, or the interval when shorter), the connection is
-closed and the session shows "Connection lost", ready to reconnect, rather
-than looking connected until something is typed. The interval is set in
-Options › General; 0 turns keepalives off.
+30 seconds to keep routers, firewalls and proxies from dropping idle
+sessions. This works even with the server monitor off. Each jump host
+has its own keepalive. With a SOCKS5 or HTTP proxy, the host's keepalive
+crosses the proxy.
+
+The client waits up to 15 seconds for a reply, or one interval if shorter.
+A reply or any incoming data resets the timeout count, so a download can
+continue while a reply is delayed. After three consecutive timeouts with
+no incoming data the session shows "Connection lost" and you can reconnect.
+Set the interval in Options › General. Set it to 0 to turn keepalives off.
 
 On the first connection to a host, a dialog shows the host key
 fingerprint. Once trusted, it is written to `finallyshell/known_hosts` in

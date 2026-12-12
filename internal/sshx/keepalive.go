@@ -2,6 +2,8 @@ package sshx
 
 import (
 	"context"
+	"net"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -19,14 +21,30 @@ type KeepAliveConfig struct {
 	// MaxMissed is how many missed in a row close the connection: 3 when
 	// 0.
 	MaxMissed int
+
+	received *atomic.Bool // set by Dial, separate for each hop
+}
+
+// A successful read is evidence that the peer is still sending data.
+// Writes can succeed locally even after the connection has gone quiet.
+type keepAliveConn struct {
+	net.Conn
+	received *atomic.Bool
+}
+
+func (c keepAliveConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.received.Store(true)
+	}
+	return n, err
 }
 
 // KeepAlive sends a keepalive@openssh.com request on client every
 // interval until ctx ends or client closes. Any answer, success or
-// failure, says the server is there. After MaxMissed requests in a row go
-// unanswered for Timeout each, it closes client, which ends its sessions
-// and channels as a dropped network would, so that a connection that
-// died without a word is noticed.
+// failure, says the server is there. On connections opened by Dial,
+// receiving data also clears the missed count. After MaxMissed timeouts
+// in a row with no traffic from the server, it closes client.
 //
 // The traffic also keeps NAT routers, firewalls, proxies and jump hosts
 // from dropping a connection that carries nothing for minutes, as one
@@ -63,6 +81,9 @@ func KeepAlive(ctx context.Context, client *ssh.Client, cfg KeepAliveConfig) {
 		case <-tick.C:
 		}
 		if pending == nil {
+			if cfg.received != nil {
+				cfg.received.Store(false)
+			}
 			pending = make(chan error, 1)
 			go func(answer chan<- error) {
 				_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
@@ -81,6 +102,12 @@ func KeepAlive(ctx context.Context, client *ssh.Client, cfg KeepAliveConfig) {
 			}
 			pending, missed = nil, 0
 		case <-wait.C:
+			// Keep the same request pending. A download may still be
+			// making progress while its keepalive reply is delayed.
+			if cfg.received != nil && cfg.received.Swap(false) {
+				missed = 0
+				continue
+			}
 			if missed++; missed >= maxMissed {
 				client.Close()
 				return
