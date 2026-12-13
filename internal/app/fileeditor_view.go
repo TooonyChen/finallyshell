@@ -366,7 +366,7 @@ func (a *App) editorStatusBar(c *ui.Context, t *editTab) {
 		})
 		// The ending all lines have (CR too, which the menu does not
 		// offer), or mixed; choosing one converts every line.
-		ending := t.lineEndings().only()
+		ending := t.lineEnding()
 		menu(endingName(ending), locales.EditorLineEndings(), func(m *ui.Menu) {
 			for _, e := range []string{"\n", "\r\n"} {
 				if m.Item(endingName(e)).Checked(ending == e).Chosen() {
