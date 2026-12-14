@@ -205,6 +205,26 @@ The defaults follow FinalShell; the panes' follow Ghostty on macOS and Windows T
 
 **Does it support Telnet, RDP or serial ports?** No, only SSH and SFTP.
 
+## Privacy
+
+There is no telemetry, no crash reporting, and no analytics. Hosts stay on
+your machine and passwords are kept in the system keychain (or memory only,
+if you pick that); with sync on, saved passwords can also be part of the
+encrypted sync file. The file is encrypted on the device before upload.
+
+The complete list of endpoints the app can reach:
+
+| Endpoint | When |
+| --- | --- |
+| GitHub (releases API) | version checks; update archives are signed with the key in `mygo.json` |
+| your own SSH servers | always — that is the product |
+| Gist / WebDAV / S3 | only if you configure sync; the file is AES-256-GCM under an Argon2id key |
+| `raw.githubusercontent.com`, `cdn.jsdelivr.net` | only when you download the offline IP database |
+| `ip-api.com`, `api.ip.sb` | only if you turn on online IP locations (off by default); `ip-api.com` is plaintext HTTP and is tried first, `api.ip.sb` (HTTPS) is the fallback when it is busy |
+
+[SECURITY.md](SECURITY.md) has the details, including what the online
+location lookups expose and how to avoid them entirely.
+
 ## Build from source
 
 You need Go 1.27.4 or later.
