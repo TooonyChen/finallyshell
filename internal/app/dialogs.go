@@ -84,6 +84,10 @@ func (a *App) passwordView(need *secretNeed, _ ui.Element) {
 		})
 		ui.TextInput(a.bound(&a.pwText)).Password(true).OnSubmit(a.on(a.passwordEntered)).AutoFocus()
 		ui.Column().Style(style.Gap(4)).Children(func() {
+			if need.hostRemember == nil {
+				widgets.Muted(a.live(func() string { return a.rememberNote(true) })).Style(style.FontSize(12))
+				return
+			}
 			a.rememberBox(&a.pwRemember, need.passphrase)
 			widgets.Muted(a.live(func() string { return a.rememberNote(a.pwRemember) })).Style(style.FontSize(12))
 		})

@@ -365,6 +365,7 @@ func (a *App) managerToolbar() {
 			// Short, as the toolbar has little room at the manager's size.
 			toolText("import", locales.ImportTitle(), locales.Import(), a.openImport)
 			toolText("key-round", locales.KeyManagerTitle(), locales.KeyManagerShort(), a.openKeyManager)
+			toolText("route", locales.ProxyManagerTitle(), locales.ProxyManagerShort(), func() { a.openProxies(WindowManager) })
 		}).Label(locales.ManagerTitle()).Style(style.Grow(1), style.MinWidth(0))
 		ui.Checkbox(a.bound(&m.showDeleted), locales.ShowDeleted())
 		ui.Select(a.bind(func() string {
