@@ -45,6 +45,13 @@ type ProxyConfig struct {
 	User string    `json:"user,omitempty"`
 	// JumpHost is the ID of the jump host, for ProxyJump.
 	JumpHost string `json:"jumpHost,omitempty"`
+	// Saved is the ID of the saved proxy (proxies.json) the host connects
+	// through: its kind, address, port and user, as saved there, are the
+	// ones used. The host's own values stay a copy of them, for a device
+	// this one does not have, as one the host was synced to. It is "" for
+	// a proxy set in the host alone. A version without the key keeps it,
+	// as a key it does not know.
+	Saved string `json:"saved,omitempty"`
 
 	extra extras
 }
@@ -64,6 +71,30 @@ func ProxyOf(h *Host) *ProxyConfig {
 		return nil
 	}
 	return h.Proxy
+}
+
+// Resolve is the proxy to connect through, as the store has the saved
+// proxy it names: a copy of p with that proxy's kind, address, port and
+// user, Saved set; p's own values for a proxy that names no saved one,
+// which is nil for none. A saved proxy the store does not have, as one
+// deleted here or never saved here, gives p's own values, with Saved
+// cleared, as a proxy set in the host alone.
+func (s *ProxyStore) Resolve(p *ProxyConfig) *ProxyConfig {
+	if p == nil || p.Kind == ProxyNone {
+		return nil
+	}
+	c := *p
+	c.extra = p.extra
+	if p.Saved == "" {
+		return &c
+	}
+	saved := s.Proxy(p.Saved)
+	if saved == nil {
+		c.Saved = ""
+		return &c
+	}
+	c.Kind, c.Addr, c.Port, c.User = saved.Kind, saved.Addr, saved.PortOrDefault(), saved.User
+	return &c
 }
 
 type proxyJSON ProxyConfig
