@@ -27,6 +27,7 @@ supported. [configuration.md](configuration.md) covers the files on disk;
   - [SSH connection](#ssh-connection)
   - [Terminal](#terminal-page)
   - [Proxy and jump hosts](#proxy-and-jump-hosts)
+  - [Saved proxies](#saved-proxies)
   - [Tunnels](#tunnels-page)
   - [Keys and other behavior](#keys-and-other-behavior)
 - [Server monitor and system info](#server-monitor-and-system-info)
@@ -574,6 +575,8 @@ Toolbar:
 - Import: import connections from another client (see below).
 - Keys ("Key manager"): the private keys connections choose by name (see
   [Key manager](#key-manager)).
+- Proxies ("Saved proxies"): the proxies connections choose by name (see
+  [Saved proxies](#saved-proxies)).
 - Show deleted.
 - A folder filter: "All", or only one folder.
 - A search box.
@@ -1147,13 +1150,19 @@ setting, whose default is still `^?`: their behavior does not change.
 
 ### Proxy and jump hosts
 
-Type is one of None (connect directly), SOCKS5, HTTP or Jump host.
+Type is one of None (connect directly), Saved proxy, SOCKS5, HTTP or Jump
+host.
 
 - SOCKS5 and HTTP (`CONNECT`) take the proxy's host and port (1080 and 8080
   by default), and a user and password when the proxy needs
   authentication (HTTP uses Basic authentication). With SOCKS5 the proxy
   resolves the host name, so the host can be a name only the proxy's side
   knows.
+- Saved proxy connects through a proxy saved on this computer, shared with
+  the other connections that choose it (see
+  [Saved proxies](#saved-proxies)). Its type, host, port, user and password
+  are the saved proxy's: editing it there changes every connection that
+  uses it, with nothing to change on the connections.
 - Jump host picks another saved connection (not the connection itself).
   It works like `ssh -J`: log in to the jump host first, then have its SSH
   server forward the connection to this host (the jump host must allow TCP
@@ -1169,13 +1178,50 @@ Type is one of None (connect directly), SOCKS5, HTTP or Jump host.
   After a host is changed to use a jump host, reconnecting asks for the new
   jump host's password first.
 - Proxy passwords are kept in the system's credential store like host
-  passwords (following "Remember password" on the SSH connection page), not
-  in `hosts.json`.
+  passwords (following "Remember password" on the SSH connection page for a
+  proxy set on the connection alone, and always for a saved proxy, whose
+  password is asked for once and kept with it), not in `hosts.json`.
 - Errors name the hop that failed: "Proxy 1.2.3.4:1080: Connection
   refused: no proxy on that port", "Jump host web-1: Authentication
   failed: ...", "Jump host web-1: Cannot connect to 10.0.0.5:22: ...".
 - Closing or disconnecting a session also closes its connections to the
   jump hosts.
+
+<a id="saved-proxies"></a>
+
+### Saved proxies
+
+A SOCKS5 or HTTP proxy can be saved once, with its name, and chosen by
+every connection that goes through it, as FinalShell's proxy list. They
+are saved on this computer in `proxies.json` (see
+[proxies.json](configuration.md#proxiesjson)): they are not in
+`hosts.json` and are not synced, as the key manager's keys are not.
+
+"Proxies" in the connection manager's toolbar, or "Manage…" on a
+connection's Proxy page, opens the window that lists them: their name,
+type and address, with Add…, Edit and Delete below, the chosen one's
+address, whether its password is kept, and how many connections use it
+under the list.
+
+**Add…** and **Edit** ask for a name (unique), the type (SOCKS5 or HTTP),
+the host, the port (the usual one of the type until another is typed), the
+user, and, with a user, the password. The password is kept in the
+system's credential store, not in the file; where the system has no store,
+it is kept only until the app quits, and the window says so.
+
+**Delete** asks first, naming the connections that connect through the
+proxy. They keep the address, port and user they saved, so they still
+connect; their password is asked for once more, as this computer no longer
+keeps it.
+
+A connection that chooses a saved proxy saves a copy of its address, port
+and user beside its name, so that a connection synced to another computer
+without that saved proxy still connects: that computer uses the copy, and
+asks for the proxy's password there. The Proxy page says so in red until
+the saved proxy is there too.
+
+The Proxy page's "Save as a saved proxy…" saves the proxy typed on the
+page, with its password, and chooses it.
 
 <a id="tunnels-page"></a>
 

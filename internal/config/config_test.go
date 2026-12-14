@@ -198,7 +198,7 @@ func fullHost() *Host {
 		Backspace:       BackspaceCtrlH,
 		Delete:          DeleteDEL,
 		Encoding:        EncodingBig5,
-		Proxy:           &ProxyConfig{Kind: ProxySOCKS5, Addr: "198.51.100.7", Port: 1081, User: "proxyuser", JumpHost: "h9"},
+		Proxy:           &ProxyConfig{Kind: ProxySOCKS5, Addr: "198.51.100.7", Port: 1081, User: "proxyuser", JumpHost: "h9", Saved: "p1"},
 		Tunnels: []Tunnel{
 			{Kind: TunnelLocal, ListenPort: 8080, TargetHost: "10.0.0.5", TargetPort: 80},
 			{Kind: TunnelRemote, ListenHost: "0.0.0.0", ListenPort: 9000, TargetHost: "localhost", TargetPort: 3000, Disabled: true},

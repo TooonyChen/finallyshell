@@ -78,7 +78,7 @@ The same tree stays in the main window too: the panel under the server stats swi
   <img src="docs/screenshots/connection-manager-en.png" width="720" alt="The connection manager with folders of hosts">
 </p>
 
-Each host can reach the server directly, through a SOCKS5 or HTTP proxy, or through a jump host (like `ssh -J`), and jump hosts can have proxies and jump hosts of their own. Port forwarding covers local (`-L`), remote (`-R`) and dynamic SOCKS5 (`-D`) tunnels, which start with the session and show their status, connections and traffic in the Tunnels tab.
+Each host can reach the server directly, through a SOCKS5 or HTTP proxy, or through a jump host (like `ssh -J`), and jump hosts can have proxies and jump hosts of their own. A proxy can be saved once, with its name and password, and shared by the connections that go through it. Port forwarding covers local (`-L`), remote (`-R`) and dynamic SOCKS5 (`-D`) tunnels, which start with the session and show their status, connections and traffic in the Tunnels tab.
 
 <table>
   <tr>

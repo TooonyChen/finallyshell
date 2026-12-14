@@ -18,6 +18,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 - [updater.json](#updaterjson)
 - [mygo.json 里的 updates](#mygojson-里的-updates)
 - [密钥管理的私钥](#密钥管理的私钥)
+- [proxies.json](#proxiesjson)
 - [密码存在哪里](#密码存在哪里)
 
 ## 配置目录
@@ -31,6 +32,8 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `hosts.json.broken-<日期-时间>` | 读不出来的 `hosts.json` 的副本。 |
 | `settings.json` | 选项（见下面）。 |
 | `keys.json` | 密钥管理里的私钥：名称、类型、指纹，不含私钥内容（见[密钥管理的私钥](#密钥管理的私钥)）。不参加同步。 |
+| `proxies.json` | 已保存的代理：名称、类型、地址，不含密码（见 [proxies.json](#proxiesjson)）。不参加同步。 |
+| `proxies.json.broken-<日期-时间>` | 读不出来的 `proxies.json` 的副本。 |
 | `known_hosts` | 信任过的主机指纹。 |
 | `background-<时间>.<扩展名>` | 终端背景图片的副本。 |
 | `icon-themes/` | 从 VSIX 文件安装的文件图标主题，存成 `<发布者>.<名称>.vsix`。 |
@@ -93,6 +96,8 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 
 - `kind` 为 `socks5` 或 `http`，这两种有 `addr`、`port`，代理需要认证时有 `user`；
 - 或者 `kind` 为 `jump`，`jumpHost` 是跳板机的主机 ID。
+
+有 `saved` 时，`kind`、`addr`、`port` 和 `user` 是 [proxies.json](#proxiesjson) 里那个已保存的代理的，本机有它时就按它的来：这四个字段是保存连接时写下的副本，在没有这个已保存的代理的电脑上（比如连接同步过去的电脑）就按副本连接。见[已保存的代理](features.md#已保存的代理)。
 
 没有 `proxy` 就是直接连接。代理密码也不写进文件，和主机密码一样存在凭据存储里（见[密码存在哪里](#密码存在哪里)）。
 
@@ -256,6 +261,25 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 
 命令页里[命令编辑器](features.md#命令编辑器)的文本，原样保存，UTF-8 编码，换行是 `\n`：所有会话共用，不参与同步。停止输入一秒后、以及退出应用时写入，先写临时文件再改名替换；文件不存在时编辑器为空。如果文件读不出来，编辑器里会提示，并且在程序重新启动前不会写入它。
 
+## proxies.json
+
+连接按名称选用的已保存的代理（见[已保存的代理](features.md#已保存的代理)），所有连接共用：
+
+```json
+{
+  "version": 1,
+  "proxies": [
+    {"id": "p1a2b3c4d5e6f7080", "name": "office", "kind": "socks5", "addr": "10.0.0.1", "port": 1080,
+     "user": "alice", "createdAt": "2026-12-01T09:00:00+08:00"},
+    {"id": "p0f9e8d7c6b5a4938", "name": "gateway", "kind": "http", "addr": "gw.example.com"}
+  ]
+}
+```
+
+`id` 是随机的，`kind` 是 `socks5` 或 `http`（跳板机是保存的连接），`port` 是这种类型的默认端口时就没有这个键，`user` 在代理不需要认证时也没有。代理的密码不在这里：它在系统的凭据存储里，键是 `proxy/<代理 ID>/password`（见[密码存在哪里](#密码存在哪里)）。
+
+文件在每次修改时写入，先写临时文件再改名替换。如果文件解析失败，程序会先把它原样复制为 `proxies.json.broken-<YYYYMMDD-HHMMSS>`，窗口显示为空，并提示副本的名称，下次修改时才替换原文件。如果文件根本读不了（或复制失败），窗口会说明，并且在程序重新启动前不会写入它。这个文件不参加同步，它的密码也不；连接按 ID 引用已保存的代理，同时保留它地址的副本，所以没有这个代理的电脑上照样连得上。
+
 ## updater.json
 
 更新窗口的选择（见[更新](features.md#更新)）由 MyGo 的 updater 插件保存在 `updater.json`，它在应用的用户数据文件夹，不在上面的配置目录：macOS 上是 `~/Library/Application Support/Finallyshell`（macOS 默认的文件系统不分大小写，所以和配置目录是同一个），Windows 上是 `%APPDATA%\Finallyshell`，Linux 上是 `$XDG_CONFIG_HOME/Finallyshell` 或 `~/.config/Finallyshell`。`FINALLYSHELL_DIR` 不影响它。
@@ -317,11 +341,12 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 - `host/<主机 ID>/password`：密码；
 - `host/<主机 ID>/passphrase`：私钥密码；
 - `host/<主机 ID>/proxy-password`：这台主机的 SOCKS5 或 HTTP 代理的密码；
+- `proxy/<代理 ID>/password`：已保存的代理的密码（见 [proxies.json](#proxiesjson)）；
 - `sshkey/<私钥 ID>` 和 `sshkey/<私钥 ID>/…`：密钥管理里的一把私钥和它的私钥密码（见[密钥管理的私钥](#密钥管理的私钥)）；
 - `sync/password`：同步密码（见[同步](features.md#同步)）；
 - `sync/<服务>/credential`：同步服务（`gist`、`webdav` 或 `s3`）的令牌、密码或私有访问密钥。
 
-“记住密码”按主机设置，管这台主机的这几个密码。
+“记住密码”按主机设置，管这台主机的这几个密码。已保存的代理的密码不属于主机：保存这个代理时就一起保存了，问它的时候也没有“记住密码”。
 
 | 系统 | 存在哪里 | 怎么查看 |
 |---|---|---|

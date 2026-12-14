@@ -6,6 +6,7 @@
 package app
 
 import (
+	"errors"
 	"slices"
 	"time"
 
@@ -271,6 +272,12 @@ type App struct {
 	saveKeys func(*config.KeyRing) error
 	keyUI    keyManagerState
 
+	// The saved proxies (proxies.json), how they are saved, which tests
+	// replace, and their window (proxymanager.go, proxyform.go).
+	proxies     *config.ProxyStore
+	saveProxies func(*config.ProxyStore) error
+	proxyUI     proxyManagerState
+
 	// The import window's state (import.go); its sources,
 	// allImportSources() unless tests replace them, and the kind of the
 	// one chosen last, "" for the first.
@@ -359,6 +366,7 @@ func New(plat Platform) *App {
 		saveHosts:       config.SaveHosts,
 		saveSettings:    config.SaveSettings,
 		saveKeys:        config.SaveKeys,
+		saveProxies:     config.SaveProxies,
 
 		importSources: allImportSources(),
 		home:          homeDir,
@@ -367,6 +375,12 @@ func New(plat Platform) *App {
 	a.wins = []*mainWin{a.mainWin}
 	a.hosts, _ = config.LoadHosts()
 	a.keys, _ = config.LoadKeys()
+	a.proxies, a.proxyUI.loadErr = config.LoadProxies()
+	if a.proxyUI.loadErr != nil {
+		// A file it cannot read is not written over: see loadProxies.
+		var broken *config.BrokenFileError
+		a.proxyUI.noSave = !errors.As(a.proxyUI.loadErr, &broken)
+	}
 	a.settings = config.LoadSettings()
 	a.loadAppearance()
 	a.restoreLayout()

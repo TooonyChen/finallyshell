@@ -77,6 +77,11 @@ func (a *App) passwordView(c *ui.Context) {
 		}
 		submit := ui.TextInput(c, &a.pwText).Password().AutoFocus().Submitted()
 		ui.Column(c).Gap(4).Children(func() {
+			if need.hostRemember == nil {
+				// A saved proxy's password: kept with the proxy.
+				widgets.Muted(c, a.rememberNote(true)).FontSize(12)
+				return
+			}
 			a.rememberBox(c, &a.pwRemember, need.passphrase)
 			widgets.Muted(c, a.rememberNote(a.pwRemember)).FontSize(12)
 		})

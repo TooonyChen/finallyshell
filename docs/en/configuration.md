@@ -38,6 +38,8 @@ instead.
 | `hosts.json.broken-<date-time>` | A copy of a `hosts.json` that could not be read. |
 | `settings.json` | The options (see below). |
 | `keys.json` | The key manager's keys: names, types, fingerprints, no key material (see [Keys of the key manager](#keys-of-the-key-manager)). Not synced. |
+| `proxies.json` | The saved proxies: names, types, addresses, no passwords (see [proxies.json](#proxiesjson)). Not synced. |
+| `proxies.json.broken-<date-time>` | A copy of a `proxies.json` that could not be read. |
 | `known_hosts` | Host keys you have trusted. |
 | `background-<time>.<extension>` | The copy of the terminal background image. |
 | `icon-themes/` | File icon themes installed from VSIX files, as `<publisher>.<name>.vsix`. |
@@ -110,6 +112,13 @@ The listen address of a remote tunnel must be an IP address or
 - `kind` is `socks5` or `http`, which have `addr` and `port`, and `user`
   when the proxy needs authentication;
 - or `kind` is `jump`, and `jumpHost` is the ID of the jump host.
+
+With `saved` set, `kind`, `addr`, `port` and `user` are the ones of that
+saved proxy in [proxies.json](#proxiesjson), which the app uses when it has
+it: they are a copy, written when the connection saved them, and used as
+they are on a computer that does not have the saved proxy, as one the
+connection was synced to. See
+[Saved proxies](features.md#saved-proxies).
 
 Without `proxy`, the host is connected directly. Proxy passwords are not
 written to the file either; like host passwords, they are kept in the
@@ -368,6 +377,38 @@ temporary file renamed over it; missing, the editor starts empty. If it
 cannot be read, the editor says so and nothing is saved to it until the
 app starts again.
 
+## proxies.json
+
+The saved proxies connections choose by name (see
+[Saved proxies](features.md#saved-proxies)), the same for every connection:
+
+```json
+{
+  "version": 1,
+  "proxies": [
+    {"id": "p1a2b3c4d5e6f7080", "name": "office", "kind": "socks5", "addr": "10.0.0.1", "port": 1080,
+     "user": "alice", "createdAt": "2026-12-01T09:00:00+08:00"},
+    {"id": "p0f9e8d7c6b5a4938", "name": "gateway", "kind": "http", "addr": "gw.example.com"}
+  ]
+}
+```
+
+`id` is random, `kind` is `socks5` or `http` (a jump host is a saved
+connection), `port` is missing for the usual one of the kind, and `user`
+for a proxy that asks for none. A proxy's password is not here: it is in
+the system's credential store, under `proxy/<proxy ID>/password` (see
+[Where passwords are stored](#where-passwords-are-stored)).
+
+The file is written as it changes, through a temporary file renamed over
+it. If it cannot be parsed, the app copies it as is to
+`proxies.json.broken-<YYYYMMDD-HHMMSS>` first, shows the window empty with
+a note naming the copy, and the next change replaces the file. If it
+cannot be read at all (or the copy fails), the window says so and nothing
+is saved to it until the app starts again. The file is not synced, and
+neither are its passwords; connections name a saved proxy by its ID and
+keep a copy of its address, so they still connect on a computer that does
+not have it.
+
 ## updater.json
 
 The choices of the update window (see [Updates](features.md#updates)) are
@@ -467,6 +508,8 @@ same entries, as they share `hosts.json`. The keys are:
 - `host/<host ID>/passphrase`: the private key passphrase;
 - `host/<host ID>/proxy-password`: the password of this host's SOCKS5 or
   HTTP proxy;
+- `proxy/<proxy ID>/password`: the password of a saved proxy (see
+  [proxies.json](#proxiesjson));
 - `sshkey/<key ID>` and `sshkey/<key ID>/…`: a key of the key manager
   with its passphrase (see [Keys of the key manager](#keys-of-the-key-manager));
 - `sync/password`: the sync password (see [Sync](features.md#sync));
@@ -474,7 +517,8 @@ same entries, as they share `hosts.json`. The keys are:
   the sync service (`gist`, `webdav` or `s3`).
 
 "Remember password" is a per-host setting and covers all of these for the
-host.
+host. A saved proxy's password is not the host's: it is saved when the
+proxy is saved, and the prompt for it has no "Remember password".
 
 | System | Where | How to look at it |
 |---|---|---|

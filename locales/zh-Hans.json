@@ -248,6 +248,56 @@
   "jumpHostPasswordTitle": "输入跳板机密码",
   "proxyPasswordTitle": "输入代理密码",
   "passwordOnTheWay": "连接 {host} 时需要",
+  "proxyKindSaved": "已保存的代理",
+  "proxyKindSavedHint": "经过本机保存的代理连接，其他连接也可以使用它。",
+  "fieldSavedProxy": "已保存的代理",
+  "errSavedProxyRequired": "请选择已保存的代理",
+  "errSavedProxyMissing": "本机没有这个已保存的代理：使用连接里保存的地址。",
+  "savedProxyNote": "它的类型、主机、端口和用户名在代理管理里设置。",
+  "savedProxyPasswordNote": "它的密码随它保存，存在系统的凭据存储里。",
+  "savedProxyMissingLabel": "本机没有",
+  "manageProxies": "管理…",
+  "saveAsProxy": "另存为已保存的代理…",
+  "noSavedProxies": "还没有已保存的代理。点“管理…”添加一个。",
+  "proxyManagerTitle": "已保存的代理",
+  "proxyManagerShort": "代理",
+  "proxyColName": "名称",
+  "proxyColType": "类型",
+  "proxyColAddress": "地址",
+  "proxiesEmpty": "还没有已保存的代理。点“添加…”保存一个，供各个连接共用。",
+  "proxyAddButton": "添加…",
+  "proxyUsedBy": "{count, plural, =0 {没有连接使用} other {# 个连接使用}}",
+  "@proxyUsedBy": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proxiesCopied": "读不出 proxies.json，它的内容已复制到 {file}；程序重新启动之前不会写入它。",
+  "proxiesUnreadable": "读不出 proxies.json（{error}）。程序重新启动之前不会写入它。",
+  "dismiss": "关闭提示",
+  "proxyStoredNote": "密码存在系统的凭据存储（{store}）里，不写进 proxies.json，也不参加同步。",
+  "proxiesNoStore": "系统的凭据存储（{store}）不可用：已保存的代理的密码只保留到程序退出。",
+  "proxyKept": "已保存密码",
+  "proxyNoPassword": "没有密码",
+  "proxyPasswordHint": "代理用户的密码，存在系统的凭据存储里。",
+  "fieldProxyName": "名称",
+  "proxyNameHint": "连接按这个名称选择代理。",
+  "errProxyNameRequired": "请输入名称",
+  "errProxyNameTaken": "已经有一个名为“{name}”的已保存的代理",
+  "addProxyTitle": "添加代理",
+  "editProxyTitle": "编辑代理",
+  "deleteProxyTitle": "删除“{name}”？",
+  "deleteProxyInUse": "{count, plural, other {# 个连接使用这个代理，删除后它们仍用它的地址连接：}}",
+  "@deleteProxyInUse": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteProxyBody": "代理会从本机删除，它的密码也从系统的凭据存储（{store}）里删除。",
   "tunnelsIntro": "经过这个主机的连接转发的端口。已启用的隧道在会话连接时启动，断开时停止。",
   "colTunnelType": "类型",
   "colTunnelListen": "监听",

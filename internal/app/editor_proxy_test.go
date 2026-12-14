@@ -245,3 +245,143 @@ func TestEditorProxyKeepsUnknownKeys(t *testing.T) {
 		t.Errorf("saved %s", *saved)
 	}
 }
+
+// TestEditorSavedProxy chooses a saved proxy for a connection: its type,
+// address, port and user are saved with the connection, and its password
+// is not the connection's to keep.
+func TestEditorSavedProxy(t *testing.T) {
+	a, p := testApp(t)
+	saved := savedHosts(a)
+	office := &config.SavedProxy{ID: "p1", Name: "office", Kind: config.ProxySOCKS5, Addr: "10.0.0.1", Port: 1080, User: "alice"}
+	a.proxies.Add(office)
+	a.proxySecrets()[savedProxySecretKey(office.ID)] = "pa55"
+	h := proxyEditorHosts(a)
+
+	a.editConnection(h)
+	tt := editorWindow(t, a, p)
+	if err := tt.Click(locales.EditorPageProxy()); err != nil {
+		t.Fatal(err)
+	}
+	// The saved proxy is offered once there is one.
+	choose(t, tt, locales.FieldProxyType(), locales.ProxyKindSaved())
+	if a.editor.proxy.entry != office.ID || !tt.HasText(locales.FieldSavedProxy()) || !tt.HasText(locales.SavedProxyNote()) {
+		t.Fatalf("saved page %+v; texts %q", a.editor.proxy, tt.Texts())
+	}
+	// The password is the saved proxy's: the page says so, and has no
+	// field of its own for it.
+	if _, ok := tt.AccessByRole(ui.RoleTextField, locales.FieldPassword()); ok {
+		t.Error("a password field for a saved proxy")
+	}
+	saveShot(t, tt, "editor-proxy-saved-en.png")
+	p.SetLocale("zh-Hans")
+	tt.Frame()
+	if !tt.HasText("已保存的代理") {
+		t.Errorf("not in Chinese; texts %q", tt.Texts())
+	}
+	saveShot(t, tt, "editor-proxy-saved-zh-Hans.png")
+	p.SetLocale("")
+	if err := tt.Click(locales.Ok()); err != nil {
+		t.Fatal(err)
+	}
+	want := &config.ProxyConfig{Kind: config.ProxySOCKS5, Addr: "10.0.0.1", Port: 1080, User: "alice", Saved: "p1"}
+	if !reflect.DeepEqual(h.Proxy, want) || a.windowOpen(WindowEditor) {
+		t.Fatalf("saved %+v", h.Proxy)
+	}
+	if _, kept := a.proxySecrets()[proxySecretKey(h.ID)]; kept {
+		t.Error("the saved proxy's password was kept as the host's")
+	}
+	if strings.Contains(string(*saved), "pa55") || !strings.Contains(string(*saved), `"saved":"p1"`) {
+		t.Errorf("saved %s", *saved)
+	}
+
+	// It is still chosen when the editor opens again, and the saved proxy
+	// is what the connection uses.
+	a.editConnection(h)
+	tt = editorWindow(t, a, p)
+	tt.Click(locales.EditorPageProxy())
+	if a.editor.proxy.entry != "p1" || a.editor.proxy.typeValue() != proxySaved {
+		t.Errorf("reopened %+v", a.editor.proxy)
+	}
+	if p := a.resolvedProxy(h); p == nil || p.Addr != "10.0.0.1" || p.User != "alice" {
+		t.Errorf("resolved %+v", p)
+	}
+	// Another proxy: the connection keeps the values, and names none.
+	choose(t, tt, locales.FieldProxyType(), "HTTP")
+	tt.Click(locales.Ok())
+	if h.Proxy.Saved != "" || h.Proxy.Kind != config.ProxyHTTP || h.Proxy.Addr != "10.0.0.1" || h.Proxy.User != "alice" {
+		t.Errorf("inline %+v", h.Proxy)
+	}
+}
+
+// TestEditorSavedProxyMissing keeps a connection that names a saved
+// proxy this computer does not have: the values saved with it are used,
+// and OK still saves the rest.
+func TestEditorSavedProxyMissing(t *testing.T) {
+	a, p := testApp(t)
+	var h config.Host
+	json.Unmarshal([]byte(`{"id": "h1", "addr": "10.0.0.1", "user": "root", "auth": "password",
+		"proxy": {"kind": "http", "addr": "10.0.0.9", "port": 3128, "user": "bob", "saved": "gone"}}`), &h)
+	a.hosts.Add(&h)
+	a.editConnection(&h)
+	tt := editorWindow(t, a, p)
+	tt.Click(locales.EditorPageProxy())
+	if !tt.HasText(locales.ErrSavedProxyMissing()) || !tt.HasText(locales.SavedProxyMissingLabel()) {
+		t.Fatalf("texts %q", tt.Texts())
+	}
+	saveShot(t, tt, "editor-proxy-saved-missing-en.png")
+	// The proxy the connection has, with its own password, as this
+	// computer does not have the saved one.
+	if got := a.resolvedProxy(&h); got == nil || got.Saved != "" || got.Addr != "10.0.0.9" || got.User != "bob" {
+		t.Errorf("resolved %+v", got)
+	}
+	if err := tt.Click(locales.Ok()); err != nil {
+		t.Fatal(err)
+	}
+	if a.windowOpen(WindowEditor) || h.Proxy.Saved != "gone" || h.Proxy.Addr != "10.0.0.9" {
+		t.Fatalf("saved %+v", h.Proxy)
+	}
+}
+
+// TestEditorSaveAsProxy saves the proxy typed in the editor as a saved
+// one, which the connection then uses.
+func TestEditorSaveAsProxy(t *testing.T) {
+	a, p := testApp(t)
+	h := proxyEditorHosts(a)
+	a.editConnection(h)
+	tt := editorWindow(t, a, p)
+	tt.Click(locales.EditorPageProxy())
+	choose(t, tt, locales.FieldProxyType(), "SOCKS5")
+	typeInto(t, tt, locales.FieldHost(), "198.51.100.7")
+	typeInto(t, tt, locales.FieldPort(), "1081")
+	typeInto(t, tt, locales.FieldUser(), "alice")
+	tt.Frame()
+	typeInto(t, tt, locales.FieldPassword(), "pa55")
+	if err := tt.Click(locales.SaveAsProxy()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.editor.proxy.form == nil {
+		t.Fatalf("no form; texts %q", tt.Texts())
+	}
+	typeInto(t, tt, locales.FieldProxyName(), "office")
+	if err := tt.Click(locales.Save()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.editor.proxy.form != nil || a.editor.proxy.entry == "" {
+		t.Fatalf("form %v, entry %q", a.editor.proxy.form, a.editor.proxy.entry)
+	}
+	sp := a.proxies.Proxy(a.editor.proxy.entry)
+	if sp == nil || sp.Name != "office" || sp.Addr != "198.51.100.7" || sp.Port != 1081 || sp.User != "alice" {
+		t.Fatalf("saved %+v", sp)
+	}
+	if a.proxySecrets()[savedProxySecretKey(sp.ID)] != "pa55" {
+		t.Errorf("password %q", a.proxySecrets()[savedProxySecretKey(sp.ID)])
+	}
+	if err := tt.Click(locales.Ok()); err != nil {
+		t.Fatal(err)
+	}
+	if h.Proxy.Saved != sp.ID || h.Proxy.Addr != "198.51.100.7" || h.Proxy.Port != 1081 {
+		t.Errorf("host %+v", h.Proxy)
+	}
+}

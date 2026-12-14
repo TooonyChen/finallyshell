@@ -145,6 +145,10 @@ func (a *App) connect(s *Session, secret string) {
 		return
 	}
 	h := *s.Host
+	// The proxy as this computer has the saved one it names, if any:
+	// that one's address, port and user, which may have changed since the
+	// host was saved.
+	h.Proxy = a.resolvedProxy(s.Host)
 	spec := a.shellSpec(&h) // here, on the UI thread, which owns the settings
 	passphrase := a.storedPassphrase(s.Host)
 	// A shell in each pane: the one of a session connecting for the first

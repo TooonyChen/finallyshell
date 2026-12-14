@@ -29,15 +29,15 @@ func themeTextWidth(s string) float32 {
 }
 
 // managerToolbarNeed is the room the toolbar's buttons take, with the
-// margin: four with an icon and text, two with an icon alone.
+// margin: five with an icon and text, two with an icon alone.
 func managerToolbarNeed() float32 {
 	pad, gap, icon := 2*theme.Space(2.5), theme.Space(1.5), float32(15)
 	var w float32
-	for _, s := range []string{locales.NewConnection(), locales.NewFolder(), locales.Import(), locales.KeyManagerShort()} {
+	for _, s := range []string{locales.NewConnection(), locales.NewFolder(), locales.Import(), locales.KeyManagerShort(), locales.ProxyManagerShort()} {
 		w += pad + icon + gap + themeTextWidth(s)
 	}
 	w += 2 * (pad + icon)
-	w += 5 * theme.Space(1) // between the buttons
+	w += 6 * theme.Space(1) // between the buttons
 	return w * managerToolbarMargin
 }
 

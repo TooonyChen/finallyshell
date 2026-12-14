@@ -360,6 +360,56 @@
   "jumpHostPasswordTitle": "Jump host password",
   "proxyPasswordTitle": "Proxy password",
   "passwordOnTheWay": "Needed to connect to {host}",
+  "proxyKindSaved": "Saved proxy",
+  "proxyKindSavedHint": "Connects through a proxy saved on this computer, which other connections can use too.",
+  "fieldSavedProxy": "Saved proxy",
+  "errSavedProxyRequired": "Choose a saved proxy",
+  "errSavedProxyMissing": "This saved proxy is not on this computer: the address saved with the connection is used.",
+  "savedProxyNote": "Its type, host, port and user are set in the proxy manager.",
+  "savedProxyPasswordNote": "Its password is kept with it, in the system's credential store.",
+  "savedProxyMissingLabel": "Not on this computer",
+  "manageProxies": "Manage…",
+  "saveAsProxy": "Save as a saved proxy…",
+  "noSavedProxies": "There are no saved proxies yet. Click “Manage…” to add one.",
+  "proxyManagerTitle": "Saved proxies",
+  "proxyManagerShort": "Proxies",
+  "proxyColName": "Name",
+  "proxyColType": "Type",
+  "proxyColAddress": "Address",
+  "proxiesEmpty": "No saved proxies yet. Click “Add…” to save one for connections to share.",
+  "proxyAddButton": "Add…",
+  "proxyUsedBy": "{count, plural, =0 {Not used by any connection} one {Used by # connection} other {Used by # connections}}",
+  "@proxyUsedBy": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proxiesCopied": "proxies.json could not be read. Its content was copied to {file}; nothing is saved over it until the app restarts.",
+  "proxiesUnreadable": "proxies.json could not be read ({error}). Nothing is saved over it until the app restarts.",
+  "dismiss": "Dismiss",
+  "proxyStoredNote": "Passwords are kept in the system's credential store ({store}), not in proxies.json, and are not synced.",
+  "proxiesNoStore": "The system's credential store ({store}) is not available: saved proxies' passwords are kept only until the app quits.",
+  "proxyKept": "Password kept",
+  "proxyNoPassword": "No password",
+  "proxyPasswordHint": "The password of the proxy's user, kept in the system's credential store.",
+  "fieldProxyName": "Name",
+  "proxyNameHint": "Connections choose the proxy by this name.",
+  "errProxyNameRequired": "Enter a name",
+  "errProxyNameTaken": "A saved proxy named “{name}” already exists",
+  "addProxyTitle": "Add proxy",
+  "editProxyTitle": "Edit proxy",
+  "deleteProxyTitle": "Delete “{name}”?",
+  "deleteProxyInUse": "{count, plural, one {# connection uses this proxy and will keep connecting with its address:} other {# connections use this proxy and will keep connecting with its address:}}",
+  "@deleteProxyInUse": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteProxyBody": "The proxy is removed from this computer, and its password from the system's credential store ({store}).",
   "tunnelsIntro": "Ports forwarded through this host's connection. Enabled tunnels start when a session to it connects, and stop when it disconnects.",
   "colTunnelType": "Type",
   "colTunnelListen": "Listen on",

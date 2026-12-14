@@ -2548,6 +2548,366 @@ func (msgs Messages) PasswordOnTheWay(host string) string {
 	return Catalog.Format(msgs.locale, "passwordOnTheWay", map[string]any{"host": host})
 }
 
+// ProxyKindSaved says "Saved proxy"
+// in the language the app shows.
+func ProxyKindSaved() string { return In(i18n.Locale()).ProxyKindSaved() }
+
+// ProxyKindSaved says "Saved proxy"
+// in the language of msgs.
+func (msgs Messages) ProxyKindSaved() string {
+	return Catalog.Format(msgs.locale, "proxyKindSaved", nil)
+}
+
+// ProxyKindSavedHint says "Connects through a proxy saved on this computer, which other connections can use too."
+// in the language the app shows.
+func ProxyKindSavedHint() string { return In(i18n.Locale()).ProxyKindSavedHint() }
+
+// ProxyKindSavedHint says "Connects through a proxy saved on this computer, which other connections can use too."
+// in the language of msgs.
+func (msgs Messages) ProxyKindSavedHint() string {
+	return Catalog.Format(msgs.locale, "proxyKindSavedHint", nil)
+}
+
+// FieldSavedProxy says "Saved proxy"
+// in the language the app shows.
+func FieldSavedProxy() string { return In(i18n.Locale()).FieldSavedProxy() }
+
+// FieldSavedProxy says "Saved proxy"
+// in the language of msgs.
+func (msgs Messages) FieldSavedProxy() string {
+	return Catalog.Format(msgs.locale, "fieldSavedProxy", nil)
+}
+
+// ErrSavedProxyRequired says "Choose a saved proxy"
+// in the language the app shows.
+func ErrSavedProxyRequired() string { return In(i18n.Locale()).ErrSavedProxyRequired() }
+
+// ErrSavedProxyRequired says "Choose a saved proxy"
+// in the language of msgs.
+func (msgs Messages) ErrSavedProxyRequired() string {
+	return Catalog.Format(msgs.locale, "errSavedProxyRequired", nil)
+}
+
+// ErrSavedProxyMissing says "This saved proxy is not on this computer: the address saved with the connection is used."
+// in the language the app shows.
+func ErrSavedProxyMissing() string { return In(i18n.Locale()).ErrSavedProxyMissing() }
+
+// ErrSavedProxyMissing says "This saved proxy is not on this computer: the address saved with the connection is used."
+// in the language of msgs.
+func (msgs Messages) ErrSavedProxyMissing() string {
+	return Catalog.Format(msgs.locale, "errSavedProxyMissing", nil)
+}
+
+// SavedProxyNote says "Its type, host, port and user are set in the proxy manager."
+// in the language the app shows.
+func SavedProxyNote() string { return In(i18n.Locale()).SavedProxyNote() }
+
+// SavedProxyNote says "Its type, host, port and user are set in the proxy manager."
+// in the language of msgs.
+func (msgs Messages) SavedProxyNote() string {
+	return Catalog.Format(msgs.locale, "savedProxyNote", nil)
+}
+
+// SavedProxyPasswordNote says "Its password is kept with it, in the system's credential store."
+// in the language the app shows.
+func SavedProxyPasswordNote() string { return In(i18n.Locale()).SavedProxyPasswordNote() }
+
+// SavedProxyPasswordNote says "Its password is kept with it, in the system's credential store."
+// in the language of msgs.
+func (msgs Messages) SavedProxyPasswordNote() string {
+	return Catalog.Format(msgs.locale, "savedProxyPasswordNote", nil)
+}
+
+// SavedProxyMissingLabel says "Not on this computer"
+// in the language the app shows.
+func SavedProxyMissingLabel() string { return In(i18n.Locale()).SavedProxyMissingLabel() }
+
+// SavedProxyMissingLabel says "Not on this computer"
+// in the language of msgs.
+func (msgs Messages) SavedProxyMissingLabel() string {
+	return Catalog.Format(msgs.locale, "savedProxyMissingLabel", nil)
+}
+
+// ManageProxies says "Manage…"
+// in the language the app shows.
+func ManageProxies() string { return In(i18n.Locale()).ManageProxies() }
+
+// ManageProxies says "Manage…"
+// in the language of msgs.
+func (msgs Messages) ManageProxies() string {
+	return Catalog.Format(msgs.locale, "manageProxies", nil)
+}
+
+// SaveAsProxy says "Save as a saved proxy…"
+// in the language the app shows.
+func SaveAsProxy() string { return In(i18n.Locale()).SaveAsProxy() }
+
+// SaveAsProxy says "Save as a saved proxy…"
+// in the language of msgs.
+func (msgs Messages) SaveAsProxy() string {
+	return Catalog.Format(msgs.locale, "saveAsProxy", nil)
+}
+
+// NoSavedProxies says "There are no saved proxies yet. Click “Manage…” to add one."
+// in the language the app shows.
+func NoSavedProxies() string { return In(i18n.Locale()).NoSavedProxies() }
+
+// NoSavedProxies says "There are no saved proxies yet. Click “Manage…” to add one."
+// in the language of msgs.
+func (msgs Messages) NoSavedProxies() string {
+	return Catalog.Format(msgs.locale, "noSavedProxies", nil)
+}
+
+// ProxyManagerTitle says "Saved proxies"
+// in the language the app shows.
+func ProxyManagerTitle() string { return In(i18n.Locale()).ProxyManagerTitle() }
+
+// ProxyManagerTitle says "Saved proxies"
+// in the language of msgs.
+func (msgs Messages) ProxyManagerTitle() string {
+	return Catalog.Format(msgs.locale, "proxyManagerTitle", nil)
+}
+
+// ProxyManagerShort says "Proxies"
+// in the language the app shows.
+func ProxyManagerShort() string { return In(i18n.Locale()).ProxyManagerShort() }
+
+// ProxyManagerShort says "Proxies"
+// in the language of msgs.
+func (msgs Messages) ProxyManagerShort() string {
+	return Catalog.Format(msgs.locale, "proxyManagerShort", nil)
+}
+
+// ProxyColName says "Name"
+// in the language the app shows.
+func ProxyColName() string { return In(i18n.Locale()).ProxyColName() }
+
+// ProxyColName says "Name"
+// in the language of msgs.
+func (msgs Messages) ProxyColName() string {
+	return Catalog.Format(msgs.locale, "proxyColName", nil)
+}
+
+// ProxyColType says "Type"
+// in the language the app shows.
+func ProxyColType() string { return In(i18n.Locale()).ProxyColType() }
+
+// ProxyColType says "Type"
+// in the language of msgs.
+func (msgs Messages) ProxyColType() string {
+	return Catalog.Format(msgs.locale, "proxyColType", nil)
+}
+
+// ProxyColAddress says "Address"
+// in the language the app shows.
+func ProxyColAddress() string { return In(i18n.Locale()).ProxyColAddress() }
+
+// ProxyColAddress says "Address"
+// in the language of msgs.
+func (msgs Messages) ProxyColAddress() string {
+	return Catalog.Format(msgs.locale, "proxyColAddress", nil)
+}
+
+// ProxiesEmpty says "No saved proxies yet. Click “Add…” to save one for connections to share."
+// in the language the app shows.
+func ProxiesEmpty() string { return In(i18n.Locale()).ProxiesEmpty() }
+
+// ProxiesEmpty says "No saved proxies yet. Click “Add…” to save one for connections to share."
+// in the language of msgs.
+func (msgs Messages) ProxiesEmpty() string {
+	return Catalog.Format(msgs.locale, "proxiesEmpty", nil)
+}
+
+// ProxyAddButton says "Add…"
+// in the language the app shows.
+func ProxyAddButton() string { return In(i18n.Locale()).ProxyAddButton() }
+
+// ProxyAddButton says "Add…"
+// in the language of msgs.
+func (msgs Messages) ProxyAddButton() string {
+	return Catalog.Format(msgs.locale, "proxyAddButton", nil)
+}
+
+// ProxyUsedBy says "{count, plural, =0 {Not used by any connection} one {Used by # connection} other {Used by # connections}}"
+// in the language the app shows.
+func ProxyUsedBy(count int) string { return In(i18n.Locale()).ProxyUsedBy(count) }
+
+// ProxyUsedBy says "{count, plural, =0 {Not used by any connection} one {Used by # connection} other {Used by # connections}}"
+// in the language of msgs.
+func (msgs Messages) ProxyUsedBy(count int) string {
+	return Catalog.Format(msgs.locale, "proxyUsedBy", map[string]any{"count": count})
+}
+
+// ProxiesCopied says "proxies.json could not be read. Its content was copied to {file}; nothing is saved over it until the app restarts."
+// in the language the app shows.
+func ProxiesCopied(file string) string { return In(i18n.Locale()).ProxiesCopied(file) }
+
+// ProxiesCopied says "proxies.json could not be read. Its content was copied to {file}; nothing is saved over it until the app restarts."
+// in the language of msgs.
+func (msgs Messages) ProxiesCopied(file string) string {
+	return Catalog.Format(msgs.locale, "proxiesCopied", map[string]any{"file": file})
+}
+
+// ProxiesUnreadable says "proxies.json could not be read ({error}). Nothing is saved over it until the app restarts."
+// in the language the app shows.
+func ProxiesUnreadable(error string) string { return In(i18n.Locale()).ProxiesUnreadable(error) }
+
+// ProxiesUnreadable says "proxies.json could not be read ({error}). Nothing is saved over it until the app restarts."
+// in the language of msgs.
+func (msgs Messages) ProxiesUnreadable(error string) string {
+	return Catalog.Format(msgs.locale, "proxiesUnreadable", map[string]any{"error": error})
+}
+
+// Dismiss says "Dismiss"
+// in the language the app shows.
+func Dismiss() string { return In(i18n.Locale()).Dismiss() }
+
+// Dismiss says "Dismiss"
+// in the language of msgs.
+func (msgs Messages) Dismiss() string {
+	return Catalog.Format(msgs.locale, "dismiss", nil)
+}
+
+// ProxyStoredNote says "Passwords are kept in the system's credential store ({store}), not in proxies.json, and are not synced."
+// in the language the app shows.
+func ProxyStoredNote(store string) string { return In(i18n.Locale()).ProxyStoredNote(store) }
+
+// ProxyStoredNote says "Passwords are kept in the system's credential store ({store}), not in proxies.json, and are not synced."
+// in the language of msgs.
+func (msgs Messages) ProxyStoredNote(store string) string {
+	return Catalog.Format(msgs.locale, "proxyStoredNote", map[string]any{"store": store})
+}
+
+// ProxiesNoStore says "The system's credential store ({store}) is not available: saved proxies' passwords are kept only until the app quits."
+// in the language the app shows.
+func ProxiesNoStore(store string) string { return In(i18n.Locale()).ProxiesNoStore(store) }
+
+// ProxiesNoStore says "The system's credential store ({store}) is not available: saved proxies' passwords are kept only until the app quits."
+// in the language of msgs.
+func (msgs Messages) ProxiesNoStore(store string) string {
+	return Catalog.Format(msgs.locale, "proxiesNoStore", map[string]any{"store": store})
+}
+
+// ProxyKept says "Password kept"
+// in the language the app shows.
+func ProxyKept() string { return In(i18n.Locale()).ProxyKept() }
+
+// ProxyKept says "Password kept"
+// in the language of msgs.
+func (msgs Messages) ProxyKept() string {
+	return Catalog.Format(msgs.locale, "proxyKept", nil)
+}
+
+// ProxyNoPassword says "No password"
+// in the language the app shows.
+func ProxyNoPassword() string { return In(i18n.Locale()).ProxyNoPassword() }
+
+// ProxyNoPassword says "No password"
+// in the language of msgs.
+func (msgs Messages) ProxyNoPassword() string {
+	return Catalog.Format(msgs.locale, "proxyNoPassword", nil)
+}
+
+// ProxyPasswordHint says "The password of the proxy's user, kept in the system's credential store."
+// in the language the app shows.
+func ProxyPasswordHint() string { return In(i18n.Locale()).ProxyPasswordHint() }
+
+// ProxyPasswordHint says "The password of the proxy's user, kept in the system's credential store."
+// in the language of msgs.
+func (msgs Messages) ProxyPasswordHint() string {
+	return Catalog.Format(msgs.locale, "proxyPasswordHint", nil)
+}
+
+// FieldProxyName says "Name"
+// in the language the app shows.
+func FieldProxyName() string { return In(i18n.Locale()).FieldProxyName() }
+
+// FieldProxyName says "Name"
+// in the language of msgs.
+func (msgs Messages) FieldProxyName() string {
+	return Catalog.Format(msgs.locale, "fieldProxyName", nil)
+}
+
+// ProxyNameHint says "Connections choose the proxy by this name."
+// in the language the app shows.
+func ProxyNameHint() string { return In(i18n.Locale()).ProxyNameHint() }
+
+// ProxyNameHint says "Connections choose the proxy by this name."
+// in the language of msgs.
+func (msgs Messages) ProxyNameHint() string {
+	return Catalog.Format(msgs.locale, "proxyNameHint", nil)
+}
+
+// ErrProxyNameRequired says "Enter a name"
+// in the language the app shows.
+func ErrProxyNameRequired() string { return In(i18n.Locale()).ErrProxyNameRequired() }
+
+// ErrProxyNameRequired says "Enter a name"
+// in the language of msgs.
+func (msgs Messages) ErrProxyNameRequired() string {
+	return Catalog.Format(msgs.locale, "errProxyNameRequired", nil)
+}
+
+// ErrProxyNameTaken says "A saved proxy named “{name}” already exists"
+// in the language the app shows.
+func ErrProxyNameTaken(name string) string { return In(i18n.Locale()).ErrProxyNameTaken(name) }
+
+// ErrProxyNameTaken says "A saved proxy named “{name}” already exists"
+// in the language of msgs.
+func (msgs Messages) ErrProxyNameTaken(name string) string {
+	return Catalog.Format(msgs.locale, "errProxyNameTaken", map[string]any{"name": name})
+}
+
+// AddProxyTitle says "Add proxy"
+// in the language the app shows.
+func AddProxyTitle() string { return In(i18n.Locale()).AddProxyTitle() }
+
+// AddProxyTitle says "Add proxy"
+// in the language of msgs.
+func (msgs Messages) AddProxyTitle() string {
+	return Catalog.Format(msgs.locale, "addProxyTitle", nil)
+}
+
+// EditProxyTitle says "Edit proxy"
+// in the language the app shows.
+func EditProxyTitle() string { return In(i18n.Locale()).EditProxyTitle() }
+
+// EditProxyTitle says "Edit proxy"
+// in the language of msgs.
+func (msgs Messages) EditProxyTitle() string {
+	return Catalog.Format(msgs.locale, "editProxyTitle", nil)
+}
+
+// DeleteProxyTitle says "Delete “{name}”?"
+// in the language the app shows.
+func DeleteProxyTitle(name string) string { return In(i18n.Locale()).DeleteProxyTitle(name) }
+
+// DeleteProxyTitle says "Delete “{name}”?"
+// in the language of msgs.
+func (msgs Messages) DeleteProxyTitle(name string) string {
+	return Catalog.Format(msgs.locale, "deleteProxyTitle", map[string]any{"name": name})
+}
+
+// DeleteProxyInUse says "{count, plural, one {# connection uses this proxy and will keep connecting with its address:} other {# connections us…"
+// in the language the app shows.
+func DeleteProxyInUse(count int) string { return In(i18n.Locale()).DeleteProxyInUse(count) }
+
+// DeleteProxyInUse says "{count, plural, one {# connection uses this proxy and will keep connecting with its address:} other {# connections us…"
+// in the language of msgs.
+func (msgs Messages) DeleteProxyInUse(count int) string {
+	return Catalog.Format(msgs.locale, "deleteProxyInUse", map[string]any{"count": count})
+}
+
+// DeleteProxyBody says "The proxy is removed from this computer, and its password from the system's credential store ({store})."
+// in the language the app shows.
+func DeleteProxyBody(store string) string { return In(i18n.Locale()).DeleteProxyBody(store) }
+
+// DeleteProxyBody says "The proxy is removed from this computer, and its password from the system's credential store ({store})."
+// in the language of msgs.
+func (msgs Messages) DeleteProxyBody(store string) string {
+	return Catalog.Format(msgs.locale, "deleteProxyBody", map[string]any{"store": store})
+}
+
 // TunnelsIntro says "Ports forwarded through this host's connection. Enabled tunnels start when a session to it connects, and stop when it…"
 // in the language the app shows.
 func TunnelsIntro() string { return In(i18n.Locale()).TunnelsIntro() }

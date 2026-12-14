@@ -431,3 +431,66 @@ func closedPort(t *testing.T) int {
 	ln.Close()
 	return port
 }
+
+// TestSavedProxyRoute connects through a saved proxy: the password asked
+// for is the saved proxy's, and dialing uses the address and user it has,
+// not those saved with the connection.
+func TestSavedProxyRoute(t *testing.T) {
+	a, _ := testApp(t)
+	office := &config.SavedProxy{ID: "p1", Name: "office", Kind: config.ProxySOCKS5, Addr: "198.51.100.7", Port: 1080, User: "alice"}
+	a.proxies.Add(office)
+	h := &config.Host{ID: "t", Name: "app-1", Addr: "10.0.0.3", User: "u", Auth: config.AuthPassword,
+		Proxy: &config.ProxyConfig{Kind: config.ProxySOCKS5, Addr: "old", Port: 1, User: "old", Saved: "p1"}}
+	a.hosts.Add(h)
+
+	// The connection's own password, then the saved proxy's.
+	first := a.missingSecret(h)
+	if first == nil || first.key != "t" || first.proxy {
+		t.Fatalf("first %+v", first)
+	}
+	a.keepSecret(first, "pw-t")
+	need := a.missingSecret(h)
+	if need == nil || need.key != savedProxySecretKey("p1") || !need.proxy || !need.remember || need.hostRemember != nil {
+		t.Fatalf("proxy need %+v", need)
+	}
+	if need.who != "alice@198.51.100.7:1080" || need.via != "app-1" || need.store != savedProxyStoreKey("p1") {
+		t.Errorf("need %+v", need)
+	}
+	a.keepSecret(need, "pa55")
+	if a.missingSecret(h) != nil {
+		t.Error("still missing")
+	}
+
+	opts, err := a.dialOptions(h, "pw-t", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.ProxyPassword != "pa55" || opts.Password != "pw-t" {
+		t.Fatalf("options %+v", opts)
+	}
+	if p := a.resolvedProxy(h); p == nil || p.Addr != "198.51.100.7" || p.User != "alice" || p.Saved != "p1" {
+		t.Errorf("resolved %+v", p)
+	}
+
+	// A saved proxy this computer does not have: the connection's own
+	// values, and its own password.
+	h.Proxy = &config.ProxyConfig{Kind: config.ProxyHTTP, Addr: "proxy", Port: 3128, User: "bob", Saved: "gone"}
+	a.keepSecret(proxyNeed(h, h), "pw-proxy")
+	opts, err = a.dialOptions(h, "pw-t", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.ProxyPassword != "pw-proxy" {
+		t.Errorf("missing: options %+v", opts)
+	}
+	if p := a.resolvedProxy(h); p == nil || p.Saved != "" || p.Addr != "proxy" || p.User != "bob" {
+		t.Errorf("missing: resolved %+v", p)
+	}
+
+	// A saved proxy without a user asks for nothing.
+	a.proxies.Add(&config.SavedProxy{ID: "p2", Name: "open", Kind: config.ProxySOCKS5, Addr: "10.0.0.9"})
+	h.Proxy = &config.ProxyConfig{Kind: config.ProxySOCKS5, Addr: "10.0.0.9", Saved: "p2"}
+	if need := a.missingSecret(h); need != nil && need.proxy {
+		t.Errorf("a proxy without a user asks for a password: %+v", need)
+	}
+}

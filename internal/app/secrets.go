@@ -218,10 +218,10 @@ func (a *App) checkSecrets() {
 
 // unread tells whether need's secret is to be read from the store before
 // it is used: the app does not know it, has not read it this run, and
-// the host remembers it, where there is a store.
+// the need remembers it, where there is a store.
 func (a *App) unread(need *secretNeed) bool {
 	_, known := a.knownSecret(need)
-	return !known && need.host.RemembersPassword() && !a.secrets.read[need.store] && !a.secretsUnavailable()
+	return !known && need.remember && !a.secrets.read[need.store] && !a.secretsUnavailable()
 }
 
 // readSecret reads need's secret from the store, when unread, and calls
@@ -235,7 +235,7 @@ func (a *App) readSecret(need *secretNeed, then func()) bool {
 		a.secrets.markRead(need.store)
 		// Not when the host changed the way it logs in meanwhile.
 		_, known := a.knownSecret(need)
-		if ok && !known && (need.proxy || loginSecretKey(need.host) == need.store) {
+		if ok && !known && (need.proxy || need.host == nil || loginSecretKey(need.host) == need.store) {
 			a.keepSecret(need, v)
 		}
 		if then != nil {
@@ -294,7 +294,8 @@ func (a *App) storedPassphrase(h *config.Host) func(ctx context.Context) string 
 
 // readEditorSecret fills the editor's password, or passphrase, of h, and
 // its proxy's password, with those saved, once they are read; for a new
-// host (nil) it only finds out whether there is a store.
+// host (nil) it only finds out whether there is a store. A saved proxy's
+// password is read as the host connects, and is not the host's to save.
 func (a *App) readEditorSecret(ed *connEditor, h *config.Host) {
 	if h != nil && h.Auth != config.AuthAgent {
 		auth := h.Auth
@@ -311,7 +312,7 @@ func (a *App) readEditorSecret(ed *connEditor, h *config.Host) {
 				ed.password = v
 			}
 		})
-		if usesProxyPassword(h) {
+		if p := a.resolvedProxy(h); usesProxyPassword(p) && p.Saved == "" {
 			ed.readingProxySecret = a.readSecret(proxyNeed(h, h), func() {
 				if a.editor != ed || !ed.readingProxySecret {
 					return
@@ -384,16 +385,20 @@ func (a *App) keepLogin(h *config.Host, secret string, remember, unread bool) bo
 // keepProxySecret stores the password of h's proxy, as the editor's
 // Proxy page saved it in proxySecrets (saveProxy), with remember, and
 // deletes it from the store without, or when h has no proxy that takes
-// one. With unread, the saved one not read yet, an empty one leaves what
-// the store keeps.
+// one. A host that goes through a saved proxy keeps none of its own: that
+// proxy's password is kept with it (savedProxyStoreKey). With unread, the
+// saved one not read yet, an empty one leaves what the store keeps.
 func (a *App) keepProxySecret(h *config.Host, remember, unread bool) {
 	key := hostSecretKey(h.ID, secretProxyPassword)
 	delete(a.secrets.untried, proxySecretKey(h.ID))
 	pw, ok := a.proxySecrets()[proxySecretKey(h.ID)]
+	p := a.resolvedProxy(h)
 	switch {
-	case ok && remember && usesProxyPassword(h):
+	case p != nil && p.Saved != "":
+		a.deleteSecret(key)
+	case ok && remember && usesProxyPassword(p):
 		a.setSecret(key, pw)
-	case unread && remember && usesProxyPassword(h):
+	case unread && remember && usesProxyPassword(p):
 	default:
 		a.deleteSecret(key)
 	}
@@ -404,22 +409,28 @@ func (a *App) keepProxySecret(h *config.Host, remember, unread bool) {
 // "Remember password" it is stored once a connection logs in with it
 // (loggedIn), so that a mistyped one is never kept and the one stored
 // stays until one that works replaces it; without, the one stored is
-// deleted now.
+// deleted now. A saved proxy's password has no "Remember password": it is
+// kept with the proxy, so it is stored at once.
 func (a *App) passwordEntered() {
 	need := a.pwNeed
 	if need == nil {
 		return
 	}
-	if setRemember(need.host, a.pwRemember) {
+	if need.hostRemember != nil && setRemember(need.hostRemember, a.pwRemember) {
+		need.remember = a.pwRemember
 		a.saveHosts(a.hosts)
 		a.redraw()
 	}
 	a.keepSecret(need, a.pwText)
 	delete(a.secrets.untried, need.key)
 	switch {
-	case !a.pwRemember:
+	case !need.remember:
 		a.deleteSecret(need.store)
 	case a.pwText != "":
+		if need.hostRemember == nil {
+			a.setSecret(need.store, a.pwText)
+			break
+		}
 		if a.secrets.untried == nil {
 			a.secrets.untried = map[string]string{}
 		}
@@ -442,7 +453,7 @@ func (a *App) loggedIn(h *config.Host) {
 			continue
 		}
 		delete(a.secrets.untried, n.key)
-		if n.host.RemembersPassword() {
+		if n.remember {
 			a.setSecret(n.store, v)
 		}
 	}

@@ -377,6 +377,9 @@ func (a *App) managerToolbar(c *ui.Context) {
 			if toolText("key-round", locales.KeyManagerTitle(), locales.KeyManagerShort()).Clicked() {
 				a.openKeyManager()
 			}
+			if toolText("route", locales.ProxyManagerTitle(), locales.ProxyManagerShort()).Clicked() {
+				a.openProxies(WindowManager)
+			}
 		}).Label(locales.ManagerTitle()).Grow(1).MinWidth(0)
 		ui.Checkbox(c, &m.showDeleted, locales.ShowDeleted())
 		labels, ids := []string{locales.FilterAll()}, []string{""}
