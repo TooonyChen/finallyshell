@@ -202,6 +202,8 @@ func (a *App) mainWinClosed(w *mainWin) {
 			a.closeRow(s)
 		}
 		a.closeSysInfo()
+		a.clearPasswordPrompt()
+		a.pwQueue = nil
 	})
 	a.wins = slices.DeleteFunc(a.wins, func(x *mainWin) bool { return x == w })
 	for p := range a.polls {
@@ -339,8 +341,12 @@ func (a *App) moveWindowMenu(m *ui.Menu, s *Session) {
 
 // openInNewWindow opens a main window beside from with a new tab, and
 // sessions to hosts in it, one after another as "Connect all" opens them,
-// the first in the new tab. It returns the window.
+// the first in the new tab. RDP-only selections use the originating window.
 func (a *App) openInNewWindow(from *mainWin, hosts []*config.Host) *mainWin {
+	if allRDP(hosts) {
+		a.in(from, func() { a.connectEach(nil, hosts) })
+		return from
+	}
 	w := a.openMainWindow(from)
 	a.in(w, func() {
 		a.NewTab()

@@ -1772,6 +1772,36 @@ func (msgs Messages) FieldNamePlaceholder() string {
 	return Catalog.Format(msgs.locale, "fieldNamePlaceholder", nil)
 }
 
+// FieldProtocol says "Protocol"
+// in the language the app shows.
+func FieldProtocol() string { return In(i18n.Locale()).FieldProtocol() }
+
+// FieldProtocol says "Protocol"
+// in the language of msgs.
+func (msgs Messages) FieldProtocol() string {
+	return Catalog.Format(msgs.locale, "fieldProtocol", nil)
+}
+
+// ProtocolSSH says "Linux (SSH)"
+// in the language the app shows.
+func ProtocolSSH() string { return In(i18n.Locale()).ProtocolSSH() }
+
+// ProtocolSSH says "Linux (SSH)"
+// in the language of msgs.
+func (msgs Messages) ProtocolSSH() string {
+	return Catalog.Format(msgs.locale, "protocolSSH", nil)
+}
+
+// ProtocolRDP says "Windows (RDP)"
+// in the language the app shows.
+func ProtocolRDP() string { return In(i18n.Locale()).ProtocolRDP() }
+
+// ProtocolRDP says "Windows (RDP)"
+// in the language of msgs.
+func (msgs Messages) ProtocolRDP() string {
+	return Catalog.Format(msgs.locale, "protocolRDP", nil)
+}
+
 // FieldHost says "Host"
 // in the language the app shows.
 func FieldHost() string { return In(i18n.Locale()).FieldHost() }
@@ -2012,6 +2042,108 @@ func (msgs Messages) ErrSaveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "errSaveFailed", map[string]any{"error": error})
 }
 
+// RdpLaunchFailed says "Could not open the RDP client: {error}"
+// in the language the app shows.
+func RdpLaunchFailed(error string) string { return In(i18n.Locale()).RdpLaunchFailed(error) }
+
+// RdpLaunchFailed says "Could not open the RDP client: {error}"
+// in the language of msgs.
+func (msgs Messages) RdpLaunchFailed(error string) string {
+	return Catalog.Format(msgs.locale, "rdpLaunchFailed", map[string]any{"error": error})
+}
+
+// RdpClientNotFound says "No RDP client found. Install xfreerdp or remmina on Linux, or Windows App or FreeRDP on macOS."
+// in the language the app shows.
+func RdpClientNotFound() string { return In(i18n.Locale()).RdpClientNotFound() }
+
+// RdpClientNotFound says "No RDP client found. Install xfreerdp or remmina on Linux, or Windows App or FreeRDP on macOS."
+// in the language of msgs.
+func (msgs Messages) RdpClientNotFound() string {
+	return Catalog.Format(msgs.locale, "rdpClientNotFound", nil)
+}
+
+// RdpFreeRDPRequired says "This server has a saved certificate fingerprint. Install FreeRDP 3 to verify it."
+// in the language the app shows.
+func RdpFreeRDPRequired() string { return In(i18n.Locale()).RdpFreeRDPRequired() }
+
+// RdpFreeRDPRequired says "This server has a saved certificate fingerprint. Install FreeRDP 3 to verify it."
+// in the language of msgs.
+func (msgs Messages) RdpFreeRDPRequired() string {
+	return Catalog.Format(msgs.locale, "rdpFreeRDPRequired", nil)
+}
+
+// RdpInvalidField says "Remove line breaks and control characters from the RDP address and user name."
+// in the language the app shows.
+func RdpInvalidField() string { return In(i18n.Locale()).RdpInvalidField() }
+
+// RdpInvalidField says "Remove line breaks and control characters from the RDP address and user name."
+// in the language of msgs.
+func (msgs Messages) RdpInvalidField() string {
+	return Catalog.Format(msgs.locale, "rdpInvalidField", nil)
+}
+
+// RdpInvalidPassword says "FreeRDP needs a single-line password of at most 510 bytes, without null characters."
+// in the language the app shows.
+func RdpInvalidPassword() string { return In(i18n.Locale()).RdpInvalidPassword() }
+
+// RdpInvalidPassword says "FreeRDP needs a single-line password of at most 510 bytes, without null characters."
+// in the language of msgs.
+func (msgs Messages) RdpInvalidPassword() string {
+	return Catalog.Format(msgs.locale, "rdpInvalidPassword", nil)
+}
+
+// RdpAuthFailed says "Sign-in failed. Check the user name and enter the password again."
+// in the language the app shows.
+func RdpAuthFailed() string { return In(i18n.Locale()).RdpAuthFailed() }
+
+// RdpAuthFailed says "Sign-in failed. Check the user name and enter the password again."
+// in the language of msgs.
+func (msgs Messages) RdpAuthFailed() string {
+	return Catalog.Format(msgs.locale, "rdpAuthFailed", nil)
+}
+
+// RdpCertificateChanged says "The RDP certificate could not be verified against the saved fingerprint. Check with the server administrator before r…"
+// in the language the app shows.
+func RdpCertificateChanged() string { return In(i18n.Locale()).RdpCertificateChanged() }
+
+// RdpCertificateChanged says "The RDP certificate could not be verified against the saved fingerprint. Check with the server administrator before r…"
+// in the language of msgs.
+func (msgs Messages) RdpCertificateChanged() string {
+	return Catalog.Format(msgs.locale, "rdpCertificateChanged", nil)
+}
+
+// RdpCertificate says "Check the SHA-256 fingerprint of the RDP certificate for {host} with the server administrator before trusting it."
+// in the language the app shows.
+func RdpCertificate(host string) string { return In(i18n.Locale()).RdpCertificate(host) }
+
+// RdpCertificate says "Check the SHA-256 fingerprint of the RDP certificate for {host} with the server administrator before trusting it."
+// in the language of msgs.
+func (msgs Messages) RdpCertificate(host string) string {
+	return Catalog.Format(msgs.locale, "rdpCertificate", map[string]any{"host": host})
+}
+
+// RdpClientExit says "{client} exited with code {code}. Check the address, credentials and server certificate."
+// in the language the app shows.
+func RdpClientExit(client string, code string) string {
+	return In(i18n.Locale()).RdpClientExit(client, code)
+}
+
+// RdpClientExit says "{client} exited with code {code}. Check the address, credentials and server certificate."
+// in the language of msgs.
+func (msgs Messages) RdpClientExit(client string, code string) string {
+	return Catalog.Format(msgs.locale, "rdpClientExit", map[string]any{"client": client, "code": code})
+}
+
+// RdpJumpHost says "Choose an SSH host as the jump host."
+// in the language the app shows.
+func RdpJumpHost() string { return In(i18n.Locale()).RdpJumpHost() }
+
+// RdpJumpHost says "Choose an SSH host as the jump host."
+// in the language of msgs.
+func (msgs Messages) RdpJumpHost() string {
+	return Catalog.Format(msgs.locale, "rdpJumpHost", nil)
+}
+
 // Ok says "OK"
 // in the language the app shows.
 func Ok() string { return In(i18n.Locale()).Ok() }
@@ -2030,6 +2162,16 @@ func EditorPageSSH() string { return In(i18n.Locale()).EditorPageSSH() }
 // in the language of msgs.
 func (msgs Messages) EditorPageSSH() string {
 	return Catalog.Format(msgs.locale, "editorPageSSH", nil)
+}
+
+// EditorPageRDP says "RDP connection"
+// in the language the app shows.
+func EditorPageRDP() string { return In(i18n.Locale()).EditorPageRDP() }
+
+// EditorPageRDP says "RDP connection"
+// in the language of msgs.
+func (msgs Messages) EditorPageRDP() string {
+	return Catalog.Format(msgs.locale, "editorPageRDP", nil)
 }
 
 // EditorPageTerminal says "Terminal"
@@ -7376,11 +7518,11 @@ func (msgs Messages) ProblemNoHost() string {
 	return Catalog.Format(msgs.locale, "problemNoHost", nil)
 }
 
-// ProblemNotSSH says "not an SSH connection, skipped"
+// ProblemNotSSH says "not an SSH or RDP connection, skipped"
 // in the language the app shows.
 func ProblemNotSSH() string { return In(i18n.Locale()).ProblemNotSSH() }
 
-// ProblemNotSSH says "not an SSH connection, skipped"
+// ProblemNotSSH says "not an SSH or RDP connection, skipped"
 // in the language of msgs.
 func (msgs Messages) ProblemNotSSH() string {
 	return Catalog.Format(msgs.locale, "problemNotSSH", nil)
@@ -7570,11 +7712,11 @@ func (msgs Messages) TableFileTypes() string {
 	return Catalog.Format(msgs.locale, "tableFileTypes", nil)
 }
 
-// TableNotFound says "Choose a CSV or Excel (.xlsx) file with a header row. Only a Host column is needed; Name, Port, User, Password, Priva…"
+// TableNotFound says "Choose a CSV or Excel (.xlsx) file with a header row. Only Host is required. Protocol, Name, Port, User, Password, Pr…"
 // in the language the app shows.
 func TableNotFound() string { return In(i18n.Locale()).TableNotFound() }
 
-// TableNotFound says "Choose a CSV or Excel (.xlsx) file with a header row. Only a Host column is needed; Name, Port, User, Password, Priva…"
+// TableNotFound says "Choose a CSV or Excel (.xlsx) file with a header row. Only Host is required. Protocol, Name, Port, User, Password, Pr…"
 // in the language of msgs.
 func (msgs Messages) TableNotFound() string {
 	return Catalog.Format(msgs.locale, "tableNotFound", nil)
@@ -7688,6 +7830,16 @@ func TableColPort() string { return In(i18n.Locale()).TableColPort() }
 // in the language of msgs.
 func (msgs Messages) TableColPort() string {
 	return Catalog.Format(msgs.locale, "tableColPort", nil)
+}
+
+// TableColProtocol says "Protocol"
+// in the language the app shows.
+func TableColProtocol() string { return In(i18n.Locale()).TableColProtocol() }
+
+// TableColProtocol says "Protocol"
+// in the language of msgs.
+func (msgs Messages) TableColProtocol() string {
+	return Catalog.Format(msgs.locale, "tableColProtocol", nil)
 }
 
 // TableColUser says "User"
@@ -7818,6 +7970,18 @@ func ProblemTooManyRows() string { return In(i18n.Locale()).ProblemTooManyRows()
 // in the language of msgs.
 func (msgs Messages) ProblemTooManyRows() string {
 	return Catalog.Format(msgs.locale, "problemTooManyRows", nil)
+}
+
+// ProblemBadProtocol says "unknown protocol: {protocol}"
+// in the language the app shows.
+func ProblemBadProtocol(protocol string) string {
+	return In(i18n.Locale()).ProblemBadProtocol(protocol)
+}
+
+// ProblemBadProtocol says "unknown protocol: {protocol}"
+// in the language of msgs.
+func (msgs Messages) ProblemBadProtocol(protocol string) string {
+	return Catalog.Format(msgs.locale, "problemBadProtocol", map[string]any{"protocol": protocol})
 }
 
 // DownloadsButton says "Downloads"

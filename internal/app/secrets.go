@@ -36,8 +36,9 @@ import (
 
 // The names of a host's secrets, for hostSecretKey.
 const (
-	secretPassword   = "password"   // the password of a host that logs in with one
-	secretPassphrase = "passphrase" // the passphrase of the host's private key
+	secretPassword    = "password" // SSH 登录密码
+	secretRDPPassword = "rdp-password"
+	secretPassphrase  = "passphrase" // the passphrase of the host's private key
 	// the password of the host's SOCKS5 or HTTP proxy, kept in memory
 	// under proxySecretKey (proxy.go)
 	secretProxyPassword = "proxy-password"
@@ -46,7 +47,15 @@ const (
 // hostSecretNames are the names of every secret a host may have:
 // deleting the host deletes them all. A new kind of secret adds its name
 // here.
-var hostSecretNames = []string{secretPassword, secretPassphrase, secretProxyPassword}
+var hostSecretNames = []string{secretPassword, secretPassphrase, secretProxyPassword, secretRDPPassword}
+
+// 旧版本共用的 password 无法判定属于哪个协议, 不能自动转交 RDP.
+func protocolSecretNames(h *config.Host) []string {
+	if h.IsRDP() {
+		return []string{secretRDPPassword}
+	}
+	return []string{secretPassword, secretPassphrase, secretProxyPassword}
+}
 
 // hostSecretKey is the key in the credential store of the secret called
 // name of the host id: "host/<id>/<name>", e.g. "host/h1/password".
@@ -55,6 +64,9 @@ func hostSecretKey(id, name string) string { return "host/" + id + "/" + name }
 // loginSecretKey is the key of what h logs in with: its password, or the
 // passphrase of its key.
 func loginSecretKey(h *config.Host) string {
+	if h.IsRDP() {
+		return hostSecretKey(h.ID, secretRDPPassword)
+	}
 	if h.Auth == config.AuthKey {
 		return hostSecretKey(h.ID, secretPassphrase)
 	}
@@ -82,13 +94,11 @@ type secretStore struct {
 	// read are the keys read this run, or written: what they hold, if
 	// anything, is in a.passwords, and is not read again.
 	read map[string]bool
-	// untried are the passwords, and passphrases, entered in the prompt
-	// with "Remember password", by host ID: stored once they log in, so
-	// that a typo is never kept.
+	// 待验证的密码. SSH 只暂存已勾选记住的密码, RDP 在桌面打开前仅在这里暂存.
 	untried map[string]string
 	// logged are the store's errors already logged, by their text.
 	logged map[string]bool
-	queue  secretQueue
+	queue  serialQueue
 }
 
 func (s *secretStore) markRead(key string) {
@@ -98,15 +108,15 @@ func (s *secretStore) markRead(key string) {
 	s.read[key] = true
 }
 
-// secretQueue runs jobs one at a time, in order, on a goroutine that
+// serialQueue runs jobs one at a time, in order, on a goroutine that
 // lives while there are jobs.
-type secretQueue struct {
+type serialQueue struct {
 	mu      sync.Mutex
 	jobs    []func()
 	running bool
 }
 
-func (q *secretQueue) do(job func()) {
+func (q *serialQueue) do(job func()) {
 	q.mu.Lock()
 	q.jobs = append(q.jobs, job)
 	start := !q.running
@@ -118,13 +128,13 @@ func (q *secretQueue) do(job func()) {
 }
 
 // idle tells whether the queue ran every job it was given.
-func (q *secretQueue) idle() bool {
+func (q *serialQueue) idle() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return !q.running
 }
 
-func (q *secretQueue) run() {
+func (q *serialQueue) run() {
 	for {
 		q.mu.Lock()
 		if len(q.jobs) == 0 {
@@ -232,12 +242,11 @@ func (a *App) readSecret(need *secretNeed, then func()) bool {
 		return false
 	}
 	a.secret(need.store, func(v string, ok bool) {
-		a.secrets.markRead(need.store)
-		// Not when the host changed the way it logs in meanwhile.
-		_, known := a.knownSecret(need)
-		if ok && !known && (need.proxy || loginSecretKey(need.host) == need.store) {
+		// 凭据队列返回前可能已经保存了新协议或清除了密码. 仍唤醒等待方, 丢弃过期值.
+		if ok && a.unread(need) && need.current() {
 			a.keepSecret(need, v)
 		}
+		a.secrets.markRead(need.store)
 		if then != nil {
 			then()
 		}
@@ -275,11 +284,18 @@ func (a *App) readChainSecrets(h *config.Host, then func()) bool {
 // goroutine calls to wait for it, as it connects: "" for a key without
 // one. Else it returns nil.
 func (a *App) storedPassphrase(h *config.Host) func(ctx context.Context) string {
-	if h.Auth != config.AuthKey || h.UsesManagedKey() {
+	if h.IsRDP() || h.Auth != config.AuthKey || h.UsesManagedKey() {
 		return nil
 	}
 	ch := make(chan string, 1)
-	if !a.readSecret(loginNeed(h, h), func() { ch <- a.passwords[h.ID] }) {
+	need := loginNeed(h, h)
+	if !a.readSecret(need, func() {
+		if need.current() {
+			ch <- a.passwords[h.ID]
+		} else {
+			ch <- ""
+		}
+	}) {
 		return nil
 	}
 	return func(ctx context.Context) string {
@@ -297,18 +313,23 @@ func (a *App) storedPassphrase(h *config.Host) func(ctx context.Context) string 
 // host (nil) it only finds out whether there is a store.
 func (a *App) readEditorSecret(ed *connEditor, h *config.Host) {
 	if h != nil && h.Auth != config.AuthAgent {
-		auth := h.Auth
+		auth, protocol := h.Auth, h.ProtocolOrDefault()
 		ed.readingSecret = a.readSecret(loginNeed(h, h), func() {
 			if a.editor != ed || !ed.readingSecret {
 				return
 			}
 			ed.readingSecret = false
-			v := a.passwords[h.ID]
-			switch {
-			case auth == config.AuthKey && ed.passphrase == "":
-				ed.passphrase = v
-			case auth != config.AuthKey && ed.password == "":
-				ed.password = v
+			if h.ProtocolOrDefault() != protocol || h.Auth != auth {
+				return
+			}
+			field := &ed.password
+			if auth == config.AuthKey {
+				field = &ed.passphrase
+			} else if ed.protocol != protocol {
+				field = &ed.otherPassword
+			}
+			if *field == "" {
+				*field = a.passwords[h.ID]
 			}
 		})
 		if usesProxyPassword(h) {
@@ -317,7 +338,7 @@ func (a *App) readEditorSecret(ed *connEditor, h *config.Host) {
 					return
 				}
 				ed.readingProxySecret = false
-				if ed.proxy.password == "" {
+				if h.ProtocolOrDefault() == protocol && ed.proxy.password == "" {
 					ed.proxy.password = a.proxySecrets()[proxySecretKey(h.ID)]
 				}
 			})
@@ -354,21 +375,17 @@ func setRemember(h *config.Host, remember bool) bool {
 // h's "Remember password" changed.
 func (a *App) keepLogin(h *config.Host, secret string, remember, unread bool) bool {
 	changed := setRemember(h, remember)
-	if h.Auth == config.AuthAgent {
-		// Nothing to keep: what it logged in with before goes.
-		delete(a.secrets.untried, h.ID)
-		a.setLogin(h, "")
-		a.deleteSecret(hostSecretKey(h.ID, secretPassword))
-		a.deleteSecret(hostSecretKey(h.ID, secretPassphrase))
-		return changed
-	}
 	key := loginSecretKey(h)
-	for _, name := range []string{secretPassword, secretPassphrase} {
-		if k := hostSecretKey(h.ID, name); k != key {
-			a.deleteSecret(k) // h logged in the other way before
+	delete(a.secrets.untried, h.ID)
+	for _, name := range []string{secretPassword, secretPassphrase, secretRDPPassword} {
+		if k := hostSecretKey(h.ID, name); k != key || h.Auth == config.AuthAgent {
+			a.deleteSecret(k)
 		}
 	}
-	delete(a.secrets.untried, h.ID)
+	if h.Auth == config.AuthAgent {
+		a.setLogin(h, "")
+		return changed
+	}
 	if unread && remember && secret == "" {
 		return changed
 	}
@@ -399,6 +416,10 @@ func (a *App) keepProxySecret(h *config.Host, remember, unread bool) {
 	}
 }
 
+func (a *App) clearPasswordPrompt() {
+	a.pwOpen, a.pwText, a.pwNeed, a.pwThen, a.pwCancel, a.pwErr = false, "", nil, nil, nil, nil
+}
+
 // passwordEntered keeps what the prompt was given, for this run, and
 // goes on with what asked for it, which may ask for the next one. With
 // "Remember password" it is stored once a connection logs in with it
@@ -410,23 +431,35 @@ func (a *App) passwordEntered() {
 	if need == nil {
 		return
 	}
+	if !need.current() {
+		a.pwOpen = false
+		a.finishPasswordPrompt()
+		return
+	}
+	if need.host.IsRDP() && a.pwText == "" {
+		return
+	}
 	if setRemember(need.host, a.pwRemember) {
 		a.saveHosts(a.hosts)
 		a.redraw()
 	}
-	a.keepSecret(need, a.pwText)
+	// 未经确认的 RDP 密码不能被同一主机的其他连接或编辑器读取.
+	rdp := need.host.IsRDP()
+	if !rdp {
+		a.keepSecret(need, a.pwText)
+	}
 	delete(a.secrets.untried, need.key)
-	switch {
-	case !a.pwRemember:
+	if !a.pwRemember {
 		a.deleteSecret(need.store)
-	case a.pwText != "":
+	}
+	if a.pwText != "" && (a.pwRemember || rdp) {
 		if a.secrets.untried == nil {
 			a.secrets.untried = map[string]string{}
 		}
 		a.secrets.untried[need.key] = a.pwText
 	}
 	then := a.pwThen
-	a.pwOpen, a.pwText, a.pwNeed, a.pwThen, a.pwCancel, a.pwErr = false, "", nil, nil, nil, nil
+	a.clearPasswordPrompt()
 	if then != nil {
 		then()
 	}
@@ -437,14 +470,18 @@ func (a *App) passwordEntered() {
 // it took are stored now.
 func (a *App) loggedIn(h *config.Host) {
 	for _, n := range a.chainSecrets(h) {
-		v, ok := a.secrets.untried[n.key]
-		if cur, known := a.knownSecret(n); !ok || !known || cur != v {
-			continue
-		}
-		delete(a.secrets.untried, n.key)
-		if n.host.RemembersPassword() {
-			a.setSecret(n.store, v)
-		}
+		a.acceptSecret(n)
+	}
+}
+
+func (a *App) acceptSecret(n *secretNeed) {
+	v, ok := a.secrets.untried[n.key]
+	if cur, known := a.knownSecret(n); !ok || !known || cur != v {
+		return
+	}
+	delete(a.secrets.untried, n.key)
+	if n.host.RemembersPassword() {
+		a.setSecret(n.store, v)
 	}
 }
 
@@ -454,7 +491,7 @@ func (a *App) loggedIn(h *config.Host) {
 // it logs in, with "Remember password".
 func (a *App) loginFailed(s *Session, err error) {
 	h := s.Host
-	if h == nil || a.pwOpen || !a.isOpen(s) {
+	if h == nil || h.IsRDP() || !a.isOpen(s) {
 		return
 	}
 	need := a.refusedSecret(h, err)
@@ -464,8 +501,11 @@ func (a *App) loginFailed(s *Session, err error) {
 	delete(a.secrets.untried, need.key) // nothing new is stored
 	a.forgetSecret(need)
 	a.secrets.markRead(need.store) // what the store has is wrong
-	a.askSecret(need, func() { a.reconnect(s) })
-	a.pwErr = err
+	need.valid = func() bool {
+		_, known := a.knownSecret(need)
+		return !known && s.Host == h && !h.IsRDP() && a.isOpen(s) && s.status == statusFailed
+	}
+	a.askSecret(need, func() { a.reconnect(s) }, nil, err)
 }
 
 // refusedSecret is the secret on the way to h that err says did not
@@ -512,9 +552,12 @@ func loginRefused(h *config.Host, err error) bool {
 	return errors.Is(err, sshx.ErrNoAuth) || sshx.Classify(err) == "auth"
 }
 
-// deleteHostSecrets deletes every secret the store keeps for the host
-// with the ID, as it is deleted for good (deleteHostForever).
+// 同步切换协议或永久删除主机时, 一并清除内存和系统凭据.
 func (a *App) deleteHostSecrets(id string) {
+	for _, key := range []string{id, proxySecretKey(id)} {
+		delete(a.passwords, key)
+		delete(a.secrets.untried, key)
+	}
 	for _, name := range hostSecretNames {
 		a.deleteSecret(hostSecretKey(id, name))
 	}
@@ -528,7 +571,7 @@ func (a *App) copyHostSecrets(from, to *config.Host) {
 	if !to.RemembersPassword() || a.secretsUnavailable() {
 		return
 	}
-	for _, name := range hostSecretNames {
+	for _, name := range protocolSecretNames(from) {
 		src, dst := hostSecretKey(from.ID, name), hostSecretKey(to.ID, name)
 		a.secrets.queue.do(func() {
 			v, ok, err := a.plat.SecretGet(src)

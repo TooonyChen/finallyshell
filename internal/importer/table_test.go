@@ -17,7 +17,7 @@ import (
 // tableEntry is an entry as the tests write it.
 func tableEntry(e *Entry) string {
 	h := e.Host
-	s := fmt.Sprintf("%s|%s|%s:%d|%s|%s", e.File, h.Name, h.Addr, h.PortOr22(), h.User, e.FolderLabel())
+	s := fmt.Sprintf("%s|%s|%s:%d|%s|%s", e.File, h.Name, h.Addr, h.PortOrDefault(), h.User, e.FolderLabel())
 	if e.KeyFile != "" {
 		s += "|key " + e.KeyFile
 	}
@@ -283,6 +283,7 @@ func TestColumnOf(t *testing.T) {
 		"User Name": ColUser, "用户名": ColUser, "LOGIN": ColUser,
 		"Group": ColFolder, "分组": ColFolder, "Description": ColNotes, "备注": ColNotes,
 		"名称": ColName, "Label": ColName, "端口": ColPort, "密码": ColPassword,
+		"Protocol": ColProtocol, "类型": ColProtocol, "Connection Type": ColProtocol,
 		"Owner": "", "": "", "hostess": "",
 	} {
 		if got := ColumnOf(h); got != want {
@@ -321,7 +322,7 @@ func TestTableTemplate(t *testing.T) {
 		return ""
 	}
 	data := TableTemplate(header, example)
-	if !bytes.HasPrefix(data, []byte("\xef\xbb\xbfNAME,HOST,PORT,USER,PASSWORD,KEY,FOLDER,NOTES\r\n")) {
+	if !bytes.HasPrefix(data, []byte("\xef\xbb\xbfNAME,HOST,PORT,PROTOCOL,USER,PASSWORD,KEY,FOLDER,NOTES\r\n")) {
 		t.Errorf("template %q", data)
 	}
 	src, err := csvSource(t, string(data))

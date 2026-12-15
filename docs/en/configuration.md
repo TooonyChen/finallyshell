@@ -85,6 +85,8 @@ version 2.
   }, {
     "id": "h2", "name": "bastion", "addr": "198.51.100.1", "user": "jump", "auth": "password",
     "proxy": {"kind": "socks5", "addr": "127.0.0.1", "port": 1080, "user": "alice"}
+  }, {
+    "id": "h3", "name": "win", "addr": "203.0.113.20", "user": "Administrator", "protocol": "rdp"
   }]
 }
 ```
@@ -117,6 +119,16 @@ credential store (see [Where passwords are stored](#where-passwords-are-stored))
 
 ### Folders, deleted hosts and other fields
 
+- Set `protocol` to `rdp` to open the system RDP client on port 3389 by
+  default. Omitting it or setting it to `ssh` selects SSH. RDP addresses
+  and user names must be single-line values without control characters.
+- Under the app's configuration directory, `rdp-sessions/` holds temporary
+  files. Starting another RDP session removes files older than 24 hours.
+  `rdp-certificates/` holds the FreeRDP fingerprints you approved on this
+  computer, one per address and port. Neither directory is synced.
+  After verifying a certificate replacement with the administrator, remove
+  only the matching `.sha256` file. Its name is the SHA-256 hash of the
+  lowercase `host:port` (IPv6 uses `[address]:port`), without a newline.
 - `auth` is how the host logs in: `password`, `key` (with the private key
   file in `keyPath`, or a key of the key manager in `keyId` and
   `keyFingerprint`, see [Keys of the key manager](#keys-of-the-key-manager))
@@ -146,6 +158,7 @@ Fields with empty values are not written. Missing fields mean:
 | `encoding` | The global setting (`termEncoding`). | `utf-8`, `gbk`, `gb18030`, `big5`, `shift_jis`, `euc-jp`, `euc-kr`, `iso-8859-1` or `windows-1252`; unknown values mean UTF-8. |
 | `loginCommandId` | No login command is sent. | ID of a saved [quick command](#quickcommandsjson). If the command is missing locally, the host keeps the ID and sends nothing. |
 | `noRememberPassword` | Passwords are remembered. | `true`: "Remember password" was turned off. |
+| `protocol` | SSH. | `rdp`: connects with the system's RDP client; the port defaults to 3389. |
 
 ### Safety
 

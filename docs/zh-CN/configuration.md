@@ -72,6 +72,8 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
   }, {
     "id": "h2", "name": "bastion", "addr": "198.51.100.1", "user": "jump", "auth": "password",
     "proxy": {"kind": "socks5", "addr": "127.0.0.1", "port": 1080, "user": "alice"}
+  }, {
+    "id": "h3", "name": "win", "addr": "203.0.113.20", "user": "Administrator", "protocol": "rdp"
   }]
 }
 ```
@@ -98,6 +100,8 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 
 ### 文件夹、已删除的主机和其他字段
 
+- `protocol` 为 `rdp` 时用系统 RDP 客户端打开, 默认端口 3389. 省略或填 `ssh` 使用 SSH. RDP 地址和用户名须为单行, 不含控制字符.
+- 应用配置目录中的 `rdp-sessions/` 保存临时会话文件, 下次发起 RDP 连接时清理超过 24 小时的文件. `rdp-certificates/` 按地址和端口保存本机确认过的 FreeRDP 指纹. 两个目录均不参与同步. 服务器换证时, 请先向管理员确认, 再移除对应的 `.sha256` 文件. 文件名取小写 `host:port` (IPv6 为 `[地址]:端口`) 不含末尾换行的 SHA-256 哈希值.
 - `auth` 是主机的登录方式：`password`（密码）、`key`（私钥，私钥文件在 `keyPath`，或者是密钥管理里的私钥，在 `keyId` 和 `keyFingerprint`，见[密钥管理的私钥](#密钥管理的私钥)）或 `agent`：用 [settings.json](#settingsjson) 里 `sshAgent` 地址上的 SSH Agent 里的私钥登录，不保存密码或私钥密码。不支持 SSH Agent 的旧版本把 `agent` 当作 `password`：同步到旧版本的主机在那里会要求输入密码，在那里保存后就变成密码主机。
 - `folder` 是主机所在文件夹的 ID，空表示顶层。文件夹用 `parent` 嵌套。
 - 有 `deletedAt`（删除时间）的主机是已删除的，只在连接管理器勾选“显示已删除”时列出。
@@ -116,6 +120,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `encoding` | 跟随全局设置（`termEncoding`）。 | `utf-8`、`gbk`、`gb18030`、`big5`、`shift_jis`、`euc-jp`、`euc-kr`、`iso-8859-1` 或 `windows-1252`；不认识的值按 UTF-8。 |
 | `loginCommandId` | 不发送登录命令。 | 保存的[快捷命令](#quickcommandsjson)的 ID。如果本机缺少该命令，主机会保留 ID，并跳过发送。 |
 | `noRememberPassword` | 记住密码。 | `true`：关掉了“记住密码”。 |
+| `protocol` | SSH。 | `rdp`：用系统的 RDP 客户端连接；端口默认 3389。 |
 
 ### 安全
 

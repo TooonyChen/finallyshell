@@ -22,6 +22,7 @@ import (
 
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
+	"finallyshell/internal/importer"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -207,7 +208,7 @@ func (a *App) syncSecretKeys() []string {
 	var keys []string
 	for _, h := range a.hosts.Hosts {
 		if h.RemembersPassword() && !h.Deleted() {
-			for _, name := range hostSecretNames {
+			for _, name := range protocolSecretNames(h) {
 				keys = append(keys, hostSecretKey(h.ID, name))
 			}
 		}
@@ -354,7 +355,7 @@ func (a *App) syncDone(res *cloudsync.Result, err error, run syncRun) {
 			merged = m
 			st.nextCheck = time.Time{}
 		}
-		a.applyPayload(merged)
+		a.applyPayload(merged, run.secrets != nil)
 	}
 	if run.secrets != nil {
 		a.applySyncedSecrets(run.secrets, res.Merged.Secrets)
@@ -377,7 +378,7 @@ func (a *App) syncDone(res *cloudsync.Result, err error, run syncRun) {
 // applyPayload makes this device's folders, hosts and synced settings
 // those of p. Hosts keep the time they last connected here, and their
 // Host values, which sessions point at. hosts.json is copied first.
-func (a *App) applyPayload(p *cloudsync.Payload) {
+func (a *App) applyPayload(p *cloudsync.Payload, syncPasswords bool) {
 	local := a.localPayload()
 	if !sameList(local.Folders, p.Folders) || !sameList(local.Hosts, p.Hosts) {
 		config.BackupHostsBeforeSync(a.hosts)
@@ -398,6 +399,21 @@ func (a *App) applyPayload(p *cloudsync.Payload) {
 			kept[h.ID] = true
 			if old := a.hosts.Host(h.ID); old != nil {
 				h.LastConnectedAt = old.LastConnectedAt
+				if old.ProtocolOrDefault() != h.ProtocolOrDefault() {
+					// 同步复用主机指针. 旧版本的 password 也可能属于 RDP,
+					// 先清除所有旧值, 再由 applySyncedSecrets 写入新协议的凭据.
+					a.deleteHostSecrets(old.ID)
+				} else if h.IsRDP() && !importer.SameTarget(old, h) {
+					// 同步可能只改了地址、端口或用户. 旧目标的本地密码不能交给新目标.
+					delete(a.secrets.untried, h.ID)
+					key := loginSecretKey(h)
+					if !syncPasswords || !h.RemembersPassword() || p.Secrets[key] == "" {
+						delete(a.passwords, h.ID)
+						a.deleteSecret(key)
+					} else if a.passwords[h.ID] != p.Secrets[key] {
+						delete(a.passwords, h.ID) // 等 applySyncedSecrets 校验并写入新值
+					}
+				}
 				*old = *h
 				h = old
 			}
@@ -446,7 +462,15 @@ func (a *App) applySyncedSecrets(before, after map[string]string) {
 		hadFrom, del  bool
 	}
 	var changes []change
+	allowed := make(map[string]bool)
+	for _, key := range a.syncSecretKeys() {
+		allowed[key] = true
+	}
 	for k, v := range after {
+		// 远端合并可能同时带回另一协议的旧密码. 只写入当前主机允许同步的键.
+		if !allowed[k] {
+			continue
+		}
 		if from, had := before[k]; !had || from != v {
 			changes = append(changes, change{key: k, from: from, hadFrom: had, to: v})
 		}
@@ -509,12 +533,12 @@ func (a *App) rememberSynced(key, from string, hadFrom bool, v string, keep bool
 	}
 	id, name, ok := strings.Cut(rest, "/")
 	h := a.hosts.Host(id)
-	if !ok || h == nil {
+	if !ok || h == nil || !h.RemembersPassword() {
 		return
 	}
 	mem := ""
 	switch {
-	case name == secretProxyPassword:
+	case name == secretProxyPassword && usesProxyPassword(h):
 		mem = proxySecretKey(id)
 	case loginSecretKey(h) == key:
 		mem = id

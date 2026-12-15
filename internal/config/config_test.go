@@ -73,6 +73,29 @@ func TestHostHelpers(t *testing.T) {
 	}
 }
 
+// A host without a protocol is SSH; an RDP host defaults to 3389.
+func TestHostProtocol(t *testing.T) {
+	h := &Host{Addr: "example.com", User: "root"}
+	if h.IsRDP() || h.ProtocolOrDefault() != ProtocolSSH || h.PortOrDefault() != 22 || h.PortOr22() != 22 || h.Target() != "root@example.com" {
+		t.Errorf("SSH host: rdp %v protocol %q port %d target %q", h.IsRDP(), h.ProtocolOrDefault(), h.PortOrDefault(), h.Target())
+	}
+	h.Protocol = ProtocolRDP
+	if !h.IsRDP() || h.ProtocolOrDefault() != ProtocolRDP || h.PortOrDefault() != 3389 || h.Target() != "root@example.com" {
+		t.Errorf("RDP host: rdp %v protocol %q port %d target %q", h.IsRDP(), h.ProtocolOrDefault(), h.PortOrDefault(), h.Target())
+	}
+	h.Port = 3390
+	if h.PortOrDefault() != 3390 || h.PortOr22() != 3390 || h.Target() != "root@example.com:3390" {
+		t.Errorf("RDP host on a port: port %d target %q", h.PortOrDefault(), h.Target())
+	}
+	var got Host
+	if err := json.Unmarshal([]byte(`{"id":"h1","addr":"win","protocol":"rdp"}`), &got); err != nil || !got.IsRDP() {
+		t.Errorf("saved RDP host: %+v %v", got, err)
+	}
+	if b, err := json.Marshal(&got); err != nil || !json.Valid(b) || !strings.Contains(string(b), `"protocol":"rdp"`) {
+		t.Errorf("saved JSON %s %v", b, err)
+	}
+}
+
 func TestLoadNoFile(t *testing.T) {
 	t.Setenv("FINALLYSHELL_DIR", t.TempDir())
 	s, err := LoadHosts()
@@ -211,6 +234,7 @@ func fullHost() *Host {
 		KeyID:              "k0123456789abcdef",
 		KeyFingerprint:     "SHA256:abc",
 		LoginCommandID:     "c1",
+		Protocol:           ProtocolRDP,
 	}
 }
 
@@ -244,7 +268,7 @@ func TestRoundTripEveryField(t *testing.T) {
 	data, _ := json.Marshal(got.Hosts[1])
 	var keys map[string]any
 	json.Unmarshal(data, &keys)
-	for _, k := range []string{"folder", "notes", "noMonitor", "lastConnectedAt", "deletedAt", "termType", "backspace", "delete", "encoding", "proxy", "tunnels", "noRememberPassword", "createdAt", "monitorIfaces", "keyId", "keyFingerprint", "loginCommandId"} {
+	for _, k := range []string{"folder", "notes", "noMonitor", "lastConnectedAt", "deletedAt", "termType", "backspace", "delete", "encoding", "proxy", "tunnels", "noRememberPassword", "createdAt", "monitorIfaces", "keyId", "keyFingerprint", "loginCommandId", "protocol"} {
 		if _, ok := keys[k]; ok {
 			t.Errorf("plain host has %q: %s", k, data)
 		}
