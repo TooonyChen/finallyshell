@@ -44,8 +44,10 @@
 | macOS（Intel 芯片） | `finallyshell-<版本>-amd64.dmg` |
 | Windows（x64） | 安装程序 `finallyshell-setup-<版本>-amd64.exe`，或免安装的 `.zip` |
 | Debian、Ubuntu（x64） | `finallyshell_<版本>_amd64.deb` |
+| Arch Linux（x64） | `finallyshell-<版本>-1-x86_64.pkg.tar.zst` |
 | 其他 Linux（x64） | `finallyshell-<版本>-linux-amd64.tar.gz`，运行 `sh install.sh` 装到 `~/.local` |
 | Debian、Ubuntu（ARM64） | `finallyshell_<版本>_arm64.deb` |
+| Arch Linux ARM（ARM64） | `finallyshell-<版本>-1-aarch64.pkg.tar.zst` |
 | 其他 Linux（ARM64） | `finallyshell-<版本>-linux-arm64.tar.gz`，运行 `sh install.sh` 装到 `~/.local` |
 
 想在发布之前试用 main 上的改动：每次合并都会在 [Releases](https://github.com/TooonyChen/finallyshell/releases) 页面发布一个预览版，标为 Pre-release。已安装的应用不会更新到预览版，需要手动下载。
@@ -58,9 +60,11 @@ xattr -dr com.apple.quarantine /Applications/Finallyshell.app
 
 或者在“系统设置 › 隐私与安全性”里点“仍要打开”。Windows 的 SmartScreen 可能会提示安装程序没有签名，点“更多信息”，再点“仍要运行”。
 
-Linux 上托盘图标需要 `libayatana-appindicator3`，记住密码需要 Secret Service 密钥环（GNOME Keyring、KWallet、KeePassXC 等）。没有的话程序照样能用，只是密码只留在内存里。
+在 Arch Linux 和 Arch Linux ARM 上，运行 `sudo pacman -U`，后接下载的 `.pkg.tar.zst` 文件路径。安装后可从应用菜单启动，也可在终端运行 `finallyshell`。
 
-之后 Finallyshell 会自行更新；`.deb` 除外，装新的 `.deb` 就是更新。0.2.0 及更早的版本不能自行更新：手动安装一次新版本。
+Linux 上托盘图标需要 `libayatana-appindicator3`（Arch 上的包名为 `libayatana-appindicator`），记住密码需要 `libsecret` 和 Secret Service 密钥环（GNOME Keyring、KWallet、KeePassXC 等）。这两项功能都是可选的。没有密钥环时，密码只留在内存里。
+
+之后 Finallyshell 会自行更新，但 `.deb` 和 `.pkg.tar.zst` 安装包除外，需下载并安装新版软件包。0.2.0 及更早的版本不能自行更新：手动安装一次新版本。
 
 ## 功能
 

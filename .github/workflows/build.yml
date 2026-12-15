@@ -123,6 +123,9 @@ jobs:
         with:
           path: ${{ steps.natives.outputs.dir }}
           key: ${{ steps.natives.outputs.key }}
+      - name: Build and check the Arch Linux package
+        if: startsWith(matrix.platform, 'linux/')
+        run: .github/scripts/build-arch-package.sh "$PLATFORM" "$VERSION"
       - name: Collect the files to publish
         run: |
           dir="dist/${PLATFORM/\//-}"
@@ -135,7 +138,7 @@ jobs:
             # Both Linux jobs upload install.sh, which the publishing job
             # merges into one file: it is the same for every target, as
             # it picks the archive by uname -m.
-            cp "$dir"/*.deb "$dir"/*.tar.gz "$dir"/install.sh upload/
+            cp "$dir"/*.deb "$dir"/*.tar.gz "$dir"/*.pkg.tar.zst "$dir"/install.sh upload/
             ;;
           windows/*)
             cp "$dir"/*-setup-*.exe upload/

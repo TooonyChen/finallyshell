@@ -193,6 +193,19 @@ then push main to the `production` branch.
    (`go run ./tools/release licenses`) are put in `resources/` and packaged
    with the app.
 
+   Both Linux jobs also produce Arch Linux packages (`.pkg.tar.zst`):
+   `linux/amd64` maps to `x86_64` and `linux/arm64` to `aarch64`.
+   `.github/scripts/build-arch-package.sh` copies the archive and icons
+   from `mygo build` to a temporary directory and adapts a copy of its
+   `PKGBUILD` for the native UI dependencies, optional features, licenses
+   and `/usr/bin/finallyshell` launcher. It runs `makepkg` as a non-root
+   user in an Arch Linux `base-devel` Docker container without network
+   access. Neither target needs recompiling, and no target binary runs.
+   `.github/scripts/build-arch-package-test.sh` checks the resulting
+   package's version, dependencies, ELF architecture, launcher symlink,
+   desktop entry, icons and license files. The update signature below
+   covers the update archive, not the pacman package.
+
    The build has the secret key `MYGO_UPDATER_PRIVATE_KEY` (see
    [Signing updates](#signing-updates)), so `mygo build` also writes each
    platform's update: the app as an archive
