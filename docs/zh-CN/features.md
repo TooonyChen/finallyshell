@@ -1167,6 +1167,7 @@ Finallyshell 从 GitHub 上的发布自行更新，用的是 MyGo 的签名更�
 | Windows | 安装程序的当前用户安装，在 `%LOCALAPPDATA%\Programs`；便携版 zip，所在文件夹可写时 | 能 |
 | Linux | 用 `install.sh` 装在 `~/.local` 的 `.tar.gz` | 能 |
 | Linux | 装在 `/opt` 的 `.deb` | 不能：由软件包管理器更新 |
+| Linux | 用 `pacman -U` 装在 `/opt` 的 `.pkg.tar.zst` | 不能：下载新版软件包，用 `sudo pacman -U` 安装 |
 | 任意 | 开发版本（`go run`、`mygo dev`） | 不能 |
 
 不能自行更新时，“选项 › 常规”说明原因，并给出[发布页面](https://github.com/TooonyChen/finallyshell/releases)的链接，不提供检查按钮；菜单里的“检查更新…”打开的窗口也会说明。
@@ -1176,6 +1177,7 @@ Finallyshell 从 GitHub 上的发布自行更新，用的是 MyGo 的签名更�
 - 0.2.0 及更早的版本没有更新功能：带更新功能的第一个版本需要手动安装一次，之后的版本会自行更新。
 - macOS 版是 ad hoc 签名的，每次编译的签名都不一样。更新之后，macOS 可能会再问一次是否允许 Finallyshell 使用它存在钥匙串里的密码，和手动安装新版本之后一样。这一点还没有在真的 Mac 上确认。
 - 更新窗口显示新版本的更新说明，中英文都有，和它在 GitHub 上的发布页面一样（`CHANGELOG.md`）。
-- 不支持预发布版本、macOS 公证、Windows 的 Authenticode 签名，也没有给 `.deb` 的 apt 软件源。
+- 应用内更新会跳过预发布版本。项目没有给 macOS 应用做公证，也没有用 Authenticode 给 Windows 应用签名。
+- 项目不提供 apt 或 pacman 软件源。只运行 `pacman -Syu` 不会更新从 Releases 下载的安装包。
 
 用户的选择（自动检查、不问直接安装、跳过的版本、上次检查的时间）保存在 `updater.json`，见 [configuration.md](configuration.md#updaterjson)。

@@ -3072,6 +3072,7 @@ Where a copy can update itself:
 | Windows | The installer's per-user install in `%LOCALAPPDATA%\Programs`; the portable zip where its folder is writable | Yes |
 | Linux | The `.tar.gz` installed with `install.sh` in `~/.local` | Yes |
 | Linux | The `.deb` in `/opt` | No: the package manager updates it |
+| Linux | The `.pkg.tar.zst` installed in `/opt` with `pacman -U` | No: download the new package and install it with `sudo pacman -U` |
 | Any | A development build (`go run`, `mygo dev`) | No |
 
 Where it cannot, Options › General says why and links to the
@@ -3089,8 +3090,10 @@ Notes:
   version by hand. This is not yet checked on a real Mac.
 - The update window shows the new version's release notes, in English and
   Chinese, the same as its page on GitHub (`CHANGELOG.md`).
-- Prereleases, notarization on macOS, Authenticode on Windows and an apt
-  repository for the `.deb` are not supported.
+- The updater skips prereleases. The project doesn't notarize the macOS
+  app or sign the Windows app with Authenticode.
+- The project provides neither an apt nor a pacman repository. Running
+  `pacman -Syu` alone won't update a package downloaded from Releases.
 
 The choices (automatic checks, installing without asking, the skipped
 version, the time of the last check) are kept in `updater.json`; see

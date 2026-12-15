@@ -44,8 +44,10 @@ Download the latest build from [Releases](https://github.com/TooonyChen/finallys
 | macOS (Intel) | `finallyshell-<version>-amd64.dmg` |
 | Windows (x64) | `finallyshell-setup-<version>-amd64.exe`, or the portable `.zip` |
 | Debian, Ubuntu (x64) | `finallyshell_<version>_amd64.deb` |
+| Arch Linux (x64) | `finallyshell-<version>-1-x86_64.pkg.tar.zst` |
 | Other Linux (x64) | `finallyshell-<version>-linux-amd64.tar.gz`; `sh install.sh` installs it in `~/.local` |
 | Debian, Ubuntu (ARM64) | `finallyshell_<version>_arm64.deb` |
+| Arch Linux ARM (ARM64) | `finallyshell-<version>-1-aarch64.pkg.tar.zst` |
 | Other Linux (ARM64) | `finallyshell-<version>-linux-arm64.tar.gz`; `sh install.sh` installs it in `~/.local` |
 
 To try what's on main before it's released, every merge also publishes a preview build on the [Releases](https://github.com/TooonyChen/finallyshell/releases) page, marked Pre-release. Installed apps don't update to previews; download them by hand.
@@ -58,9 +60,11 @@ xattr -dr com.apple.quarantine /Applications/Finallyshell.app
 
 or open System Settings › Privacy & Security and click "Open Anyway". Windows SmartScreen may warn about the unsigned installer: click "More info", then "Run anyway".
 
-On Linux, the tray icon needs `libayatana-appindicator3`, and remembering passwords needs a Secret Service keyring (GNOME Keyring, KWallet, KeePassXC). Without them the app still works; it just keeps passwords in memory.
+On Arch Linux and Arch Linux ARM, run `sudo pacman -U` followed by the path to the downloaded `.pkg.tar.zst` file. Launch Finallyshell from the application menu or run `finallyshell` in a terminal.
 
-After that, Finallyshell updates itself, except the `.deb`, which you update by installing the new one. Versions up to 0.2.0 can't: install a newer release by hand once.
+On Linux, the tray icon needs `libayatana-appindicator3` (`libayatana-appindicator` on Arch). Saving passwords requires `libsecret` and a Secret Service keyring (GNOME Keyring, KWallet, KeePassXC). Both features are optional. Without a keyring, passwords stay in memory only.
+
+Finallyshell updates itself unless you installed a `.deb` or `.pkg.tar.zst` package. In that case, download and install the new package to upgrade. Versions up to 0.2.0 can't update themselves: install a newer release by hand once.
 
 ## Features
 
