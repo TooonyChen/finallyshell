@@ -295,4 +295,7 @@ func TestTableErrorText(t *testing.T) {
 	if got := tableErrorText(importer.ErrTooLarge); got != locales.TableTooLarge() {
 		t.Errorf("too large: %q", got)
 	}
+	if got := importProblemText(importer.Problem{Reason: importer.BadProtocol, Detail: "ftp"}, "servers.csv"); got != locales.ProblemBadProtocol("ftp") {
+		t.Errorf("bad protocol: %q", got)
+	}
 }

@@ -43,7 +43,7 @@ type proxyFields struct {
 // proxyFieldsOf are the Proxy page's fields for h, nil for a new host.
 func (a *App) proxyFieldsOf(h *config.Host) proxyFields {
 	pf := proxyFields{hosts: a.hosts}
-	if h == nil || h.Proxy == nil {
+	if h == nil || h.IsRDP() || h.Proxy == nil {
 		return pf
 	}
 	p := h.Proxy
@@ -97,6 +97,8 @@ func (ed *connEditor) proxyProblems(errs map[editorField]string) {
 		switch {
 		case errors.As(err, &loop):
 			errs[fieldJumpHost] = locales.ErrJumpLoop(strings.Join(loop.Names, " → "))
+		case errors.Is(err, config.ErrRDPJumpHost):
+			errs[fieldJumpHost] = locales.RdpJumpHost()
 		case errors.As(err, &missing):
 			errs[fieldJumpHost] = locales.ErrJumpHostMissing(missing.From)
 		}
@@ -146,7 +148,7 @@ func jumpChoices(hosts *config.Store, id string) []jumpChoice {
 	var out []jumpChoice
 	seen := map[string]int{}
 	for _, h := range hosts.Live() {
-		if h.ID == id {
+		if h.ID == id || h.IsRDP() {
 			continue
 		}
 		label := h.Target()

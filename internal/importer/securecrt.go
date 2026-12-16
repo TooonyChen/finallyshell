@@ -44,10 +44,10 @@ import (
 // The options read here (the others, as fonts, colors, port forwards and
 // logon actions, are not imported):
 //
-//	Protocol Name          SSH2 or SSH1 is imported; Telnet, Serial,
-//	                       RLogin, RDP and the others are not SSH
+//	Protocol Name          SSH2, SSH1 and RDP are imported; Telnet,
+//	                       Serial, RLogin and the others are not SSH
 //	Hostname, Username
-//	[SSH2] Port            [SSH1] Port for SSH1
+//	[SSH2] Port            [SSH1] Port for SSH1; [RDP] Port or Port for RDP
 //	Description            a Z list: the notes
 //	Identity Filename V2   the session's key file (Identity Filename in
 //	                       older versions): the path of the private key
@@ -278,8 +278,11 @@ func (r *crtReader) read(path, rel, name string, folder []string) {
 		return
 	}
 	protocol := strings.ToUpper(s.str("Protocol Name"))
+	proto := config.Protocol("")
 	switch protocol {
 	case "", "SSH2", "SSH1": // none is SSH2, SecureCRT's default
+	case "RDP":
+		proto = config.ProtocolRDP
 	default:
 		r.problem(rel, NotSSH, nil)
 		return
@@ -290,11 +293,12 @@ func (r *crtReader) read(path, rel, name string, folder []string) {
 		return
 	}
 	h := &config.Host{
-		Name:  name,
-		Addr:  addr,
-		User:  s.str("Username"),
-		Auth:  config.AuthPassword,
-		Notes: strings.TrimSpace(strings.Join(s.lists["Description"], "\n")),
+		Name:     name,
+		Addr:     addr,
+		User:     s.str("Username"),
+		Auth:     config.AuthPassword,
+		Notes:    strings.TrimSpace(strings.Join(s.lists["Description"], "\n")),
+		Protocol: proto,
 	}
 	port, ok := s.num("[SSH2] Port")
 	if protocol == "SSH1" {
@@ -302,29 +306,37 @@ func (r *crtReader) read(path, rel, name string, folder []string) {
 			port, ok = p, true
 		}
 	}
-	if ok && port > 0 && port <= 65535 && port != 22 {
-		h.Port = int(port)
-	}
-	e := &Entry{File: rel, Host: h, Folder: folder}
-	switch key, global := r.key(s); {
-	case global && !s.prefersKey():
-		// The password is tried first: the global key is not imported.
-	case global && !r.globalKnown:
-		// SSH2.ini was not read: the global key is to choose.
-		h.Auth, e.NeedsKey = config.AuthKey, true
-	case key != "":
-		if file, needsKey := secureCRTKey(key, r.configDir, runtime.GOOS); file != "" || needsKey {
-			h.Auth, e.KeyFile, e.NeedsKey = config.AuthKey, file, needsKey
+	if proto == config.ProtocolRDP {
+		port, ok = s.num("[RDP] Port")
+		if !ok {
+			port, ok = s.num("Port")
 		}
 	}
-	switch fw := s.str("Firewall Name"); {
-	case fw == "" || strings.EqualFold(fw, "None"):
-	case len(fw) >= 8 && strings.EqualFold(fw[:8], "Session:"):
-		e.Note = JumpHostNotImported
-	default:
-		e.Note = ProxyNotImported
+	if ok {
+		h.Port = storablePort(proto, int(port))
 	}
-	r.src.Entries = append(r.src.Entries, e)
+	e := &Entry{File: rel, Host: h, Folder: folder}
+	if proto != config.ProtocolRDP {
+		switch key, global := r.key(s); {
+		case global && !s.prefersKey():
+			// The password is tried first: the global key is not imported.
+		case global && !r.globalKnown:
+			// SSH2.ini was not read: the global key is to choose.
+			h.Auth, e.NeedsKey = config.AuthKey, true
+		case key != "":
+			if file, needsKey := secureCRTKey(key, r.configDir, runtime.GOOS); file != "" || needsKey {
+				h.Auth, e.KeyFile, e.NeedsKey = config.AuthKey, file, needsKey
+			}
+		}
+		switch fw := s.str("Firewall Name"); {
+		case fw == "" || strings.EqualFold(fw, "None"):
+		case len(fw) >= 8 && strings.EqualFold(fw[:8], "Session:"):
+			e.Note = JumpHostNotImported
+		default:
+			e.Note = ProxyNotImported
+		}
+	}
+	r.src.addEntry(e)
 }
 
 // key is the identity file the session s logs in with, as SecureCRT has
@@ -396,6 +408,8 @@ var crtOptions = map[string]byte{
 	"Firewall Name":           'S',
 	"[SSH2] Port":             'D',
 	"[SSH1] Port":             'D',
+	"[RDP] Port":              'D',
+	"Port":                    'D',
 	"Use Global Public Key":   'D',
 	"Description":             'Z',
 }

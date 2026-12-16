@@ -105,7 +105,9 @@ func (a *App) connectHostsFrom(m *managerState, hosts []*config.Host) {
 	}
 	w := a.connectTarget()
 	a.in(w, func() { a.connectEach(a.selectedNewTab(), hosts) })
-	a.plat.FocusWindow(w.kind)
+	if !allRDP(hosts) {
+		a.plat.FocusWindow(w.kind)
+	}
 	a.redraw()
 }
 
@@ -121,14 +123,18 @@ func (a *App) connectEach(tab *Session, hosts []*config.Host) {
 			hosts = hosts[1:]
 			continue
 		}
+		if h.IsRDP() {
+			a.openRDP(h)
+			hosts = hosts[1:]
+			continue
+		}
 		again := func() { a.connectEach(tab, hosts) }
 		if a.readChainSecrets(h, again) {
 			return
 		}
 		if need := a.missingSecret(h); need != nil {
 			rest := hosts[1:]
-			a.askSecret(need, again)
-			a.pwCancel = func() { a.connectEach(tab, rest) }
+			a.askSecret(need, again, func() { a.connectEach(tab, rest) }, nil)
 			return
 		}
 		a.openSessionIn(tab, h)
@@ -136,13 +142,19 @@ func (a *App) connectEach(tab *Session, hosts []*config.Host) {
 	}
 }
 
-// passwordCancelled runs what the prompt was to do on Cancel, once the
-// prompt has closed without a password.
-func (a *App) passwordCancelled() {
-	if a.pwOpen || a.pwCancel == nil {
-		return
+// 提交或取消时, 让原批次先处理下一跳, 再显示其他连接排队的密码框.
+func (a *App) finishPasswordPrompt() {
+	if !a.pwOpen && a.pwNeed != nil {
+		cancel := a.pwCancel
+		a.clearPasswordPrompt()
+		if cancel != nil {
+			cancel()
+		}
 	}
-	cancel := a.pwCancel
-	a.pwCancel = nil
-	cancel()
+	for !a.pwOpen && len(a.pwQueue) > 0 {
+		next := a.pwQueue[0]
+		a.pwQueue[0] = nil
+		a.pwQueue = a.pwQueue[1:]
+		next()
+	}
 }

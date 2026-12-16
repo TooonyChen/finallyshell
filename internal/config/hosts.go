@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // HostsVersion is the version of hosts.json this build writes.
@@ -31,6 +32,15 @@ const (
 	// of Settings.SSHAgent: no key file, no secret. A version without it
 	// shows such a host as one with a password.
 	AuthAgent AuthKind = "agent"
+)
+
+// Protocol is how a host connects: SSH in the app's terminal, or RDP in
+// Windows through the system's RDP client.
+type Protocol string
+
+const (
+	ProtocolSSH Protocol = "ssh"
+	ProtocolRDP Protocol = "rdp"
 )
 
 // Host is a saved connection. Passwords are never saved here: the app
@@ -122,6 +132,15 @@ type Host struct {
 	// interactive shell on login. It can refer to a command on another machine.
 	LoginCommandID string `json:"loginCommandId,omitempty"`
 
+	// Protocol is how the host connects: "" for SSH (as hosts saved
+	// before RDP support), else one of ProtocolSSH or ProtocolRDP. Read
+	// it with ProtocolOrDefault.
+	Protocol Protocol `json:"protocol,omitempty"`
+
+	// RDPAdmin connects to the server's console (admin) session, as
+	// mstsc /admin and xfreerdp +admin do.
+	RDPAdmin bool `json:"rdpAdmin,omitempty"`
+
 	extra extras
 }
 
@@ -133,10 +152,44 @@ func (h *Host) UsesManagedKey() bool { return h.Auth == AuthKey && h.KeyID != ""
 // the terminal is, Ghostty's VT core with 256 colors and more.
 const DefaultTermType = "xterm-256color"
 
-// PortOr22 is the host's port, 22 when unset.
+// ProtocolOrDefault is the host's protocol, SSH when unset.
+func (h *Host) ProtocolOrDefault() Protocol {
+	if h.Protocol == "" {
+		return ProtocolSSH
+	}
+	return h.Protocol
+}
+
+// IsRDP says whether the host opens a Windows desktop through the
+// system's RDP client instead of an SSH session.
+func (h *Host) IsRDP() bool { return h.Protocol == ProtocolRDP }
+
+// 单行字段直接写入 .rdp, 控制字符可能插入额外的连接选项.
+func ValidRDPField(s string) bool {
+	return !strings.ContainsFunc(s, unicode.IsControl) && !strings.ContainsAny(s, "\u2028\u2029")
+}
+
+// PortOr22 is the host's SSH port, 22 when unset.
 func (h *Host) PortOr22() int {
 	if h.Port == 0 {
 		return 22
+	}
+	return h.Port
+}
+
+// DefaultPort is the port of p when a host names none: 22 for SSH, 3389
+// for RDP.
+func (p Protocol) DefaultPort() int {
+	if p == ProtocolRDP {
+		return 3389
+	}
+	return 22
+}
+
+// PortOrDefault is the host's port, 22 for SSH or 3389 for RDP when unset.
+func (h *Host) PortOrDefault() int {
+	if h.Port == 0 {
+		return h.ProtocolOrDefault().DefaultPort()
 	}
 	return h.Port
 }
@@ -149,11 +202,12 @@ func (h *Host) Title() string {
 	return h.Addr
 }
 
-// Target is user@addr, with the port when it is not 22.
+// Target is user@addr, with the port when it is not the protocol's
+// default.
 func (h *Host) Target() string {
 	s := h.User + "@" + h.Addr
-	if h.PortOr22() != 22 {
-		s += ":" + strconv.Itoa(h.PortOr22())
+	if p := h.PortOrDefault(); p != h.ProtocolOrDefault().DefaultPort() {
+		s += ":" + strconv.Itoa(p)
 	}
 	return s
 }

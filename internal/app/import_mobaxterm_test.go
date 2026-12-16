@@ -49,10 +49,10 @@ func TestImportMobaXterm(t *testing.T) {
 	}
 	p.until(t, "the file read", func() bool { return !a.imp.busy && a.imp.src != nil })
 	tt.Frame()
-	for _, s := range []string{"web-2", "old-box", "bastion", "app-1", "app-2", "pg-main", "bastion.example.com:2222", "db.example.com:5022",
+	for _, s := range []string{"web-2", "old-box", "Office desktop", "192.0.2.30", "bastion", "app-1", "app-2", "pg-main", "bastion.example.com:2222", "db.example.com:5022",
 		"Production / Databases", locales.ImportPresent("web"), locales.ImportNoJumpHost(), locales.ImportNoProxy(), locales.ImportNeedsKey(),
-		locales.ImportPasswordsNote("MobaXterm"), locales.ChooseFile(), locales.ImportCount(6), locales.ImportProblems(2, 2),
-		locales.ProblemLine("MobaXterm.ini:20", locales.ProblemNotSSH()), locales.ProblemLine("MobaXterm.ini:35", locales.ProblemNoHost())} {
+		locales.ImportPasswordsNote("MobaXterm"), locales.ChooseFile(), locales.ImportCount(7), locales.ImportProblems(2, 1),
+		locales.ProblemLine("MobaXterm.ini:35", locales.ProblemNoHost())} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
 		}
@@ -73,14 +73,14 @@ func TestImportMobaXterm(t *testing.T) {
 	p.SetLocale("")
 	tt.Frame()
 
-	if err := tt.Click(locales.ImportCount(6)); err != nil {
+	if err := tt.Click(locales.ImportCount(7)); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
 	var got []string
 	for _, h := range a.hosts.Live()[1:] {
 		got = append(got, a.folderLabel(h.Folder)+"|"+h.Title())
 	}
-	if want := []string{"|old-box", "|web-2", "Production|app-1", "Production|app-2", "Production|bastion", "Production / Databases|pg-main"}; !slices.Equal(got, want) {
+	if want := []string{"|Office desktop", "|old-box", "|web-2", "Production|app-1", "Production|app-2", "Production|bastion", "Production / Databases|pg-main"}; !slices.Equal(got, want) {
 		t.Errorf("imported %q, want %q", got, want)
 	}
 }

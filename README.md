@@ -203,7 +203,7 @@ The defaults follow FinalShell; the panes' follow Ghostty on macOS and Windows T
 
 **The monitor panel stays empty.** It reads `/proc` and works only with Linux servers. Some jump hosts refuse the extra channel it opens: turn off "Enable exec channel (server monitor)" for that host.
 
-**Does it support Telnet, RDP or serial ports?** No, only SSH and SFTP.
+**Does it support Telnet, RDP or serial ports?** RDP connections open in the system's RDP client (see [Connection editor](docs/en/features.md#rdp-connection)); Telnet, VNC and serial ports are not supported.
 
 ## Build from source
 

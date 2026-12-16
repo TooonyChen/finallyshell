@@ -269,6 +269,9 @@
   "editConnection": "Edit connection",
   "fieldName": "Name",
   "fieldNamePlaceholder": "Optional, e.g. Production",
+  "fieldProtocol": "Protocol",
+  "protocolSSH": "Linux (SSH)",
+  "protocolRDP": "Windows (RDP)",
   "fieldHost": "Host",
   "fieldHostPlaceholder": "IP address or domain",
   "fieldPort": "Port",
@@ -307,8 +310,29 @@
   "errPortInvalid": "Enter a port from 1 to 65535",
   "errKeyFileRequired": "Choose the private key",
   "errSaveFailed": "Could not save: {error}",
+  "rdpLaunchFailed": "Could not open the RDP client: {error}",
+  "@rdpLaunchFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "rdpClientNotFound": "No RDP client found. Install xfreerdp or remmina on Linux, or Windows App or FreeRDP on macOS.",
+  "rdpFreeRDPRequired": "This server has a saved certificate fingerprint. Install FreeRDP 3 to verify it.",
+  "rdpInvalidField": "Remove line breaks and control characters from the RDP address and user name.",
+  "rdpAdmin": "Admin (console) session",
+  "rdpAdminHint": "Connects like mstsc /admin, to the server's console session; turn it on for servers that refuse ordinary RDP sessions.",
+  "rdpInvalidPassword": "FreeRDP needs a single-line password of at most 510 bytes, without null characters.",
+  "rdpAuthFailed": "Sign-in failed. Check the user name and enter the password again.",
+  "rdpCertificateChanged": "The RDP certificate could not be verified against the saved fingerprint. Check with the server administrator before reconnecting.",
+  "rdpCertificate": "Check the SHA-256 fingerprint of the RDP certificate for {host} with the server administrator before trusting it.",
+  "rdpClientExit": "{client} exited with code {code}. Check the address, credentials and server certificate.",
+  "rdpConnectFailed": "Could not connect to {host}: {error}",
+  "rdpJumpHost": "Choose an SSH host as the jump host.",
   "ok": "OK",
   "editorPageSSH": "SSH connection",
+  "editorPageRDP": "RDP connection",
   "editorPageTerminal": "Terminal",
   "editorPageProxy": "Proxy",
   "editorPageTunnels": "Tunnels",
@@ -1111,7 +1135,7 @@
   "problemTooLarge": "too large for a connection file",
   "problemTooManyFiles": "too many files: this one and those after it were not read",
   "problemNoHost": "no host address",
-  "problemNotSSH": "not an SSH connection, skipped",
+  "problemNotSSH": "not an SSH or RDP connection, skipped",
   "problemDeleted": "deleted in {source}, skipped",
   "@problemDeleted": {
     "placeholders": {
@@ -1171,7 +1195,7 @@
   "importSourceTable": "CSV or Excel file",
   "chooseTableFile": "Choose a server list (CSV or Excel)",
   "tableFileTypes": "CSV and Excel files",
-  "tableNotFound": "Choose a CSV or Excel (.xlsx) file with a header row. Only a Host column is needed; Name, Port, User, Password, Private key, Folder and Notes are read too. “Save template…” writes an example to fill in.",
+  "tableNotFound": "Choose a CSV or Excel (.xlsx) file with a header row. Only Host is required. Protocol, Name, Port, User, Password, Private key, Folder and Notes are optional. “Save template…” writes an example file.",
   "tableNote": "Passwords in the list go into the system keychain, not into the connections file.",
   "importColPassword": "Password",
   "saveTemplate": "Save template…",
@@ -1200,6 +1224,7 @@
   },
   "tableColHost": "Host",
   "tableColPort": "Port",
+  "tableColProtocol": "Protocol",
   "tableColUser": "User",
   "tableColPassword": "Password",
   "tableColKey": "Private key",
@@ -1220,6 +1245,14 @@
   "tableTooLarge": "The file is too large for a server list (at most 10 MB).",
   "problemBadPort": "the port is not from 1 to 65535",
   "problemTooManyRows": "this row and those below not read: a list has at most 10,000",
+  "problemBadProtocol": "unknown protocol: {protocol}",
+  "@problemBadProtocol": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
   "downloadsButton": "Downloads",
   "downloadFolder": "Download folder",
   "changeFolder": "Change…",
