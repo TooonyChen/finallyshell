@@ -1153,6 +1153,9 @@ sign (the user denied it). No password prompt opens. Agent forwarding
   enter the RDP password again and save it. Saving a protocol change
   clears the previous login and any SSH proxy, tunnels and login command.
   Keys in the key manager remain available. Only SSH hosts can be jump hosts.
+- "Admin (console) session" connects to the server's console session,
+  as `mstsc /admin` and FreeRDP's `+admin` do, for servers that refuse
+  ordinary RDP sessions.
 - If sync changes the RDP address, port or user, Finallyshell clears the
   old local password unless password sync supplies a credential for the
   updated connection. Enter the password again when prompted.
@@ -1162,6 +1165,11 @@ sign (the user denied it). No password prompt opens. Agent forwarding
   errors and removes failed attempts, including delayed certificate and
   sign-in errors it can identify from FreeRDP. A successful launch does
   not confirm that Windows accepted the login.
+- Before opening a client, Finallyshell checks that the host's RDP port
+  accepts a TCP connection and reports when it does not: `mstsc` fails
+  without reporting back when the address is unreachable. A FreeRDP
+  process that exits without opening a desktop is reported as a failure
+  too.
 - Windows starts `mstsc` with a temporary `.rdp` file. DPAPI protects the
   password for the current user. macOS tries Windows App, Microsoft Remote
   Desktop, then FreeRDP. Linux tries `xfreerdp3`, `xfreerdp`, `wlfreerdp3`,

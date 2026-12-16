@@ -21,23 +21,44 @@ func (p *platform) LaunchRDP(h *config.Host, password, approved string, running,
 	target := *h
 	go func() {
 		send := func(err error) { p.Post(func() { done(err) }) }
+		address := rdpAddress(&target)
 		file, err := writeRDPSession(&target, password)
 		if err != nil {
 			send(err)
+			return
+		}
+		// mstsc 等本机客户端不把连接失败报告给 Finallyshell, 先确认端口可达.
+		if err := rdpReachable(address, rdpProbeTimeout); err != nil {
+			os.Remove(file)
+			send(&app.RDPConnectError{Address: address, Err: err})
 			return
 		}
 		var scale []string
 		if runtime.GOOS == "linux" {
 			scale = rdpScaleArgs()
 		}
-		clients := rdpCommands(runtime.GOOS, file, password != "", scale, exec.LookPath)
-		send(startRDPClient(clients, rdpAddress(&target), password, approved,
+		clients := rdpCommands(runtime.GOOS, file, password != "", target.RDPAdmin, scale, exec.LookPath)
+		send(startRDPClient(clients, address, password, approved,
 			func() { p.Post(running) }, func() { p.Post(ready) }))
 	}()
 }
 
 func rdpAddress(h *config.Host) string {
 	return net.JoinHostPort(strings.TrimSpace(h.Addr), strconv.Itoa(h.PortOrDefault()))
+}
+
+// rdpProbeTimeout bounds the TCP check before opening an RDP client.
+const rdpProbeTimeout = 5 * time.Second
+
+// rdpReachable checks that the host's RDP port accepts a TCP connection:
+// a client like mstsc fails without reporting back when the address is
+// unreachable.
+func rdpReachable(address string, timeout time.Duration) error {
+	conn, err := net.DialTimeout("tcp", address, timeout)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
 }
 
 // rdpFileContent is the .rdp session file of h: the address and port,
@@ -163,10 +184,13 @@ type rdpCommand struct {
 // tried: mstsc on Windows; Windows App or Microsoft Remote Desktop, then
 // FreeRDP, on macOS; FreeRDP (xfreerdp3, xfreerdp or wlfreerdp3) or the
 // desktop's handler on Linux.
-func rdpCommands(goos, file string, hasPassword bool, scale []string, lookPath func(string) (string, error)) []rdpCommand {
+func rdpCommands(goos, file string, hasPassword, admin bool, scale []string, lookPath func(string) (string, error)) []rdpCommand {
 	freeRDP := func(name string) rdpCommand {
 		// 禁止回退到没有 TLS 证书的传统 RDP 安全层.
 		args := append([]string{file, "+dynamic-resolution", "/tune:FreeRDP_RdpSecurity:false"}, scale...)
+		if admin {
+			args = append(args, "+admin")
+		}
 		if hasPassword {
 			args = append(args, "/from-stdin:force")
 		}
@@ -174,7 +198,11 @@ func rdpCommands(goos, file string, hasPassword bool, scale []string, lookPath f
 	}
 	switch goos {
 	case "windows":
-		return []rdpCommand{{name: "mstsc", args: []string{file}}}
+		args := []string{file}
+		if admin {
+			args = append(args, "/admin")
+		}
+		return []rdpCommand{{name: "mstsc", args: args}}
 	case "darwin":
 		cmds := []rdpCommand{
 			{name: "open", args: []string{"-a", "Windows App", file}},
@@ -259,7 +287,9 @@ func startRDPClient(clients []rdpCommand, address, password, approved string, ru
 				return fmt.Errorf("%w: %s", retry, locales.RdpClientExit(c.name, strconv.Itoa(code)))
 			}
 		}
-		if late && !output.loginFailed() {
+		// 已打开桌面的会话在注销或断网后可能返回非零退出码; FreeRDP 还没
+		// 打开桌面就退出, 说明连接没有建立, 不能静默当作成功.
+		if late && !output.loginFailed() && (output.desktop || !c.freeRDP) {
 			return nil
 		}
 		if code >= 0 {

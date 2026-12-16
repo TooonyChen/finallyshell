@@ -341,6 +341,22 @@ func TestRDPLaunchErrorNotice(t *testing.T) {
 
 // The connection editor chooses RDP: the port becomes 3389, the SSH
 // pages go away, and the host saves without SSH credentials.
+// 连不上 RDP 端口时直接提示连接失败, 不标记主机已连接.
+func TestRDPConnectErrorNotice(t *testing.T) {
+	a, p := testApp(t)
+	p.rdpErr = &RDPConnectError{Address: "10.0.0.5:3389", Err: errors.New("i/o timeout")}
+	h := &config.Host{ID: "r1", Addr: "10.0.0.5", Protocol: config.ProtocolRDP}
+	a.hosts.Add(h)
+	a.openRDP(h)
+	p.until(t, "the connect error notice", func() bool { return len(a.notices) > 0 })
+	if !slices.Contains(a.notices, locales.RdpConnectFailed("10.0.0.5:3389", "i/o timeout")) {
+		t.Errorf("notices %q", a.notices)
+	}
+	if !h.LastConnectedAt.IsZero() {
+		t.Error("an unreachable host was marked connected")
+	}
+}
+
 func TestEditorRDP(t *testing.T) {
 	a, p := testApp(t)
 	a.newConnection()
@@ -363,6 +379,9 @@ func TestEditorRDP(t *testing.T) {
 	typeInto(t, tt, locales.FieldHost(), "10.0.0.5")
 	typeInto(t, tt, locales.FieldUser(), "Administrator")
 	typeInto(t, tt, locales.FieldPassword(), "s3cret")
+	if err := tt.Click(locales.RdpAdmin()); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +393,7 @@ func TestEditorRDP(t *testing.T) {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
 	h := hosts[0]
-	if h.Protocol != config.ProtocolRDP || !h.IsRDP() || h.Addr != "10.0.0.5" || h.Port != 3389 || h.User != "Administrator" || h.Auth != config.AuthPassword {
+	if h.Protocol != config.ProtocolRDP || !h.IsRDP() || !h.RDPAdmin || h.Addr != "10.0.0.5" || h.Port != 3389 || h.User != "Administrator" || h.Auth != config.AuthPassword {
 		t.Errorf("host %+v", h)
 	}
 	if a.passwords[h.ID] != "s3cret" || h.NoRememberPassword {
@@ -384,7 +403,7 @@ func TestEditorRDP(t *testing.T) {
 	// Opening it again shows the RDP page and port.
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
-	if fieldValue(t, tt, locales.FieldPort()) != "3389" || a.editor.password != "s3cret" || !tt.HasText(locales.EditorPageRDP()) {
+	if fieldValue(t, tt, locales.FieldPort()) != "3389" || a.editor.password != "s3cret" || !a.editor.rdpAdmin || !tt.HasText(locales.EditorPageRDP()) {
 		t.Errorf("editor %+v, texts %q", a.editor, tt.Texts())
 	}
 }

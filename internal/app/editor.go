@@ -75,6 +75,7 @@ func (f editorField) page() string {
 type connEditor struct {
 	id       string           // the host edited; "" for a new one
 	protocol config.Protocol  // SSH or RDP
+	rdpAdmin bool             // the server's admin (console) session
 	nav      widgets.NavState // the page shown
 
 	name, addr, port, notes string
@@ -138,7 +139,7 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 	ed := &connEditor{protocol: config.ProtocolSSH, port: "22", user: "root", auth: config.AuthPassword, remember: true, monitor: true}
 	if h != nil {
 		ed.id = h.ID
-		ed.protocol = h.ProtocolOrDefault()
+		ed.protocol, ed.rdpAdmin = h.ProtocolOrDefault(), h.RDPAdmin
 		ed.name, ed.addr, ed.notes = h.Name, h.Addr, h.Notes
 		ed.port = strconv.Itoa(h.PortOrDefault())
 		ed.auth, ed.user, ed.keyPath = h.Auth, h.User, h.KeyPath
@@ -250,7 +251,7 @@ func (a *App) saveEditor() {
 	changedProtocol := h.ProtocolOrDefault() != ed.protocol
 	h.Protocol = ""
 	if ed.protocol == config.ProtocolRDP {
-		h.Protocol = config.ProtocolRDP
+		h.Protocol, h.RDPAdmin = config.ProtocolRDP, ed.rdpAdmin
 		// RDP 只保存登录密码. 解除主机的私钥引用, 保留密钥管理器中的私钥和口令.
 		h.Auth, h.KeyPath = config.AuthPassword, ""
 		a.saveKeyChoice(h, ed)
@@ -262,7 +263,7 @@ func (a *App) saveEditor() {
 	} else {
 		h.Auth = ed.auth
 		secret := ed.password
-		h.KeyPath = ""
+		h.KeyPath, h.RDPAdmin = "", false
 		switch ed.auth {
 		case config.AuthKey:
 			h.KeyPath, secret = strings.TrimSpace(ed.keyPath), ed.passphrase
@@ -417,6 +418,9 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 					input(ui.TextInput(c, &ed.password).Password())
 				})
 				a.rememberField(c, &ed.remember, false)
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.rdpAdmin, locales.RdpAdmin())
+				}).Description(locales.RdpAdminHint())
 				return
 			}
 			ui.Field(c, locales.FieldAuth(), func() {

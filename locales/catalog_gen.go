@@ -2082,6 +2082,26 @@ func (msgs Messages) RdpInvalidField() string {
 	return Catalog.Format(msgs.locale, "rdpInvalidField", nil)
 }
 
+// RdpAdmin says "Admin (console) session"
+// in the language the app shows.
+func RdpAdmin() string { return In(i18n.Locale()).RdpAdmin() }
+
+// RdpAdmin says "Admin (console) session"
+// in the language of msgs.
+func (msgs Messages) RdpAdmin() string {
+	return Catalog.Format(msgs.locale, "rdpAdmin", nil)
+}
+
+// RdpAdminHint says "Connects like mstsc /admin, to the server's console session; turn it on for servers that refuse ordinary RDP sessions."
+// in the language the app shows.
+func RdpAdminHint() string { return In(i18n.Locale()).RdpAdminHint() }
+
+// RdpAdminHint says "Connects like mstsc /admin, to the server's console session; turn it on for servers that refuse ordinary RDP sessions."
+// in the language of msgs.
+func (msgs Messages) RdpAdminHint() string {
+	return Catalog.Format(msgs.locale, "rdpAdminHint", nil)
+}
+
 // RdpInvalidPassword says "FreeRDP needs a single-line password of at most 510 bytes, without null characters."
 // in the language the app shows.
 func RdpInvalidPassword() string { return In(i18n.Locale()).RdpInvalidPassword() }
@@ -2132,6 +2152,18 @@ func RdpClientExit(client string, code string) string {
 // in the language of msgs.
 func (msgs Messages) RdpClientExit(client string, code string) string {
 	return Catalog.Format(msgs.locale, "rdpClientExit", map[string]any{"client": client, "code": code})
+}
+
+// RdpConnectFailed says "Could not connect to {host}: {error}"
+// in the language the app shows.
+func RdpConnectFailed(host string, error string) string {
+	return In(i18n.Locale()).RdpConnectFailed(host, error)
+}
+
+// RdpConnectFailed says "Could not connect to {host}: {error}"
+// in the language of msgs.
+func (msgs Messages) RdpConnectFailed(host string, error string) string {
+	return Catalog.Format(msgs.locale, "rdpConnectFailed", map[string]any{"host": host, "error": error})
 }
 
 // RdpJumpHost says "Choose an SSH host as the jump host."

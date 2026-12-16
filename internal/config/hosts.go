@@ -137,6 +137,10 @@ type Host struct {
 	// it with ProtocolOrDefault.
 	Protocol Protocol `json:"protocol,omitempty"`
 
+	// RDPAdmin connects to the server's console (admin) session, as
+	// mstsc /admin and xfreerdp +admin do.
+	RDPAdmin bool `json:"rdpAdmin,omitempty"`
+
 	extra extras
 }
 

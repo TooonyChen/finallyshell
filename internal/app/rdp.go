@@ -48,6 +48,16 @@ type RDPCertificate struct{ SHA256 string }
 
 func (c *RDPCertificate) Error() string { return "untrusted RDP certificate" }
 
+// RDPConnectError 是启动 RDP 客户端前连不上主机的端口, 文本可直接展示.
+type RDPConnectError struct {
+	Address string
+	Err     error
+}
+
+func (e *RDPConnectError) Error() string { return locales.RdpConnectFailed(e.Address, e.Err.Error()) }
+
+func (e *RDPConnectError) Unwrap() error { return e.Err }
+
 // 进程已运行但仍可能报告登录失败. 同一主机可同时启动多个客户端.
 type rdpRecent struct {
 	host               *config.Host
@@ -113,6 +123,7 @@ func (a *App) launchRDP(need *secretNeed, password, approved string) {
 			a.finishRDP(r, err != nil)
 		}
 		var cert *RDPCertificate
+		var connectErr *RDPConnectError
 		switch {
 		case !current():
 			return
@@ -141,6 +152,9 @@ func (a *App) launchRDP(need *secretNeed, password, approved string) {
 					a.in(w, func() { a.launchRDP(need, password, cert.SHA256) })
 				})
 			})
+		case errors.As(err, &connectErr):
+			discard()
+			a.resumeIn(w, func() { a.notify(connectErr.Error()) })()
 		default:
 			discard()
 			a.resumeIn(w, func() {

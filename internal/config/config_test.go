@@ -234,7 +234,7 @@ func fullHost() *Host {
 		KeyID:              "k0123456789abcdef",
 		KeyFingerprint:     "SHA256:abc",
 		LoginCommandID:     "c1",
-		Protocol:           ProtocolRDP,
+		Protocol:           ProtocolRDP, RDPAdmin: true,
 	}
 }
 
