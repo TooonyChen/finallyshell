@@ -123,6 +123,9 @@ func (a *App) connect(s *Session, secret string) {
 	if s.cancel != nil {
 		s.cancel()
 	}
+	if s.hostKeyQ != nil {
+		s.hostKeyQ.Reply(sshx.HostKeyReject)
+	}
 	s.status, s.err, s.hostKeyQ = statusConnecting, nil, nil
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel, s.ctx = cancel, ctx
@@ -446,7 +449,7 @@ func (s *Session) stopConnection(keepDisplay bool) {
 		s.cancel = nil
 	}
 	if s.hostKeyQ != nil {
-		s.hostKeyQ.Answer <- false
+		s.hostKeyQ.Reply(sshx.HostKeyReject)
 		s.hostKeyQ = nil
 	}
 	s.stopTunnels()

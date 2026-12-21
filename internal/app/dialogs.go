@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"finallyshell/internal/remotefs"
+	"finallyshell/internal/sshx"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -17,7 +18,7 @@ func (a *App) dialogs(c *ui.Context) {
 		open := true
 		ui.Modal(c, &open, func() { a.hostKeyView(c, s) })
 		if !open && s.hostKeyQ != nil { // Escape or a click outside
-			s.hostKeyQ.Answer <- false
+			s.hostKeyQ.Reply(sshx.HostKeyReject)
 			s.hostKeyQ = nil
 		}
 	}
@@ -105,6 +106,10 @@ func (a *App) pendingHostKey() *Session {
 
 func (a *App) hostKeyView(c *ui.Context, s *Session) {
 	q := s.hostKeyQ
+	if q.Changed {
+		a.hostKeyChangedView(c, s, q)
+		return
+	}
 	ui.Column(c).Width(460).Gap(10).Children(func() {
 		ui.Text(c, locales.HostKeyTitle()).FontSize(16).Bold()
 		ui.Text(c, locales.HostKeyBody(q.Host))
@@ -114,12 +119,55 @@ func (a *App) hostKeyView(c *ui.Context, s *Session) {
 		})
 		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 			if ui.Button(c, locales.Reject()).Clicked() {
-				q.Answer <- false
+				q.Reply(sshx.HostKeyReject)
 				s.hostKeyQ = nil
 			}
 			if ui.PrimaryButton(c, locales.TrustAndConnect()).Clicked() {
-				q.Answer <- true
+				q.Reply(sshx.HostKeySave)
 				s.hostKeyQ = nil
+			}
+		})
+	})
+}
+
+// hostKeyChangedView 在主机密钥与 known_hosts 记录不符时弹出警示，
+// 展示新旧指纹供核对，并让用户选择保存新密钥、仅允许本次或取消。
+func (a *App) hostKeyChangedView(c *ui.Context, s *Session, q *sshx.HostKeyQuestion) {
+	reply := func(action sshx.HostKeyAction) {
+		q.Reply(action)
+		s.hostKeyQ = nil
+	}
+	keyHeader := func(label, keyType string) string {
+		if keyType == "" {
+			return label
+		}
+		return label + " · " + keyType
+	}
+	ui.Column(c).Width(480).Gap(10).Children(func() {
+		ui.Text(c, locales.HostKeyChangedTitle()).FontSize(16).Bold().TextColor(theme.Danger)
+		ui.Text(c, locales.HostKeyChangedBody(q.Host))
+		ui.Column(c).Gap(8).Padding(8).Radius(6).Background(colors.note).Children(func() {
+			if q.OldFingerprint != "" {
+				ui.Column(c).Gap(2).Children(func() {
+					widgets.Muted(c, keyHeader(locales.HostKeySaved(), q.OldKeyType)).FontSize(12)
+					ui.Text(c, q.OldFingerprint).Font("monospace").Selectable()
+				})
+			}
+			ui.Column(c).Gap(2).Children(func() {
+				widgets.Muted(c, keyHeader(locales.HostKeyNew(), q.KeyType)).FontSize(12)
+				ui.Text(c, q.Fingerprint).Font("monospace").Selectable()
+			})
+		})
+		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+			// 默认焦点落在安全操作“取消”上，避免误按回车确认已变更密钥。
+			if ui.Button(c, locales.Cancel()).AutoFocus().Clicked() {
+				reply(sshx.HostKeyReject)
+			}
+			if ui.Button(c, locales.HostKeyAllowOnce()).Clicked() {
+				reply(sshx.HostKeyAllowOnce)
+			}
+			if ui.PrimaryButton(c, locales.HostKeySaveNew()).Clicked() {
+				reply(sshx.HostKeySave)
 			}
 		})
 	})

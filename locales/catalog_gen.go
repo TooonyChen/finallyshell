@@ -3700,6 +3700,66 @@ func (msgs Messages) TrustAndConnect() string {
 	return Catalog.Format(msgs.locale, "trustAndConnect", nil)
 }
 
+// HostKeyChangedTitle says "Host key has changed"
+// in the language the app shows.
+func HostKeyChangedTitle() string { return In(i18n.Locale()).HostKeyChangedTitle() }
+
+// HostKeyChangedTitle says "Host key has changed"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedTitle() string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedTitle", nil)
+}
+
+// HostKeyChangedBody says "The host key for {host} does not match the saved record. Someone may be intercepting the connection, or the server wa…"
+// in the language the app shows.
+func HostKeyChangedBody(host string) string { return In(i18n.Locale()).HostKeyChangedBody(host) }
+
+// HostKeyChangedBody says "The host key for {host} does not match the saved record. Someone may be intercepting the connection, or the server wa…"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedBody(host string) string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedBody", map[string]any{"host": host})
+}
+
+// HostKeySaved says "Saved key"
+// in the language the app shows.
+func HostKeySaved() string { return In(i18n.Locale()).HostKeySaved() }
+
+// HostKeySaved says "Saved key"
+// in the language of msgs.
+func (msgs Messages) HostKeySaved() string {
+	return Catalog.Format(msgs.locale, "hostKeySaved", nil)
+}
+
+// HostKeyNew says "New key"
+// in the language the app shows.
+func HostKeyNew() string { return In(i18n.Locale()).HostKeyNew() }
+
+// HostKeyNew says "New key"
+// in the language of msgs.
+func (msgs Messages) HostKeyNew() string {
+	return Catalog.Format(msgs.locale, "hostKeyNew", nil)
+}
+
+// HostKeyAllowOnce says "Allow once"
+// in the language the app shows.
+func HostKeyAllowOnce() string { return In(i18n.Locale()).HostKeyAllowOnce() }
+
+// HostKeyAllowOnce says "Allow once"
+// in the language of msgs.
+func (msgs Messages) HostKeyAllowOnce() string {
+	return Catalog.Format(msgs.locale, "hostKeyAllowOnce", nil)
+}
+
+// HostKeySaveNew says "Save new key"
+// in the language the app shows.
+func HostKeySaveNew() string { return In(i18n.Locale()).HostKeySaveNew() }
+
+// HostKeySaveNew says "Save new key"
+// in the language of msgs.
+func (msgs Messages) HostKeySaveNew() string {
+	return Catalog.Format(msgs.locale, "hostKeySaveNew", nil)
+}
+
 // ErrHostKeyChanged says "The host key does not match the saved one ({fingerprint}). Someone may be intercepting the connection. If the server …"
 // in the language the app shows.
 func ErrHostKeyChanged(fingerprint string, file string) string {
