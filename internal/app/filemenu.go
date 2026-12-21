@@ -278,10 +278,5 @@ func (a *App) addFileAction(m *ui.Menu, c *ui.Context, t fileTarget, id string, 
 }
 
 func (a *App) fileMenuOn(e ui.Element, menu func(*ui.Menu)) {
-	if a.settings.SFTPQuickDelete {
-		// The popover shows the shortcut on the Delete submenu row.
-		e.PopoverMenu(menu)
-	} else {
-		e.ContextMenu(menu)
-	}
+	e.ContextMenu(menu)
 }

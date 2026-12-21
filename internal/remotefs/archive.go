@@ -280,8 +280,12 @@ func (e *streamError) Unwrap() error { return e.err }
 // setgid and sticky bits, and the owner can always read and write.
 // Absolute names and names with ".." stop it. Links that point outside
 // dir, on their own or through other links, are not made, nor those the
-// system does not allow; it returns them.
-func ExtractArchive(ctx context.Context, r io.Reader, dir string, roots []string, progress ArchiveProgress) (SkippedLinks, error) {
+// system does not allow; it returns them. Folders merge into those there;
+// for ConflictSkip, an entry whose path is a file or a link already is
+// not written, its bytes counted as done, and nothing that was there is
+// removed to make way: a file or a link where a folder goes, or a folder
+// where a file goes, stops it.
+func ExtractArchive(ctx context.Context, r io.Reader, dir string, roots []string, mode Conflict, progress ArchiveProgress) (SkippedLinks, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return SkippedLinks{}, err
@@ -291,6 +295,8 @@ func ExtractArchive(ctx context.Context, r io.Reader, dir string, roots []string
 		roots:   map[string]bool{},
 		safe:    map[string]bool{dir: true},
 		written: map[string]bool{},
+		made:    map[string]bool{},
+		skip:    mode == ConflictSkip,
 		c:       &archiveCounter{ctx: ctx, progress: progress},
 	}
 	for _, n := range roots {
@@ -468,9 +474,25 @@ type extractor struct {
 	// a hard link may point to: a file that was there before has contents
 	// the server never sent.
 	written map[string]bool
+	// made are the files and links this extraction made, which a later
+	// entry of the same path replaces, even with skip.
+	made map[string]bool
+	// skip leaves the files and links that were there (ConflictSkip).
+	skip    bool
 	links   []madeLink
 	skipped SkippedLinks
 	c       *archiveCounter
+}
+
+// kept reports whether the entry for p, not a folder, is not written
+// because a file or a link that was there before stays (ConflictSkip).
+// The folder p goes in is a real one by then.
+func (x *extractor) kept(p string) bool {
+	if !x.skip || x.made[p] {
+		return false
+	}
+	fi, err := os.Lstat(p)
+	return err == nil && !fi.IsDir()
 }
 
 // madeLink is a symbolic link the extractor made.
@@ -515,6 +537,15 @@ func (x *extractor) entry(hdr *tar.Header, r io.Reader) error {
 	}
 	x.c.file = clean
 	mode := fs.FileMode(hdr.Mode).Perm()
+	if x.skip && hdr.Typeflag != tar.TypeDir {
+		if err := x.ensureDir(filepath.Dir(abs)); err != nil {
+			return err
+		}
+		if x.kept(abs) {
+			x.c.done += hdr.Size
+			return x.c.add(0)
+		}
+	}
 	switch hdr.Typeflag {
 	case tar.TypeDir:
 		if err := x.ensureDir(abs); err != nil {
@@ -548,12 +579,16 @@ func (x *extractor) ensureDir(d string) error {
 	fi, err := os.Lstat(d)
 	switch {
 	case err == nil && fi.IsDir():
+	case err == nil && x.skip && !x.made[d]:
+		// A file or a link that was there: skip removes nothing.
+		return &fs.PathError{Op: "mkdir", Path: d, Err: syscall.ENOTDIR}
 	case err == nil || errors.Is(err, fs.ErrNotExist):
 		if err == nil {
 			if err := os.Remove(d); err != nil {
 				return err
 			}
 			delete(x.written, d)
+			delete(x.made, d)
 		}
 		if err := os.Mkdir(d, 0o755); err != nil {
 			return err
@@ -571,8 +606,16 @@ func (x *extractor) clear(p string) error {
 	if err := x.ensureDir(filepath.Dir(p)); err != nil {
 		return err
 	}
+	if x.skip {
+		// What is there is a folder, or was made by this extraction
+		// (kept): skip removes no folder.
+		if fi, err := os.Lstat(p); err == nil && fi.IsDir() {
+			return &fs.PathError{Op: "open", Path: p, Err: syscall.EISDIR}
+		}
+	}
 	delete(x.safe, p)
 	delete(x.written, p)
+	delete(x.made, p)
 	if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -606,7 +649,7 @@ func (x *extractor) file(p string, mode fs.FileMode, mtime time.Time, r io.Reade
 	if !mtime.IsZero() {
 		os.Chtimes(p, mtime, mtime)
 	}
-	x.written[p] = true
+	x.written[p], x.made[p] = true, true
 	return nil
 }
 
@@ -628,6 +671,7 @@ func (x *extractor) symlink(clean, p, target string) error {
 		return err
 	}
 	x.links = append(x.links, madeLink{clean, p})
+	x.made[p] = true
 	return x.c.add(0)
 }
 
@@ -646,7 +690,7 @@ func (x *extractor) hardLink(p, name string) error {
 		return err
 	}
 	if os.Link(src, p) == nil {
-		x.written[p] = true
+		x.written[p], x.made[p] = true, true
 		return x.c.add(0)
 	}
 	in, err := os.Open(src)
@@ -804,16 +848,36 @@ func downloadScript(dir string, names []string) string {
 
 // uploadScript is what the server runs to unpack into dir, which it makes
 // first. -o: the files belong to the user, not to the owners in the
-// archive, even for root.
-func uploadScript(dir string) string {
-	return "mkdir -p -- " + ShellQuote(dir) + " && cd " + dirArg(dir) + " && exec tar -xzof -"
+// archive, even for root. For ConflictSkip, tar keeps the files there:
+// GNU tar with --skip-old-files, bsdtar and BusyBox with -k (GNU tar's
+// -k keeps them too, but fails on each, so it comes second). Which one
+// the server's tar takes it tries first, on an empty archive, and stops
+// with keepUnsupported before it makes or writes anything when neither.
+func uploadScript(dir string, mode Conflict) string {
+	unpack := "mkdir -p -- " + ShellQuote(dir) + " && cd " + dirArg(dir) + " && exec tar"
+	if mode != ConflictSkip {
+		return unpack + " -xzof -"
+	}
+	return "empty() { dd if=/dev/zero bs=512 count=2 2>/dev/null; }\n" +
+		"if empty | tar --skip-old-files -xf - >/dev/null 2>&1; then keep=--skip-old-files\n" +
+		"elif empty | tar -k -xf - >/dev/null 2>&1; then keep=-k\n" +
+		"else echo " + ShellQuote(keepUnsupported) + " >&2; exit 2; fi\n" +
+		unpack + " $keep -xzof -"
 }
+
+// keepUnsupported is what the upload script says when the server's tar
+// cannot keep the files there.
+const keepUnsupported = "tar on the server cannot keep existing files: it takes neither --skip-old-files nor -k"
+
+// ErrTarCannotSkip is a packed upload that was to skip the files there,
+// on a server whose tar cannot. Nothing was written.
+var ErrTarCannotSkip = errors.New(keepUnsupported)
 
 // DownloadArchive fetches the remote files and folders paths, all in one
 // folder, into the local folder dstDir, packed by tar on the server, and
 // returns the local path of the first, and the links it did not make
-// (see ExtractArchive).
-func DownloadArchive(ctx context.Context, client *ssh.Client, paths []string, dstDir string, progress ArchiveProgress) (string, SkippedLinks, error) {
+// (see ExtractArchive, which mode is for).
+func DownloadArchive(ctx context.Context, client *ssh.Client, paths []string, dstDir string, mode Conflict, progress ArchiveProgress) (string, SkippedLinks, error) {
 	dir, names, err := splitRemote(paths)
 	if err != nil {
 		return "", SkippedLinks{}, err
@@ -822,7 +886,7 @@ func DownloadArchive(ctx context.Context, client *ssh.Client, paths []string, ds
 	var skipped SkippedLinks
 	err = runTar(ctx, client, downloadScript(dir, names), func(_ io.Writer, stdout io.Reader) error {
 		var err error
-		skipped, err = ExtractArchive(ctx, stdout, dstDir, names, progress)
+		skipped, err = ExtractArchive(ctx, stdout, dstDir, names, mode, progress)
 		return err
 	})
 	return local, skipped, err
@@ -830,14 +894,26 @@ func DownloadArchive(ctx context.Context, client *ssh.Client, paths []string, ds
 
 // UploadArchive sends the local files and folders paths into the remote
 // folder dstDir, which is made when it is not there, packed here and
-// unpacked by tar on the server.
-func UploadArchive(ctx context.Context, client *ssh.Client, paths []string, dstDir string, progress ArchiveProgress) error {
+// unpacked by tar on the server, into the folders there. Files there are
+// replaced, or, for ConflictSkip, kept; a server whose tar cannot keep
+// them fails with ErrTarCannotSkip before anything is written.
+func UploadArchive(ctx context.Context, client *ssh.Client, paths []string, dstDir string, mode Conflict, progress ArchiveProgress) error {
 	if len(paths) == 0 {
 		return errors.New("nothing to transfer")
 	}
-	return runTar(ctx, client, uploadScript(dstDir), func(stdin io.Writer, _ io.Reader) error {
+	err := runTar(ctx, client, uploadScript(dstDir, mode), func(stdin io.Writer, _ io.Reader) error {
 		return WriteArchive(ctx, streamWriter{stdin}, paths, progress)
 	})
+	return cannotSkip(err)
+}
+
+// cannotSkip is ErrTarCannotSkip for the error of the upload script that
+// says tar cannot keep the files there, and err otherwise.
+func cannotSkip(err error) error {
+	if te := (*TarError)(nil); errors.As(err, &te) && strings.Contains(te.Stderr, keepUnsupported) {
+		return ErrTarCannotSkip
+	}
+	return err
 }
 
 // streamWriter marks the errors of writing to tar's input as the stream

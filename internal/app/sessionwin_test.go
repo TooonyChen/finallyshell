@@ -182,7 +182,9 @@ func TestCloseSessionWindow(t *testing.T) {
 	if p.userClose(second.kind) {
 		t.Fatal("closed without asking")
 	}
-	untilAsked(t, a, p, 1)
+	p.until(t, "the canceled close", func() bool {
+		return len(p.questions()) == 1 && !second.askingCloseSession
+	})
 	q := p.questions()[0]
 	if q.Message != locales.ConfirmCloseAllSessionsTitle() || q.OK != locales.CloseAllSessions() || q.Parent != second.kind {
 		t.Errorf("question %+v", q)
@@ -192,8 +194,9 @@ func TestCloseSessionWindow(t *testing.T) {
 	}
 
 	p.answer = true
-	p.userClose(second.kind)
-	untilAsked(t, a, p, 2)
+	if p.userClose(second.kind) || !second.askingCloseSession {
+		t.Fatal("the second close did not ask for confirmation")
+	}
 	p.until(t, "the window to close", func() bool { return !a.windowOpen(second.kind) })
 	if len(a.wins) != 1 || a.isOpen(db) || !a.isOpen(web) || db.cancel != nil {
 		t.Errorf("%d windows, db open %v, web open %v", len(a.wins), a.isOpen(db), a.isOpen(web))

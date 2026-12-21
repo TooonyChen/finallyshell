@@ -14,18 +14,29 @@ import (
 // still waiting for installation, as when a tab closes while connecting.
 type paneConn struct {
 	io.ReadWriteCloser
-	ready chan struct{}
-	once  sync.Once
+	ready     chan struct{}
+	once      sync.Once
+	output    chan struct{} // latest parsed output, coalesced for the shell follower
+	hadOutput bool          // only the terminal reader uses this
 }
 
 func newPaneConn(conn io.ReadWriteCloser) *paneConn {
-	return &paneConn{ReadWriteCloser: conn, ready: make(chan struct{})}
+	return &paneConn{ReadWriteCloser: conn, ready: make(chan struct{}), output: make(chan struct{}, 1)}
 }
 
 func (c *paneConn) start() { c.once.Do(func() { close(c.ready) }) }
 func (c *paneConn) Read(p []byte) (int, error) {
 	<-c.ready
-	return c.ReadWriteCloser.Read(p)
+	// The terminal has parsed the previous chunk when it asks for more.
+	if c.hadOutput {
+		select {
+		case c.output <- struct{}{}:
+		default:
+		}
+	}
+	n, err := c.ReadWriteCloser.Read(p)
+	c.hadOutput = n > 0
+	return n, err
 }
 func (c *paneConn) Close() error {
 	c.start()

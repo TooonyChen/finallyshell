@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -115,26 +116,50 @@ func resolveLink(c *sftp.Client, p string, e *Entry) {
 	}
 }
 
-// RemoteExisting returns which of names are in the remote directory dir.
-func RemoteExisting(c *sftp.Client, dir string, names []string) []string {
-	var found []string
+// RemoteExisting returns which of the local files and folders paths an
+// upload into the remote folder dir would find there by name, and what
+// each is on both sides, following links as an upload does.
+func RemoteExisting(c *sftp.Client, dir string, paths []string) []Taken {
+	var found []Taken
+	for _, p := range paths {
+		name := filepath.Base(p)
+		there, err := c.Lstat(path.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		if there.Mode()&fs.ModeSymlink != 0 {
+			if target, err := c.Stat(path.Join(dir, name)); err == nil {
+				there = target
+			}
+		}
+		fi, err := os.Stat(p)
+		found = append(found, Taken{Name: name, Folder: err == nil && fi.IsDir(), FolderThere: there.IsDir()})
+	}
+	return found
+}
+
+// LocalExisting returns which of names are in the local directory dir,
+// and whether each is a folder there, following links as a download
+// does. What the remote items are is for RemoteKinds.
+func LocalExisting(dir string, names []string) []Taken {
+	var found []Taken
 	for _, n := range names {
-		if _, err := c.Lstat(path.Join(dir, n)); err == nil {
-			found = append(found, n)
+		p := filepath.Join(dir, n)
+		if _, err := os.Lstat(p); err == nil {
+			fi, err := os.Stat(p)
+			found = append(found, Taken{Name: n, FolderThere: err == nil && fi.IsDir()})
 		}
 	}
 	return found
 }
 
-// LocalExisting returns which of names are in the local directory dir.
-func LocalExisting(dir string, names []string) []string {
-	var found []string
-	for _, n := range names {
-		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
-			found = append(found, n)
-		}
+// RemoteKinds sets which of the items taken, names in the remote folder
+// dir, are folders, following links as a download does.
+func RemoteKinds(c *sftp.Client, dir string, taken []Taken) {
+	for i := range taken {
+		fi, err := c.Stat(path.Join(dir, taken[i].Name))
+		taken[i].Folder = err == nil && fi.IsDir()
 	}
-	return found
 }
 
 // RemoteSize is the number of bytes of the files in p, a file or a
@@ -355,9 +380,31 @@ type Progress func(done int64)
 type counter struct {
 	ctx      context.Context
 	progress Progress
+	measured func(int64) // told the total, and again as files are skipped
 
-	mu   sync.Mutex
-	done int64
+	mu    sync.Mutex
+	done  int64
+	total int64
+}
+
+// measure sets the bytes the transfer will copy.
+func (c *counter) measure(total int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.total = total
+	if c.measured != nil {
+		c.measured(total)
+	}
+}
+
+// skip takes the bytes of a file skipped off the total.
+func (c *counter) skip(size int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.total -= size
+	if c.measured != nil {
+		c.measured(c.total)
+	}
 }
 
 func (c *counter) add(n int) error {
@@ -408,19 +455,20 @@ func (w *countingWriter) Write(p []byte) (int, error) {
 }
 
 // Upload copies the local file or directory src into the remote directory
-// dstDir, as dstDir/<name of src>, replacing files that are there. The
-// files of a directory go several at once (fileWorkers).
-func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, measured func(int64), progress Progress) error {
+// dstDir, as dstDir/<name of src>, into the folders that are there. A
+// file that is there is replaced, or, for ConflictSkip, left as it is,
+// and its bytes are taken off the total, which measured is told again.
+// The files of a directory go several at once (fileWorkers).
+func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, mode Conflict, measured func(int64), progress Progress) error {
 	entries, total, err := planUpload(ctx, src, path.Join(dstDir, filepath.Base(src)))
 	if err != nil {
 		return err
 	}
-	if measured != nil {
-		measured(total)
-	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	cnt := &counter{ctx: ctx, progress: progress}
+	cnt := &counter{ctx: ctx, progress: progress, measured: measured}
+	cnt.measure(total)
+	skip := mode == ConflictSkip
 	// The folders first, a level of the tree at a time, as each needs the
 	// one it is in.
 	var levels [][]uploadEntry
@@ -451,7 +499,7 @@ func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, measured fu
 	return eachFile(ctx, stop, files,
 		func(entry uploadEntry) string { return entry.dst },
 		func(entry uploadEntry) int64 { return entry.info.Size() },
-		func(entry uploadEntry) error { return uploadFile(c, entry.src, entry.dst, entry.info, cnt) })
+		func(entry uploadEntry) error { return uploadFile(c, entry.src, entry.dst, entry.info, cnt, skip) })
 }
 
 // mkdir makes the remote folder p, which may be there already. It asks
@@ -512,14 +560,28 @@ func planUpload(ctx context.Context, src, dst string) ([]uploadEntry, int64, err
 	return entries, total, err
 }
 
-func uploadFile(c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter) (err error) {
+// uploadFile sends the local file src to dst, replacing what is there,
+// or, with skip, leaving a file or a link that is there: it creates dst
+// with O_EXCL, in the same round trip, and looks only when that fails,
+// as servers answer it with a failure that does not say why.
+func uploadFile(c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter, skip bool) (err error) {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := c.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	if skip {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	}
+	out, err := c.OpenFile(dst, flags)
 	if err != nil {
+		if skip {
+			if there, lerr := c.Lstat(dst); lerr == nil && !there.IsDir() {
+				cnt.skip(fi.Size())
+				return nil
+			}
+		}
 		return fmt.Errorf("%s: %w", dst, err)
 	}
 	defer func() {
@@ -580,11 +642,13 @@ func writeSmall(in *os.File, out *sftp.File, fi fs.FileInfo, cnt *counter) (whol
 }
 
 // Download copies the remote file or directory src into the local
-// directory dstDir, as dstDir/<name of src>, replacing files that are
-// there, and returns the local path. It tells measured, when not nil, how
-// many bytes it will fetch, once it has listed a directory's tree, whose
-// files then come several at once (fileWorkers).
-func Download(ctx context.Context, c *sftp.Client, src, dstDir string, measured func(int64), progress Progress) (string, error) {
+// directory dstDir, as dstDir/<name of src>, into the folders that are
+// there, and returns the local path. A file that is there is replaced,
+// or, for ConflictSkip, left as it is, its bytes taken off the total. It
+// tells measured, when not nil, how many bytes it will fetch, once it
+// has listed a directory's tree, whose files then come several at once
+// (fileWorkers), and again as files are skipped.
+func Download(ctx context.Context, c *sftp.Client, src, dstDir string, mode Conflict, measured func(int64), progress Progress) (string, error) {
 	src = path.Clean(src) // as the listing's paths are, which start with it
 	fi, err := c.Stat(src)
 	if err != nil {
@@ -592,21 +656,23 @@ func Download(ctx context.Context, c *sftp.Client, src, dstDir string, measured 
 	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	cnt := &counter{ctx: ctx, progress: progress}
+	cnt := &counter{ctx: ctx, progress: progress, measured: measured}
+	fetch := func(src, dst string, fi fs.FileInfo) error {
+		if mode == ConflictSkip {
+			return downloadSkipping(c, src, dst, fi, cnt)
+		}
+		return downloadFile(c, src, dst, fi, cnt, os.O_TRUNC)
+	}
 	dst := filepath.Join(dstDir, path.Base(src))
 	if !fi.IsDir() {
-		if measured != nil {
-			measured(fi.Size())
-		}
-		return dst, downloadFile(c, src, dst, fi, cnt, os.O_TRUNC)
+		cnt.measure(fi.Size())
+		return dst, fetch(src, dst, fi)
 	}
 	dirs, files, err := listRemote(ctx, c, src)
 	if err != nil {
 		return "", err
 	}
-	if measured != nil {
-		measured(sizeOf(files))
-	}
+	cnt.measure(sizeOf(files))
 	// Where the entry at p goes: inside dst, whatever name the server
 	// sent.
 	local := func(p string) (string, error) {
@@ -637,8 +703,38 @@ func Download(ctx context.Context, c *sftp.Client, src, dstDir string, measured 
 			if err != nil {
 				return err
 			}
-			return downloadFile(c, f.path, target, f.info, cnt, os.O_TRUNC)
+			return fetch(f.path, target, f.info)
 		})
+}
+
+// downloadSkipping is downloadFile for ConflictSkip: a file or a link at
+// dst stays as it is, and the bytes of src are taken off the total. A
+// folder there fails, as it does when replacing.
+func downloadSkipping(c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter) error {
+	kept := func() (bool, error) {
+		there, err := os.Lstat(dst)
+		switch {
+		case err != nil:
+			return false, nil
+		case there.IsDir():
+			return false, &fs.PathError{Op: "open", Path: dst, Err: syscall.EISDIR}
+		}
+		cnt.skip(fi.Size())
+		return true, nil
+	}
+	// Here first, which costs no round trip.
+	if ok, err := kept(); ok || err != nil {
+		return err
+	}
+	err := downloadFile(c, src, dst, fi, cnt, os.O_EXCL)
+	var local *fs.PathError
+	if errors.Is(err, fs.ErrExist) && errors.As(err, &local) && local.Path == dst {
+		// Made meanwhile.
+		if ok, kerr := kept(); ok || kerr != nil {
+			return kerr
+		}
+	}
+	return err
 }
 
 // isInside reports whether p is in dir, as a name the server sends must

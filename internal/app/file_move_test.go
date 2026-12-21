@@ -345,9 +345,9 @@ func TestFileMoveRefused(t *testing.T) {
 	}
 }
 
-// A taken name asks first: declining leaves both, replacing replaces a
-// file; a folder is never merged or replaced, which the report says,
-// and what could move moved.
+// A taken name asks first: Cancel leaves both, Replace files replaces a
+// file, Skip files leaves both; a file and a folder never replace each
+// other, which the report says, and what could move moved.
 func TestFileMoveConflict(t *testing.T) {
 	f := newMoveFixture(t)
 	a, tt, s := f.a, f.tt, f.s
@@ -357,10 +357,10 @@ func TestFileMoveConflict(t *testing.T) {
 	f.dragRow(t, "app.yaml", "rebel")
 	f.p.until(t, "the question", func() bool { return a.replace != nil && !s.files.moving })
 	tt.Frame()
-	if !tt.HasText(locales.ReplaceTitle()) || !tt.HasText(locales.ReplaceBody(1, rebel)) {
+	if !tt.HasText(locales.NameConflictTitle(1, rebel)) || !tt.HasText(locales.NameConflictFile()) ||
+		!tt.HasText(locales.NameConflictBodyFiles()) || tt.HasText(locales.NameConflictBody()) {
 		t.Fatalf("no question; texts %q", tt.Texts())
 	}
-	saveShot(t, tt, "file-move-replace-en.png")
 	if err := tt.Click(locales.Cancel()); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,18 @@ func TestFileMoveConflict(t *testing.T) {
 		t.Fatalf("declining changed something: question %+v, report %+v", a.replace, a.moveReport)
 	}
 
-	// Replace, with another file beside it that moves at once.
+	// Skip files: both stay, and it is not a failure.
+	f.dragRow(t, "app.yaml", "rebel")
+	f.p.until(t, "the question", func() bool { return a.replace != nil && !s.files.moving })
+	if err := tt.Click(locales.SkipFiles()); err != nil {
+		t.Fatal(err)
+	}
+	f.moved(t)
+	if a.replace != nil || a.moveReport != nil || f.read(t, "app.yaml") != appYAML || f.read(t, "rebel/app.yaml") != "old: true\n" {
+		t.Fatalf("skipping changed something: question %+v, report %+v", a.replace, a.moveReport)
+	}
+
+	// Replace files, with another file beside it that moves at once.
 	tt.ClickAt(tableRowCenter(t, tt, "app.yaml"))
 	x, y := tableRowCenter(t, tt, "legacy.ini")
 	tt.ClickAtWith(ui.Cmd, x, y)
@@ -378,7 +389,7 @@ func TestFileMoveConflict(t *testing.T) {
 	if !f.exists("rebel/legacy.ini") || f.exists("legacy.ini") {
 		t.Error("legacy.ini, whose name is free, waited for the question")
 	}
-	if err := tt.Click(locales.Replace()); err != nil {
+	if err := tt.Click(locales.ReplaceFiles()); err != nil {
 		t.Fatal(err)
 	}
 	f.moved(t)
@@ -386,16 +397,16 @@ func TestFileMoveConflict(t *testing.T) {
 		t.Fatalf("replace: app.yaml %v; report %+v", f.exists("app.yaml"), a.moveReport)
 	}
 
-	// A folder onto a folder of the same name, beside a file: the file
-	// moves, the folder stays, and the report says why.
-	os.MkdirAll(filepath.Join(rebel, "magpie"), 0o755)
+	// A folder onto a file of the same name, beside a file: the file
+	// moves, the folder stays, and the report says why; nothing asks.
+	os.WriteFile(filepath.Join(rebel, "magpie"), []byte("a file"), 0o644)
 	tt.ClickAt(tableRowCenter(t, tt, "magpie"))
 	x, y = tableRowCenter(t, tt, "big.log")
 	tt.ClickAtWith(ui.Cmd, x, y)
 	f.dragRow(t, "magpie", "rebel")
 	f.moved(t)
 	if a.replace != nil {
-		t.Fatal("asked to replace a folder")
+		t.Fatal("asked to replace a file with a folder")
 	}
 	r := a.moveReport
 	if r == nil || len(r.failed) != 1 || r.failed[0].name != "magpie" || r.moved != 1 {
@@ -404,7 +415,7 @@ func TestFileMoveConflict(t *testing.T) {
 	if !tt.HasText(locales.MoveFailedTitle(1)) || !tt.HasText(locales.MoveFolderExists("magpie")) || !tt.HasText(locales.MoveOthersMoved(1, rebel)) {
 		t.Fatalf("report shows %q", tt.Texts())
 	}
-	if !f.exists("magpie/sub") || !f.exists("rebel/big.log") || f.exists("big.log") {
+	if !f.exists("magpie/sub") || !f.exists("rebel/big.log") || f.exists("big.log") || f.read(t, "rebel/magpie") != "a file" {
 		t.Errorf("magpie %v, big.log moved %v", f.exists("magpie/sub"), f.exists("rebel/big.log"))
 	}
 	saveShot(t, tt, "file-move-failed-en.png")
@@ -434,6 +445,211 @@ func TestFileMoveConflict(t *testing.T) {
 	tt.Frame()
 	if a.moveReport != nil {
 		t.Fatal("Escape left the report")
+	}
+}
+
+// mergeFixture is the move fixture with release (assets, logs and
+// index.html in it) beside www, which has the same three names, the
+// panel in release. assets merges, with a file of the same name in it.
+func mergeFixture(t *testing.T) *editorFixture {
+	t.Helper()
+	f := newMoveFixture(t)
+	for p, data := range map[string]string{
+		"release/assets/app.css":   "new css",
+		"release/assets/logo.png":  "new logo",
+		"release/assets/img/a.png": "a",
+		"release/logs/today.log":   "today",
+		"release/index.html":       "new index",
+		"release/robots.txt":       "robots",
+		"www/assets/logo.png":      "old logo",
+		"www/assets/keep.txt":      "keep",
+		"www/logs/old.log":         "old",
+		"www/index.html":           "old index",
+	} {
+		p = filepath.Join(f.dir, p)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	delete(f.s.files.subdirs, f.dir) // read again, with the new folders
+	f.a.openDir(f.s, filepath.Join(f.dir, "release"))
+	f.settled(t)
+	f.tt.Frame()
+	return f
+}
+
+// dragAllTo chooses every row of the table and drags them onto the
+// folder to of the tree, and waits for the question.
+func (f *editorFixture) dragAllTo(t *testing.T, to string) {
+	t.Helper()
+	tt := f.tt
+	names := shownNames(&f.s.files)
+	tt.ClickAt(tableRowCenter(t, tt, names[0]))
+	for _, n := range names[1:] {
+		x, y := tableRowCenter(t, tt, n)
+		tt.ClickAtWith(ui.Cmd, x, y)
+	}
+	f.s.files.tree.Open.Add(f.dir)
+	tt.Frame()
+	f.p.until(t, "the tree", func() bool { return f.s.files.subdirs[f.dir] != nil })
+	tt.Frame()
+	f.centerInTree(t, to)
+	x0, y0 := tableRowCenter(t, tt, names[0])
+	x1, y1 := treeRowCenter(t, tt, to)
+	dragTo(tt, x0, y0, x1, y1)
+	f.p.until(t, "the question", func() bool { return f.a.replace != nil && !f.s.files.moving })
+	tt.Frame()
+}
+
+// Folders of the same name merge: Replace files replaces the files of
+// the same names in them, and the folders moved are gone once empty.
+func TestFileMoveMergeReplace(t *testing.T) {
+	f := mergeFixture(t)
+	a, tt := f.a, f.tt
+	www := filepath.Join(f.dir, "www")
+	// The tree shows www/assets, which has no folders yet.
+	f.s.files.tree.Open.Add(www)
+	f.s.files.tree.Open.Add(filepath.Join(www, "assets"))
+	f.p.until(t, "www/assets in the tree", func() bool {
+		tt.Frame()
+		subs, loaded := f.s.files.subdirs[filepath.Join(www, "assets")]
+		return loaded && len(subs) == 0
+	})
+	f.dragAllTo(t, www)
+	// robots.txt, whose name is free, moved before the question.
+	if !f.exists("www/robots.txt") || f.exists("release/robots.txt") {
+		t.Error("robots.txt waited for the question")
+	}
+	q := a.replace
+	want := []remotefs.Taken{
+		{Name: "assets", Folder: true, FolderThere: true}, {Name: "logs", Folder: true, FolderThere: true}, {Name: "index.html"},
+	}
+	if !slices.Equal(q.items, want) || q.dir != www {
+		t.Fatalf("question %+v", q)
+	}
+	for _, s := range []string{locales.NameConflictTitle(3, www), locales.NameConflictFolderMerges(), locales.NameConflictFile(),
+		locales.NameConflictBody(), locales.SkipFiles(), locales.ReplaceFiles(), "assets", "logs", "index.html"} {
+		if !tt.HasText(s) {
+			t.Errorf("no %q; texts %q", s, tt.Texts())
+		}
+	}
+	saveShot(t, tt, "file-move-merge-en.png")
+	f.p.SetLocale("zh-Hans")
+	tt.Frame()
+	for _, s := range []string{www + " 中已经有 3 个同名项目", "文件夹 · 将合并", "文件", "取消", "跳过同名文件", "覆盖同名文件",
+		"同名文件夹会合并到已有的文件夹里。同名的文件（包括文件夹里面的）要怎么处理？"} {
+		if !tt.HasText(s) {
+			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
+		}
+	}
+	saveShot(t, tt, "file-move-merge-zh-Hans.png")
+	f.p.SetLocale("")
+	tt.Frame()
+
+	// The Enter key answers Replace files, which has the focus.
+	tt.Key(0, ui.KeyEnter)
+	f.moved(t)
+	if a.replace != nil || a.moveReport != nil {
+		t.Fatalf("question %+v, report %+v", a.replace, a.moveReport)
+	}
+	for p, want := range map[string]string{
+		"www/assets/app.css": "new css", "www/assets/logo.png": "new logo", "www/assets/keep.txt": "keep",
+		"www/assets/img/a.png": "a", "www/logs/today.log": "today", "www/logs/old.log": "old", "www/index.html": "new index",
+	} {
+		if got := f.read(t, p); got != want {
+			t.Errorf("%s holds %q, want %q", p, got, want)
+		}
+	}
+	for _, p := range []string{"release/assets", "release/logs", "release/index.html"} {
+		if f.exists(p) {
+			t.Errorf("%s is still there", p)
+		}
+	}
+	// The tree shows the folders where they are: img, in the assets
+	// there now, and no longer in release.
+	release := filepath.Join(f.dir, "release")
+	f.p.until(t, "the tree", func() bool {
+		subs, loaded := f.s.files.subdirs[filepath.Join(www, "assets")]
+		return loaded && slices.Contains(subs, filepath.Join(www, "assets", "img")) &&
+			!slices.Contains(f.s.files.subdirs[release], filepath.Join(release, "assets"))
+	})
+	if len(f.s.files.entries) != 0 {
+		t.Errorf("release lists %d items", len(f.s.files.entries))
+	}
+}
+
+// Skip files merges the folders too and leaves the files of the same
+// names on both sides; the folders that keep them stay where they were.
+// Cancel moves none of the names taken.
+func TestFileMoveMergeSkipCancel(t *testing.T) {
+	f := mergeFixture(t)
+	a, tt := f.a, f.tt
+	www := filepath.Join(f.dir, "www")
+	f.dragAllTo(t, www)
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	f.moved(t)
+	if !f.exists("www/robots.txt") || a.moveReport != nil {
+		t.Errorf("robots.txt moved %v; report %+v", f.exists("www/robots.txt"), a.moveReport)
+	}
+	for p, want := range map[string]string{"release/assets/app.css": "new css", "release/logs/today.log": "today", "release/index.html": "new index", "www/index.html": "old index"} {
+		if got := f.read(t, p); got != want {
+			t.Errorf("Cancel: %s holds %q", p, got)
+		}
+	}
+	if f.exists("www/assets/app.css") {
+		t.Error("Cancel merged assets")
+	}
+
+	f.dragAllTo(t, www)
+	if err := tt.Click(locales.SkipFiles()); err != nil {
+		t.Fatal(err)
+	}
+	f.moved(t)
+	if a.replace != nil || a.moveReport != nil {
+		t.Fatalf("question %+v, report %+v", a.replace, a.moveReport)
+	}
+	for p, want := range map[string]string{
+		"www/assets/app.css": "new css", "www/assets/logo.png": "old logo", "www/assets/keep.txt": "keep",
+		"www/assets/img/a.png": "a", "www/logs/today.log": "today", "www/logs/old.log": "old", "www/index.html": "old index",
+		"release/assets/logo.png": "new logo", "release/index.html": "new index",
+	} {
+		if got := f.read(t, p); got != want {
+			t.Errorf("%s holds %q, want %q", p, got, want)
+		}
+	}
+	for _, p := range []string{"release/logs", "release/assets/app.css", "release/assets/img"} {
+		if f.exists(p) {
+			t.Errorf("%s is still there", p)
+		}
+	}
+	// What stayed is listed, and the tree shows both.
+	f.p.until(t, "the listing", func() bool { return f.listed("assets") && f.listed("index.html") && !f.listed("logs") })
+}
+
+// A folder onto a file, deep in a merge: the rest merges, the report
+// names the path that did not move.
+func TestFileMoveMergeFailure(t *testing.T) {
+	f := mergeFixture(t)
+	a, tt := f.a, f.tt
+	www := filepath.Join(f.dir, "www")
+	os.WriteFile(filepath.Join(www, "assets", "img"), []byte("a file"), 0o644)
+	f.dragAllTo(t, www)
+	if err := tt.Click(locales.ReplaceFiles()); err != nil {
+		t.Fatal(err)
+	}
+	f.moved(t)
+	r := a.moveReport
+	if r == nil || len(r.failed) != 1 || r.failed[0].name != "assets" || r.moved != 3 {
+		t.Fatalf("report %+v", r)
+	}
+	if !tt.HasText(locales.MoveFolderExists(filepath.Join("assets", "img"))) {
+		t.Errorf("report shows %q", tt.Texts())
+	}
+	if f.read(t, "www/assets/app.css") != "new css" || f.read(t, "release/assets/img/a.png") != "a" || f.read(t, "www/assets/img") != "a file" {
+		t.Error("the merge did not go on past the folder that could not move")
 	}
 }
 

@@ -218,7 +218,6 @@ func (a *App) connect(s *Session, secret string) {
 		if addr, ok := client.RemoteAddr().(*net.TCPAddr); ok {
 			ip = addr.IP.String()
 		}
-		var loginPane *pane // used by the shell and SFTP callbacks on the UI thread
 		a.post(func() {
 			if !stopDisposal() || ctx.Err() != nil {
 				for _, term := range terms {
@@ -252,6 +251,7 @@ func (a *App) connect(s *Session, secret string) {
 			s.files.loading, s.files.err = true, nil
 			var loginLines []string
 			var loginEnter bool
+			var loginPane *pane
 			if len(s.panes.order) > 0 && h.LoginCommandID != "" {
 				if cmd := a.quick().Command(h.LoginCommandID); cmd != nil {
 					loginLines, loginEnter = config.QuickCommandLines(cmd.Text), cmd.Enter
@@ -294,8 +294,8 @@ func (a *App) connect(s *Session, secret string) {
 		}
 		home, _ := sc.Getwd()
 		home = path.Join("/", home)
-		// Finish the initial directory read before publishing SFTP. A login
-		// command may already have changed directories while it was opening.
+		// Finish the initial directory read before publishing SFTP. The
+		// focused shell may already have changed directory as it opened.
 		entries, err := remotefs.ReadDir(sc, home)
 		a.post(func() {
 			if ctx.Err() != nil {
@@ -304,7 +304,7 @@ func (a *App) connect(s *Session, secret string) {
 			}
 			s.sftp = sc
 			a.dirLoaded(s, home, entries, err, false)
-			if loginPane != nil && s.pane() == loginPane {
+			if p := s.pane(); p != nil && p.shell.followPending {
 				a.followShellDir(s)
 			}
 		})
@@ -402,6 +402,14 @@ func (a *App) terminalOptions(h *config.Host) terminal.Options {
 	a.mouseOptions(&o)
 	a.keyOptions(&o)
 	a.appearanceOptions(&o)
+	switch a.settings.TermCursorStyle.Normal() {
+	case config.CursorBar:
+		o.Cursor = terminal.CursorBar
+	case config.CursorUnderline:
+		o.Cursor = terminal.CursorUnderline
+	default:
+		o.Cursor = terminal.CursorBlock
+	}
 	return o
 }
 
@@ -447,6 +455,7 @@ func (s *Session) stopConnection(keepDisplay bool) {
 		s.sftp = nil
 	}
 	s.files.loading = false
+	s.files.listingDir = ""
 	s.files.treeBusy = make(map[string]bool)
 	s.files.pathEditing = false
 	for _, p := range s.panes.panes() {

@@ -49,6 +49,9 @@ type transferJob struct {
 	src    string // a local path to upload, or a remote one to download
 	dstDir string // the remote or local directory it goes into
 	local  string // the local copy of a finished download
+	// conflict is what the user chose for the files whose names are
+	// taken where they go: replace or skip; a retry keeps it.
+	conflict remotefs.Conflict
 
 	// archive packs srcs, all in one folder, with tar on the server,
 	// over an exec channel of ssh (archive.go); src is the first.
@@ -133,13 +136,17 @@ func (q *transferQueue) stop(t *transferJob) {
 	}
 }
 
-// replaceQuestion asks before a transfer replaces items of the same name.
+// replaceQuestion asks what a move or a transfer does with the items
+// whose names are taken where they go (nameConflictView): merge the
+// folders and replace the files of the same names, or skip them, or
+// leave the items.
 type replaceQuestion struct {
-	count int
+	items []remotefs.Taken
 	dir   string
-	yes   func()
-	no    func()   // when not nil, what declining does
-	sess  *Session // whose folder it is: its panel's window asks
+	// yes goes on with remotefs.ConflictReplace or ConflictSkip.
+	yes  func(remotefs.Conflict)
+	no   func()   // when not nil, what declining does
+	sess *Session // whose folder it is: its panel's window asks
 }
 
 // upload sends local files and folders into the remote directory dir of
@@ -154,10 +161,6 @@ func (a *App) uploadAs(s *Session, paths []string, dir string, archive bool) {
 		return
 	}
 	paths = slices.Clone(paths)
-	names := make([]string, len(paths))
-	for i, p := range paths {
-		names[i] = filepath.Base(p)
-	}
 	client := s.client
 	q := &a.transfers
 	var jobs []*transferJob
@@ -175,27 +178,28 @@ func (a *App) uploadAs(s *Session, paths []string, dir string, archive bool) {
 			q.releaseClipboardDir(t.sourceDir)
 		}
 	}
-	start := func() {
+	start := func(mode remotefs.Conflict) {
 		if s.sftp != sc {
 			discard()
 			return
 		}
 		for _, t := range jobs {
+			t.conflict = mode
 			a.enqueue(t)
 		}
 	}
 	go func() {
-		taken := remotefs.RemoteExisting(sc, dir, names)
+		taken := remotefs.RemoteExisting(sc, dir, paths)
 		a.post(func() {
 			if s.sftp != sc {
 				discard()
 				return
 			}
 			if len(taken) > 0 {
-				a.askReplace(&replaceQuestion{count: len(taken), dir: dir, yes: start, no: discard, sess: s})
+				a.askReplace(&replaceQuestion{items: taken, dir: dir, yes: start, no: discard, sess: s})
 				return
 			}
-			start()
+			start(remotefs.ConflictReplace)
 		})
 	}()
 }
@@ -223,24 +227,37 @@ func (a *App) downloadFrom(s *Session, from string, names []string, dir string, 
 		dir = a.downloadDir()
 	}
 	client := s.client
-	start := func() {
+	start := func(mode remotefs.Conflict) {
+		if s.sftp != sc {
+			return
+		}
 		srcs := make([]string, len(names))
 		for i, n := range names {
 			srcs[i] = path.Join(from, n)
 		}
 		if archive {
-			a.enqueue(&transferJob{sess: s, sftp: sc, ssh: client, dir: download, archive: true, src: srcs[0], srcs: srcs, dstDir: dir})
+			a.enqueue(&transferJob{sess: s, sftp: sc, ssh: client, dir: download, archive: true, src: srcs[0], srcs: srcs, dstDir: dir, conflict: mode})
 			return
 		}
 		for _, src := range srcs {
-			a.enqueue(&transferJob{sess: s, sftp: sc, dir: download, src: src, dstDir: dir})
+			a.enqueue(&transferJob{sess: s, sftp: sc, dir: download, src: src, dstDir: dir, conflict: mode})
 		}
 	}
-	if taken := remotefs.LocalExisting(dir, names); len(taken) > 0 {
-		a.askReplace(&replaceQuestion{count: len(taken), dir: dir, yes: start, sess: s})
+	// Here, which takes no round trip; what the items taken are, on the
+	// server, off the UI thread.
+	taken := remotefs.LocalExisting(dir, names)
+	if len(taken) == 0 {
+		start(remotefs.ConflictReplace)
 		return
 	}
-	start()
+	go func() {
+		remotefs.RemoteKinds(sc, from, taken)
+		a.post(func() {
+			if s.sftp == sc {
+				a.askReplace(&replaceQuestion{items: taken, dir: dir, yes: start, sess: s})
+			}
+		})
+	}()
 }
 
 // pickAndUpload uploads files, or a folder, the user chooses into the
@@ -374,7 +391,7 @@ func (a *App) transfer(ctx context.Context, t *transferJob, report remotefs.Arch
 	if err != nil || !t.archive || t.dir != download {
 		return local, remotefs.SkippedLinks{}, err
 	}
-	return remotefs.DownloadArchive(ctx, t.ssh, t.srcs, t.dstDir, report)
+	return remotefs.DownloadArchive(ctx, t.ssh, t.srcs, t.dstDir, t.conflict, report)
 }
 
 // copyFiles is transfer, but for archive downloads, which it only
@@ -400,7 +417,7 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 			}
 		}()
 		if t.dir == upload {
-			return "", remotefs.UploadArchive(ctx, t.ssh, t.srcs, t.dstDir, report)
+			return "", remotefs.UploadArchive(ctx, t.ssh, t.srcs, t.dstDir, t.conflict, report)
 		}
 		return "", nil
 	}
@@ -412,13 +429,13 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 	}
 	progress := func(done int64) { report(done, "") }
 	if t.dir == upload {
-		return "", remotefs.Upload(ctx, t.sftp, t.src, t.dstDir, measured, progress)
+		return "", remotefs.Upload(ctx, t.sftp, t.src, t.dstDir, t.conflict, measured, progress)
 	}
 	// The download folder of the settings may be gone.
 	if err := os.MkdirAll(t.dstDir, 0o755); err != nil {
 		return "", err
 	}
-	return remotefs.Download(ctx, t.sftp, t.src, t.dstDir, measured, progress)
+	return remotefs.Download(ctx, t.sftp, t.src, t.dstDir, t.conflict, measured, progress)
 }
 
 // measure counts the bytes in an archive transfer.

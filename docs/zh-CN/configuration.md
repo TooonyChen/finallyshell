@@ -147,6 +147,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `termEncoding` | 选“默认”的主机用的服务器字符编码：`gbk`、`gb18030`、`big5`、`shift_jis`、`euc-jp`、`euc-kr`、`iso-8859-1` 或 `windows-1252`。 | `utf-8`，不转码（不认识的值也是）。 |
 | `termBackspace` | `ctrl-h`：选“默认”的主机退格键发送 `^H`。 | `^?` |
 | `termDelete` | `del` 或 `ctrl-h`：选“默认”的主机删除键发送什么。 | `ESC [3~` |
+| `termCursorStyle` | 新建本地和 SSH 终端的默认光标样式：`block`（块状）、`bar`（竖线）或 `underline`（短横线）。此项参与同步。选回块状时不保存这个键。 | `block`（空值或不认识的值也是）。 |
 | `localShell` | 本地终端运行的程序和参数，一行命令，像 shell 那样分成多个参数（可以用引号），比如 `pwsh -NoLogo` 或 `/opt/homebrew/bin/fish -l`。这台电脑自己的，不同步。 | 登录 shell；Windows 上是 PowerShell。 |
 | `optionAsAlt` | `true` 时在 macOS 上把 Option 用作 Alt（Meta）键。 | 关。 |
 | `termFontFamily` | 终端字体，逗号隔开的列表。 | JetBrains Mono, Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace |
@@ -244,7 +245,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 }
 ```
 
-- `groups` 和 `commands` 的顺序就是页面上显示的顺序。命令的 `group` 是某个分组的 `id`；没有它，或者分组已经不在了的命令，不属于任何分组，只显示在“全部”下。
+- `groups` 和 `commands` 的顺序就是页面上显示的顺序。拖动分组后保存新的 `groups` 顺序，ID 和命令归属保持不变，无需额外的排序字段。命令的 `group` 是某个分组的 `id`；没有它，或者分组已经不在了的命令，不属于任何分组，只显示在“全部”下。
 - `name` 是按钮上的文字，为空时显示 `text` 的第一行。`text` 是命令，各行用 `\n` 分隔；末尾的空行不发送。
 - `enter` 表示每行后面发送回车；为 `false` 时最后一行后面不发送。没有这个键的命令视为开启。
 - 程序不认识的键在保存时原样保留，更高的 `version` 也一样。

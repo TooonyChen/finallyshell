@@ -547,6 +547,41 @@ func TestPanesFollowFocusedShell(t *testing.T) {
 	}
 }
 
+func TestPanesFollowDirectoryReports(t *testing.T) {
+	home := followHome(t)
+	a, p, s, tt, srv := paneHost(t, home, false)
+	report := func(i int, dir string) {
+		t.Helper()
+		if err := srv.WriteShell(i, []byte("\x1b]7;file://web-1"+dir+"\x07")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filesIn := func(dir string) {
+		t.Helper()
+		p.until(t, "the file panel in "+dir, func() bool {
+			return s.files.cwd == dir && !s.files.loading
+		})
+	}
+	filesIn(home)
+	first := s.pane()
+	report(0, home)
+	p.until(t, "the first shell directory", func() bool { return first.shell.dir == home })
+	report(0, home+"/a")
+	filesIn(home + "/a")
+
+	press(tt, a, scSplitRight)
+	untilPanes(t, p, s, 2)
+	report(1, home+"/b")
+	filesIn(home + "/b")
+	report(0, home+"/c")
+	p.until(t, "the background pane's directory", func() bool { return first.shell.dir == home+"/c" })
+	if s.files.cwd != home+"/b" || s.files.loading {
+		t.Fatal("the background pane changed the file listing")
+	}
+	press(tt, a, scFocusPaneLeft)
+	filesIn(home + "/c")
+}
+
 // A local terminal splits into another run of its program; a pane whose
 // program exits closes, and the last one's exit ends the tab's as
 // before.

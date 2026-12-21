@@ -229,6 +229,8 @@ func (a *App) connectionPage(c *ui.Context) {
 // that the whole row takes the menu and the drops.
 func (a *App) connTreeView(c *ui.Context, m *managerState, later *[]func()) {
 	t := a.newManagerTree(m)
+	// Retain the sidebar's chosen connections without keyboard focus.
+	m.tree.List.KeepAccent = true
 	choose := a.treeFrame(c, m, t)
 	over := managerItem{}
 	drop := a.treeDropZone(m, later, &over)

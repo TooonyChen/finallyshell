@@ -89,25 +89,36 @@ func settle(p *fakePlatform, d time.Duration) {
 
 func TestFilesFollowLoginCommand(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		sftpLate bool
-		follow   bool
+		name               string
+		sftpLate, noFollow bool
+		shellLate, probe   bool
 	}{
-		{"SFTP ready before directory report", false, true},
-		{"SFTP ready after directory report", true, true},
-		{"following disabled", true, false},
+		{name: "SFTP ready before directory report"},
+		{name: "SFTP ready after directory report", sftpLate: true},
+		{name: "following disabled", sftpLate: true, noFollow: true},
+		{name: "late OSC 7 report", shellLate: true},
+		{name: "late prompt without OSC 7", shellLate: true, probe: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := followHome(t)
 			target := home + "/a"
+			if tc.shellLate {
+				reads := shellDirReads
+				t.Cleanup(func() { shellDirReads = reads })
+				shellDirReads = []time.Duration{10 * time.Millisecond, 30 * time.Millisecond}
+			}
+			fd := &fakeShellDir{dir: home}
+			if tc.probe {
+				standInShell(t, fd)
+			}
 			srv := sshtest.StartSFTP(t, home)
 			a, p := testApp(t)
 			t.Cleanup(a.CloseAll)
-			a.settings.NoFollowTerminalDir = !tc.follow
+			a.settings.NoFollowTerminalDir = tc.noFollow
 			cmd := &config.QuickCommand{Name: "Open project", Text: "cd " + target, Enter: true}
 			a.quick().AddCommand(cmd, "")
 			h := &config.Host{ID: "login-follow", Addr: srv.Host, Port: srv.Port, User: "tester",
-				Auth: config.AuthPassword, NoMonitor: true, LoginCommandID: cmd.ID}
+				Auth: config.AuthPassword, NoMonitor: !tc.probe, LoginCommandID: cmd.ID}
 			a.hosts.Add(h)
 			a.passwords[h.ID] = sshtest.Password
 			a.openSession(h)
@@ -132,7 +143,15 @@ func TestFilesFollowLoginCommand(t *testing.T) {
 				})
 			}
 			untilInput(t, p, srv, cmd.Text+"\r")
-			if err := srv.WriteShell(0, []byte("\x1b]7;file://web-1"+target+"\x07")); err != nil {
+			if tc.shellLate {
+				settle(p, 150*time.Millisecond) // after both scheduled reads
+			}
+			output := "\x1b]7;file://web-1" + target + "\x07"
+			if tc.probe {
+				fd.set(target)
+				output = "tester@web-1:a$ "
+			}
+			if err := srv.WriteShell(0, []byte(output)); err != nil {
 				t.Fatal(err)
 			}
 			p.until(t, "the login command's directory", func() bool { return s.pane().shell.dir == target })
@@ -143,11 +162,26 @@ func TestFilesFollowLoginCommand(t *testing.T) {
 				installSFTP()
 			}
 			want := home
-			if tc.follow {
+			if !tc.noFollow {
 				want = target
 			}
 			p.until(t, "the expected SFTP directory", func() bool { return s.files.cwd == want && !s.files.loading })
 		})
+	}
+}
+
+func TestFilesFollowLatestDirectory(t *testing.T) {
+	home := followHome(t)
+	a, p, s, _ := followServer(t, home, false)
+	pane := s.pane()
+	a.shellDirRead(s, pane, home, true)
+
+	// Both changes reach the UI before the first SFTP listing finishes.
+	a.shellDirRead(s, pane, home+"/a", false)
+	a.shellDirRead(s, pane, home, false)
+	p.until(t, "the last SFTP listing", func() bool { return !s.files.loading })
+	if got := s.files.cwd; got != home {
+		t.Fatalf("the file panel shows %q, want %q", got, home)
 	}
 }
 

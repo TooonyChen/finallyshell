@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"path"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +25,9 @@ type shellDirState struct {
 	// so a command that leaves it, as ls, keeps the folder the user
 	// browsed.
 	dir string
+	// followPending remembers a follow request made before the shell's
+	// directory was known or before the file panel could open it.
+	followPending bool
 	// wake asks the connection's follower to read the directory, and the
 	// foreground program, after a command: nil while none runs.
 	wake chan struct{}
@@ -54,17 +58,29 @@ var readShellState = monitor.ShellState
 // for the shell p.pick says), which also tells the program, while the tabs
 // show agents. Runs on the UI thread.
 //
-// One goroutine reads, one read at a time, so a tab never has more than
-// one in flight: after a command (wake), and after a key that can end or
-// stop a program (agentWatch.wake), it reads as shellDirReads says, and,
-// while the tab shows an agent, every agentPoll, so that the agent goes
-// when it ends by itself.
+// A single goroutine per pane handles terminal output, reads after keystrokes,
+// and checks whether a foreground agent is still running.
 func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ssh.Client, term *terminal.Terminal, probe, followInitialDir bool) {
 	wake := make(chan struct{}, 1)
 	w := &agentWatch{wake: make(chan struct{}, 1)}
 	w.on.Store(!a.settings.NoAgentIcons)
 	p.shell = shellDirState{wake: wake, agents: w}
 	delays, readServer, poll := shellDirReads, readShellState, agentPoll // as tests set them now
+	output := p.conn.output
+	baseline := !followInitialDir
+	lastDir := ""
+	sendDir := func(dir string) {
+		if ctx.Err() != nil || dir == "" || dir == lastDir {
+			return
+		}
+		first := baseline
+		lastDir, baseline = dir, false
+		a.post(func() {
+			if ctx.Err() == nil && p.shell.wake == wake {
+				a.shellDirRead(s, p, dir, first)
+			}
+		})
+	}
 	// sent is the agent the follower last sent the UI thread, which the
 	// tab shows once it has taken it, and sentTurn the setting's turn
 	// then (agentWatch.turns): only the goroutine uses them.
@@ -75,7 +91,7 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 	// after it. A read that fails, as one that times out, tells nothing:
 	// the tab keeps what it shows, and keeps reading while that is an
 	// agent.
-	read := func(dir, baseline bool) (agent bool) {
+	read := func(dir bool) (agent bool) {
 		turn := w.turns.Load() // before on: a turn read is never newer
 		agents := probe && w.on.Load()
 		d := ""
@@ -91,89 +107,85 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 			cancel()
 		}
 		if serverDir {
-			d = sh.Dir
+			// The terminal may have received a directory during the probe.
+			if d = term.Dir(); d == "" && err == nil {
+				d = sh.Dir
+			}
+		}
+		if dir {
+			sendDir(d)
 		}
 		ag := sent
 		if agents && err == nil {
 			ag = sh.Agent()
 		}
-		newDir := dir && d != ""
 		// Only a change redraws: one from what was sent, though the UI
 		// thread may not have taken it yet, or since the setting changed.
 		newAgent := agents && err == nil && (ag != sent || turn != sentTurn)
-		if ctx.Err() != nil || !newDir && !newAgent {
-			return agents && ag != nil
-		}
-		if newAgent {
+		if ctx.Err() == nil && newAgent {
 			sent, sentTurn = ag, turn
+			a.post(func() {
+				if ctx.Err() == nil && p.shell.wake == wake {
+					a.shellAgentRead(p, ag)
+				}
+			})
 		}
-		a.post(func() {
-			if ctx.Err() != nil || p.shell.wake != wake {
-				return
-			}
-			if newDir {
-				a.shellDirRead(s, p, d, baseline)
-			}
-			if newAgent {
-				a.shellAgentRead(p, ag)
-			}
-		})
 		return agents && ag != nil
 	}
-	// The first reads, as the shell starts, are where it is before any
-	// command, from which a command that keeps it is told apart: without
-	// them, the first command's read would always be a change, and take
-	// the panel from a folder the user browsed to. When a login command
-	// runs, the first reads can already reflect a directory it changed.
-	wake <- struct{}{}
 	shellFollowers.Add(1) // here, so that it counts from the start
 	go func() {
 		defer shellFollowers.Add(-1)
-		baseline, agent := !followInitialDir, false
-		for {
-			// While the tab shows an agent, it reads again now and then.
-			var tick *time.Timer
-			var ticked <-chan time.Time
-			if agent && w.on.Load() {
-				tick = time.NewTimer(poll)
-				ticked = tick.C
+		nextRead, remaining := time.After(delays[0]), delays[1:]
+		readDir := true
+		quietDelay := delays[len(delays)-1]
+		quietTimer := time.NewTimer(quietDelay)
+		quietTimer.Stop()
+		defer quietTimer.Stop()
+		var quiet, nextAgent <-chan time.Time
+		readAndWatchAgent := func(dir bool) {
+			nextAgent = nil
+			if read(dir) && w.on.Load() {
+				nextAgent = time.After(poll)
 			}
-			dir, polled := true, false
+		}
+		for ctx.Err() == nil {
 			select {
 			case <-ctx.Done():
-			case <-wake:
-			case <-w.wake:
-				dir = false // the agent alone: the directory follows commands
-			case <-ticked:
-				polled = true
-			}
-			if tick != nil {
-				tick.Stop()
-			}
-			switch {
-			case ctx.Err() != nil:
 				return
-			case polled:
-				agent = read(false, false)
-				continue
-			}
-			for i := 0; i < len(delays); {
-				select {
-				case <-ctx.Done():
-					return
-				case <-wake: // a command: wait for it from the start
-					i, baseline, dir = 0, false, true
-					continue
-				case <-w.wake:
-					i = 0
-					continue
-				case <-time.After(delays[i]):
+			case <-wake:
+				baseline, readDir = false, true
+				nextRead, remaining = time.After(delays[0]), delays[1:]
+			case <-w.wake:
+				if nextRead == nil || !readDir {
+					readDir = false
+					nextRead, remaining = time.After(delays[0]), delays[1:]
 				}
-				agent = read(dir, baseline)
-				i++
-			}
-			if dir {
-				baseline = false
+			case <-output:
+				if dir := term.Dir(); dir != "" {
+					sendDir(dir)
+				} else if probe {
+					// A prompt can come back after both command reads or
+					// without a key press. Wait for quiet so an output
+					// stream does not open an exec channel per chunk.
+					quietTimer.Reset(quietDelay)
+					quiet = quietTimer.C
+				}
+			case <-quiet:
+				quiet = nil
+				if nextRead == nil || !readDir {
+					readAndWatchAgent(true)
+				}
+			case <-nextRead:
+				readAndWatchAgent(readDir)
+				nextRead = nil
+				if len(remaining) > 0 {
+					nextRead, remaining = time.After(remaining[0]), remaining[1:]
+				}
+			case <-nextAgent:
+				nextAgent = nil
+				if nextRead == nil {
+					readAndWatchAgent(false)
+				}
 			}
 		}
 	}()
@@ -213,7 +225,7 @@ func (a *App) shellDirRead(s *Session, p *pane, dir string, baseline bool) {
 		return
 	}
 	p.shell.dir = dir
-	if !baseline && p == s.pane() {
+	if p == s.pane() && (!baseline || p.shell.followPending) {
 		a.followShellDir(s)
 	}
 }
@@ -222,11 +234,18 @@ func (a *App) shellDirRead(s *Session, p *pane, dir string, baseline bool) {
 // its focused pane, if the panel follows it and is elsewhere.
 func (a *App) followShellDir(s *Session) {
 	p := s.pane()
-	if p == nil {
+	if p == nil || a.settings.NoFollowTerminalDir {
 		return
 	}
 	d := p.shell.dir
-	if a.settings.NoFollowTerminalDir || d == "" || s.sftp == nil || d == s.files.cwd {
+	p.shell.followPending = d == "" || s.sftp == nil
+	if p.shell.followPending {
+		return
+	}
+	d = path.Clean(d)
+	f := &s.files
+	// A different directory can still be loading even when cwd matches.
+	if d == f.listingDir || d == f.cwd && f.listingDir == "" {
 		return
 	}
 	a.listDir(s, d, true)

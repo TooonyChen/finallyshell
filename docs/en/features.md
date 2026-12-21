@@ -82,6 +82,12 @@ session tabs are vertical:
 - Bottom right: the Files, Transfers, Tunnels, Processes, Network and
   Commands tabs, which can also open in a tab of their own (see below).
 
+The current session and the selected connections on the main window's
+Connections page retain their accent background (blue by default) when
+you click the terminal, a search field or another control.
+
+![Sidebar selections before and after keeping the accent while another input has focus](../screenshots/sidebar-selection-en.png)
+
 The server monitor, the session list and the bottom panel can move to
 other places; the terminal stays in the middle. There are five places:
 the top and the bottom of a column on the terminal's left, the same in a
@@ -255,7 +261,7 @@ Closing the window brings the panel back under the terminal.
   one, not above it: it can go on another screen or behind, and be
   minimized. Cmd+W closes it on macOS; Escape does not, as it cancels
   what the panel is doing.
-- The panel's dialogs (rename, delete, replace, signal, trace route)
+- The panel's dialogs (rename, delete, names taken, signal, trace route)
   show in the window. "Put in the command bar" brings the main window to
   the front on the session.
 - Dragging the session moves its panel row with it; the panel row cannot
@@ -1632,12 +1638,12 @@ the panel goes to the shell's folder at once. It is on by default.
   of the program in the foreground of the shell's terminal, else the
   shell's. This needs the host's server monitor to be on (it uses the
   same exec channels), no root and no tools beyond the shell.
-- It reads as the session connects, for where the shell starts, without
-  moving the panel; then after Enter in the terminal, or a line the
-  command bar sends: about a quarter of a second later and again after a
-  second and a half. Nothing else is read while nothing is typed. A shell
-  whose login scripts `cd` elsewhere leaves the panel at the home folder
-  until the next `cd`.
+- The first directory read as a session connects establishes where the
+  shell starts. A saved login command can move the panel from that first
+  read. Later directory reports are picked up as soon as they arrive.
+  For a shell that doesn't report its directory, the app checks after
+  Enter or a command sent by the app, and after terminal output settles.
+  This also catches a prompt that returns after a slow command.
 - Not followed: macOS and other servers without `/proc` whose shell
   doesn't report OSC 7, root shells from `sudo -i` or `su` (the user can't
   read root's processes), and shells inside tmux or screen. A folder the
@@ -1761,6 +1767,8 @@ as soon as you choose the menu item. The dialog shows any command error.
 On older SSH servers, such as OpenSSH before 7.9, deletion may continue
 after you select Cancel.
 
+![Regular Delete with the Delete shortcut in the macOS file table](../screenshots/sftp-delete-menu-en.png)
+
 After a change the folder is listed again and a renamed or new item is
 chosen in the table. When the current folder, or one it is in, is
 renamed, the panel follows it to its new path; when it is deleted, the
@@ -1795,17 +1803,36 @@ note at the bottom of the table names it:
 - the up button and the breadcrumbs of the path bar, for the folders above.
 
 A folder never goes into itself or a folder inside it, and a drop on the
-folder the rows are in does nothing. When the folder has an item of the
-same name, the items whose names are free move at once, and the panel
-asks before replacing a file, as an upload does; Cancel leaves both
-files as they were. A folder is never merged with another or replaced by
-a file, and a file never replaces a folder: such an item stays where it
-was. Links move as links. When some items can't be moved (a name taken by
-a folder, permission denied, a server that won't move across disks), a
-dialog lists each with the reason; the others stay moved. The toolbar
+folder the rows are in does nothing. When the folder has items of the same
+names, the items whose names are free move at once, and the panel asks
+about the others, as Windows Explorer does, with the dialog of uploads and
+downloads (see [Names already taken](#names-already-taken)). It lists the
+names taken, each with its kind; a folder going onto a folder says
+"Folder · will merge":
+
+- **Replace files**: a folder merges into the folder of the same name:
+  what is only in the folder moved arrives, what is only in the other
+  stays, and a file of the same name, inside the folders too, replaces the
+  one there. The folder moved is removed once it is empty.
+- **Skip files**: the folders merge the same way, but a file of the same
+  name stays where it is, and so does the one there. The folders that
+  still hold such files stay where they were, with them.
+- **Cancel** (or Escape): none of the names taken moves.
+
+A merge renames what it moves, a whole folder at once when its name is
+free, and only removes a folder that has become empty, never anything in
+it. A folder and a file (or a link) of the same name never replace each
+other or merge, at the top or inside a merge: that item stays where it
+was. A link to a folder is a link, not a folder: nothing merges into or
+from it. Links move as links. When some items can't be moved (a name
+taken by an item of the other kind, permission denied, a server that
+won't move across disks), a dialog lists each with the reason; for a
+folder merged, the reason names the first path inside it that did not
+move, and the rest of it moved. Files skipped are not listed. The toolbar
 shows a spinner while a move runs, and nothing else can be dragged until
 it ends. Both folders are read again afterwards, and the tree follows a
-folder that moved.
+folder that moved; for a folder merged, it reads the folders under both
+again.
 
 Files dropped from Explorer or Finder still upload, as below. Moving
 needs the mouse: Rename doesn't take a path, so without dragging, use
@@ -1837,6 +1864,28 @@ round trip take about 3 seconds each way. A file that fits one request
 move many chunks at once, go at most 4 at a time. The first file that
 fails stops the others and is the error shown. A downloaded folder
 includes its empty folders.
+
+#### Names already taken
+
+When the folder an upload or a download goes into already has items of
+the same names, plain or [packed](#archive-transfer), the app asks before
+anything goes, with the dialog of [moving](#moving-by-dragging): the
+names taken with their kinds, then Cancel, Skip files and Replace files,
+which has the focus.
+
+- **Replace files**: folders merge into the folders there, and files
+  replace the files of the same names, also inside the folders.
+- **Skip files**: folders merge the same way, and a file whose name is
+  taken, or a link there in its place, is left as it is; it is not sent,
+  and its bytes don't count in the transfer's total. A plain upload
+  creates each file only if it is not there, in the same request, so
+  skipping costs no extra round trip, except for a file that is there.
+- **Cancel** (or Escape): nothing of that upload or download goes, the
+  items whose names are free included.
+
+A folder onto a file, or a file onto a folder, still fails the transfer
+with its error. Retrying a transfer, or retrying a packed one over SFTP,
+does what was chosen again.
 
 To paste remote files or folders into a local file manager, select them
 in the file table and choose **Copy**, or press Cmd+C
@@ -1874,9 +1923,17 @@ shows "Download as archive" or "Upload as archive", the progress of the
 files' bytes (counted while the transfer already runs), and the file
 being packed or unpacked. Cancel stops tar on the server and closes its
 channel; a file half written on this computer is removed. Existing items
-of the same name are asked about once before starting, then replaced.
-Folders, empty ones too, symbolic links, modes and modification times are
-kept; owners, devices and sockets are not.
+of the same names are asked about once before starting, as for the other
+transfers ([Names already taken](#names-already-taken)). With Skip files,
+the server's tar keeps the files there: GNU tar with `--skip-old-files`,
+bsdtar and BusyBox with `-k`. The upload tries which one the server's tar
+takes first, and when it takes neither, it fails before it writes anything
+and says so; "Retry over SFTP" then skips the files the usual way. A
+download with Skip files leaves the files and links there, and stops
+rather than remove anything in the way (a file or a link where a folder
+goes, a folder where a file goes). Folders, empty ones too, symbolic
+links, modes and modification times are kept; owners, devices and sockets
+are not.
 
 When `tar` is missing on the server, or fails, the transfer fails with
 what it printed, and "Retry over SFTP" sends the same items the usual
@@ -1910,8 +1967,9 @@ The "Transfers" tab at the bottom right shows progress, speed, time left
 and a cancel button. At most 3 transfers run at the same time; the rest
 wait in a queue.
 
-- When the destination already has an item with the same name, the app
-  asks whether to replace it.
+- When the destination already has items with the same names, the app
+  asks whether to replace or skip the files of the same names (folders
+  merge), or to cancel: see [Names already taken](#names-already-taken).
 - A failed or canceled transfer can be retried ("Retry"). It is queued
   again on the same session with its current connection; a session that is
   closed or not connected cannot retry.
@@ -2310,7 +2368,13 @@ and kept in `quickcommands.json` (see
   your groups in their order, each with how many commands it has, and
   "New group", which names a new group in place (Enter keeps the name,
   Esc gives it up). A group's context menu renames it or deletes it,
-  after asking; its commands are kept, in no group, under "All".
+  after asking; its commands are kept, in no group, under "All". Drag a
+  group onto the upper or lower half of another group to put it before
+  or after that group; a blue line shows the insertion point. Release
+  saves the order, which stays across restarts. Escape cancels the drag.
+  "All" stays first and "New group" stays last. Dragging a group keeps
+  the selected group and its commands unchanged; dragging a command
+  onto a group still moves that command into it.
 - The commands of the group chosen are buttons on the right, in rows
   that wrap. A button shows the command's name and, in gray, the command
   when it is one line, or how many lines it has ("3 lines"); a command
@@ -2372,6 +2436,8 @@ and kept in `quickcommands.json` (see
 - The Commands tab can be maximized or open in a window of its own (see
   [above](#bottom-panel-maximized-or-in-a-window)), for a whole board of
   commands; its buttons send to its session.
+
+![Dragging a quick-command group with a blue insertion line](../screenshots/quick-command-group-order-en.png)
 
 Not supported: commands with parameters to fill in, commands of one host only, syncing the
 commands, and a shortcut per command.
@@ -2551,9 +2617,9 @@ deleted, it is created again when downloading.
 
 ### Terminal
 
-The Terminal page holds the global defaults for the character encoding
-and the key sequences. Hosts set to "Default" in the connection editor use
-them.
+The Terminal page holds the default cursor style and the global defaults
+for character encoding and key sequences. Hosts set to "Default" in the
+connection editor use the global encoding and key settings.
 
 - Character encoding: UTF-8 (the default), GBK, GB18030, Big5, Shift_JIS,
   EUC-JP, EUC-KR, ISO-8859-1 or Windows-1252. It has to match the server's
@@ -2583,11 +2649,19 @@ them.
 - Delete sends: `ESC [3~` (VT220, the default), `^?` or `^H`. Only Delete
   without modifiers changes; Ctrl+Delete and the like still send the
   plugin's `ESC [3;5~`, which programs read as Delete with modifiers.
-- Changes apply the next time a session connects, since the conversion and
-  the erase character are set when connecting. The page has "Restore
-  defaults". In `settings.json` these are `termBackspace` (`ctrl-h`;
-  missing means `^?`) and `termDelete` (`del`, `ctrl-h`; missing means
-  `ESC [3~`). Unknown values mean the default.
+- Encoding and key changes apply the next time a session connects, since
+  the conversion and the erase character are set when connecting. In
+  `settings.json`, the key settings are `termBackspace` (`ctrl-h`; missing
+  means `^?`) and `termDelete` (`del`, `ctrl-h`; missing means `ESC [3~`).
+  Unknown values mean the default.
+- Cursor style: **Block** (default), **Vertical bar**, or **Underline**.
+  The change applies to new local and SSH terminals, including new splits
+  and reconnected terminals. Already open panes keep their previous
+  default. Programs can temporarily change the shape; when they reset it,
+  the terminal returns to the default it was opened with.
+
+"Restore defaults" resets the cursor style to Block along with the
+encoding and key settings.
 
 Under "Local terminal", the "Local terminal program" field is the program
 a [local terminal](#local-terminal) runs, with its arguments, for example

@@ -190,7 +190,7 @@ func TestClipboardPasteRetainsFilesUntilReplaceFinishes(t *testing.T) {
 
 			button := locales.Cancel()
 			if action == "replace" {
-				button = locales.Replace()
+				button = locales.ReplaceFiles()
 			}
 			if err := tt.Click(button); err != nil {
 				t.Fatal(err)

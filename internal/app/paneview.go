@@ -92,7 +92,7 @@ func (a *App) paneOpened(s *Session, at, p *pane, dir splitDir, client *ssh.Clie
 	s.panes.focus, s.panes.zoomed, s.panes.refocus = p, false, true
 	s.panes.opened(p)
 	if !s.isLocal() {
-		a.startPane(s, p, spec, false)
+		a.startPane(s, p, spec, true)
 		conn.start()
 	}
 }

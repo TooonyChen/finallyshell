@@ -184,6 +184,7 @@ default.
 | `termEncoding` | The server's character encoding for hosts set to "Default": `gbk`, `gb18030`, `big5`, `shift_jis`, `euc-jp`, `euc-kr`, `iso-8859-1` or `windows-1252`. | `utf-8`, no conversion (also for unknown values). |
 | `termBackspace` | `ctrl-h`: Backspace sends `^H`, for hosts set to "Default". | `^?` |
 | `termDelete` | `del` or `ctrl-h`: what Delete sends, for hosts set to "Default". | `ESC [3~` |
+| `termCursorStyle` | Default cursor shape for new local and SSH terminals: `block`, `bar` (vertical bar), or `underline`. This setting is synced. Choosing Block omits the key. | `block` (also for empty or unknown values). |
 | `localShell` | The program a local terminal runs, with its arguments, as a command line split into words as a shell would (quotes allowed), such as `pwsh -NoLogo` or `/opt/homebrew/bin/fish -l`. This computer's own: not synced. | The login shell; PowerShell on Windows. |
 | `optionAsAlt` | `true` makes Option the Alt (Meta) key on macOS. | Off. |
 | `termFontFamily` | Terminal font, a comma-separated list. | JetBrains Mono, Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace |
@@ -337,7 +338,9 @@ for every host:
 }
 ```
 
-- `groups` and `commands` are in the order the tab shows them. A
+- `groups` and `commands` are in the order the tab shows them. Dragging
+  a group saves the new `groups` order without changing IDs or command
+  membership; no extra ordering field is needed. A
   command's `group` is a group's `id`; a command without one, or whose
   group is gone, is in no group and shows under "All" only.
 - `name` is the button's text; an empty one shows the first line of

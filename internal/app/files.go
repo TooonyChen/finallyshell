@@ -19,6 +19,7 @@ type fileState struct {
 	pathEdit    string
 	pathEditing bool
 	listRequest uint64
+	listingDir  string // directory requested by the in-flight listing
 	// entries are the folder's files, in the table's sort order; shown are
 	// the rows the table shows, those of entries the search lets through
 	// (rows derives them). row, the keyboard cursor, is an index into shown,
@@ -113,6 +114,7 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 	dir = path.Clean(dir)
 	f.listRequest++
 	request := f.listRequest
+	f.listingDir = dir
 	f.loading = true
 	if !quiet {
 		f.err = nil
@@ -136,6 +138,7 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 
 func (a *App) dirLoaded(s *Session, dir string, entries []remotefs.Entry, err error, quiet bool) {
 	f := &s.files
+	f.listingDir = ""
 	f.loading = false
 	if err != nil {
 		if !quiet {

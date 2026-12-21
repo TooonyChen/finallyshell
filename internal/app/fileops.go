@@ -353,12 +353,15 @@ func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
 }
 
 // fileDeleteMenu groups the two deletion methods when Fast Delete is enabled.
-// The file table shows the Delete shortcut next to the top-level entry.
+// The file table shows the Delete shortcut next to the regular action.
 func (a *App) fileDeleteMenu(m *ui.Menu, s *Session, selected, shortcut bool, run func(quick bool)) {
-	var item *ui.MenuItem
 	if a.settings.SFTPQuickDelete {
-		item = m.Submenu(locales.Delete(), func(m *ui.Menu) {
-			if m.Item(locales.SftpRegularDelete()).ID("file:regularDelete").Disabled(!selected).Chosen() && selected {
+		m.Submenu(locales.Delete(), func(m *ui.Menu) {
+			regular := m.Item(locales.SftpRegularDelete()).ID("file:regularDelete").Disabled(!selected)
+			if shortcut {
+				regular.Shortcut(0, ui.KeyDelete)
+			}
+			if regular.Chosen() && selected {
 				run(false)
 			}
 			fast := selected && s.client != nil
@@ -366,13 +369,13 @@ func (a *App) fileDeleteMenu(m *ui.Menu, s *Session, selected, shortcut bool, ru
 				run(true)
 			}
 		}).ID("file:delete").Disabled(!selected)
-	} else {
-		item = m.Item(locales.Delete()).ID("file:delete").Disabled(!selected)
-		if item.Chosen() && selected {
-			run(false)
-		}
+		return
 	}
+	item := m.Item(locales.Delete()).ID("file:delete").Disabled(!selected)
 	if shortcut {
 		item.Shortcut(0, ui.KeyDelete)
+	}
+	if item.Chosen() && selected {
+		run(false)
 	}
 }

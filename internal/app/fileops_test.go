@@ -128,6 +128,9 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	if menu := tableMenu(t, tt, "app.yaml"); !slices.Contains(menu, locales.Delete()) || slices.Contains(menu, locales.SftpQuickDelete()) {
 		t.Fatalf("expected a Delete submenu without a top-level Fast Delete item: %q", menu)
 	}
+	if tt.HasText(locales.Delete()) {
+		t.Fatal("the file table drew the context menu inside the window")
+	}
 	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
 		t.Fatal(err)
 	}
@@ -150,23 +153,6 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	f.p.SetLocale("zh-Hans")
 	tt.Frame()
 	tableMenu(t, tt, "app.yaml")
-	entry, ok := tt.Find(locales.Delete())
-	if !ok {
-		t.Fatal("Delete is missing from the context menu")
-	}
-	tt.Move(entry.X+entry.W/2, entry.Y+entry.H/2)
-	if !tt.HasText(locales.SftpRegularDelete()) || !tt.HasText(locales.SftpQuickDelete()) {
-		t.Fatalf("Delete submenu is missing an action: %q", tt.Texts())
-	}
-	keyLabel := "Delete"
-	if runtime.GOOS == "darwin" {
-		keyLabel = "⌦"
-	}
-	hint, ok := tt.Find(keyLabel)
-	if !ok || hint.X <= entry.X || hint.X >= entry.X+entry.W || hint.Y >= entry.Y+entry.H {
-		t.Fatalf("Delete key hint is not on the parent menu item: parent %+v, hint %+v", entry, hint)
-	}
-	saveShot(t, tt, "file-fast-delete-menu-zh.png")
 	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +206,43 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	f.settled(t)
 	if a.fileDlg != nil || f.exists("app.yaml") {
 		t.Fatal("regular delete failed")
+	}
+}
+
+func TestFileDeleteShortcutHint(t *testing.T) {
+	a, p := testApp(t)
+	p.SetLocale("zh-Hans") // The menu labels differ from the key name on all platforms.
+	keyLabel := "Delete"
+	if runtime.GOOS == "darwin" {
+		keyLabel = "⌦"
+	}
+	for _, fast := range []bool{false, true} {
+		a.settings.SFTPQuickDelete = fast
+		// Draw the same menu in the headless window to inspect its key hint.
+		tt := ui.NewTester(func(c *ui.Context) {
+			c.SetMenuPresentation(ui.PopoverMenus)
+			ui.Text(c, "app.yaml").ContextMenu(func(m *ui.Menu) {
+				a.fileDeleteMenu(m, &Session{}, true, true, func(bool) {})
+			})
+		}, 520, 240)
+		tt.SetLocale("zh-Hans")
+		if err := tt.RightClick("app.yaml"); err != nil {
+			t.Fatal(err)
+		}
+		label := locales.Delete()
+		if fast {
+			parent, ok := tt.Find(label)
+			if !ok || tt.HasText(keyLabel) {
+				t.Fatalf("expected Delete submenu without a shortcut hint: %q", tt.Texts())
+			}
+			tt.Move(parent.X+parent.W/2, parent.Y+parent.H/2)
+			label = locales.SftpRegularDelete()
+		}
+		item, itemOK := tt.Find(label)
+		hint, hintOK := tt.Find(keyLabel)
+		if !itemOK || !hintOK || hint.X <= item.X || hint.Y+hint.H/2 < item.Y || hint.Y+hint.H/2 >= item.Y+item.H {
+			t.Fatalf("expected Delete shortcut beside %q with Fast Delete %t: %q", label, fast, tt.Texts())
+		}
 	}
 }
 
@@ -441,7 +464,14 @@ func TestFileOpsInTree(t *testing.T) {
 	a.settings.SFTPQuickDelete = true
 	dir := filepath.Join(f.dir, "svc")
 	f.showInTree(t, dir)
-	f.menu(t, filepath.Base(dir), locales.Delete(), locales.SftpQuickDelete())
+	tt.RightClickAt(treeRowCenter(t, tt, dir))
+	if tt.HasText(locales.Delete()) {
+		t.Fatal("the folder tree drew the context menu inside the window")
+	}
+	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if d := a.fileDlg; d == nil || !d.quick || !d.dirs || !tt.HasText(locales.SftpQuickDeleteWarning()) {
 		t.Fatalf("fast delete from the tree didn't show its folder confirmation: %+v", d)
 	}

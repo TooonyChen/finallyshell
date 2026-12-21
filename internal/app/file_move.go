@@ -137,17 +137,26 @@ type fileMoveReport struct {
 }
 
 // moveFiles moves the items d drags into the folder to, off the UI
-// thread. Those whose name is taken there by a file wait for the answer
-// to the question before replacing it; the others move at once. What
-// could not move is reported, and the panel shows the folders again.
+// thread. Those whose name is taken there by the same kind of item wait
+// for the answer to the question (nameConflictView): merge or replace,
+// merge or skip, or stay; the others move at once. What could not move
+// is reported, and the panel shows the folders again.
 func (a *App) moveFiles(s *Session, d *fileMoveDrag, to string) {
-	a.runMove(s, d.dir, d.names, to, false, nil, 0)
+	a.runMove(s, d.dir, d.names, to, remotefs.ConflictAsk, nil, 0)
 }
 
-// runMove moves names of the folder from into to, with replace for those
-// whose name is taken by a file; failed are the items that did not move
-// before, and moved how many did.
-func (a *App) runMove(s *Session, from string, names []string, to string, replace bool, failed []fileMoveFailure, moved int) {
+// movedItem is an item a move moved, wholly or in part.
+type movedItem struct {
+	name string
+	// merged is a folder that went into the folder of its name; gone,
+	// one no longer where it was.
+	merged, gone bool
+}
+
+// runMove moves names of the folder from into to, doing mode with those
+// whose names are taken; failed are the items that did not move before,
+// and moved how many did.
+func (a *App) runMove(s *Session, from string, names []string, to string, mode remotefs.Conflict, failed []fileMoveFailure, moved int) {
 	f := &s.files
 	sc := s.sftp
 	if sc == nil || f.moving {
@@ -155,27 +164,32 @@ func (a *App) runMove(s *Session, from string, names []string, to string, replac
 	}
 	f.moving = true
 	go func() {
-		errs := remotefs.Move(sc, from, names, to, replace)
+		results := remotefs.Move(sc, from, names, to, mode)
 		a.post(func() {
 			f.moving = false
 			if s.sftp != sc {
 				// Another connection: what it shows is its own.
 				return
 			}
-			var gone, taken []string
-			for i, err := range errs {
+			var changed []movedItem
+			var taken []remotefs.Taken
+			for i, r := range results {
 				var exists *remotefs.ExistsError
 				switch {
-				case err == nil:
-					gone = append(gone, names[i])
-				case !replace && errors.As(err, &exists):
-					taken = append(taken, names[i])
-				default:
-					failed = append(failed, fileMoveFailure{names[i], err})
+				case mode == remotefs.ConflictAsk && errors.As(r.Err, &exists):
+					taken = append(taken, remotefs.Taken{Name: names[i], Folder: exists.Folders, FolderThere: exists.Folders})
+					continue
+				case r.Err != nil:
+					// Skipped files are not failures, nor counted.
+					failed = append(failed, fileMoveFailure{names[i], r.Err})
+				case r.Moved():
+					moved++
+				}
+				if r.Gone() || r.Merged {
+					changed = append(changed, movedItem{names[i], r.Merged, r.Gone()})
 				}
 			}
-			moved += len(gone)
-			a.filesMoved(s, from, gone, to)
+			a.filesMoved(s, from, changed, to)
 			report := func() {
 				if len(failed) > 0 {
 					a.moveReport = &fileMoveReport{sess: s, to: to, moved: moved, failed: failed}
@@ -185,29 +199,42 @@ func (a *App) runMove(s *Session, from string, names []string, to string, replac
 				report()
 				return
 			}
-			a.askReplace(&replaceQuestion{count: len(taken), dir: to, sess: s,
-				yes: func() { a.runMove(s, from, taken, to, true, failed, moved) },
+			again := make([]string, len(taken))
+			for i, t := range taken {
+				again[i] = t.Name
+			}
+			a.askReplace(&replaceQuestion{items: taken, dir: to, sess: s,
+				yes: func(mode remotefs.Conflict) { a.runMove(s, from, again, to, mode, failed, moved) },
 				no:  report,
 			})
 		})
 	}()
 }
 
-// filesMoved shows the panel of s as a move of names from the folder
+// filesMoved shows the panel of s as a move of items from the folder
 // from into to left it: the tree's folders that moved follow them, and
-// the folders it changed are read again.
-func (a *App) filesMoved(s *Session, from string, names []string, to string) {
+// the folders it changed are read again. A folder merged changed both
+// folders of its name, and moved only when it is gone.
+func (a *App) filesMoved(s *Session, from string, items []movedItem, to string) {
 	f := &s.files
 	cwd := f.cwd
-	for _, n := range names {
-		old, now := path.Join(from, n), path.Join(to, n)
-		f.treeMoved(old, now)
-		if within(cwd, old) {
-			// The panel went into it while it moved.
-			cwd = now + cwd[len(old):]
+	for _, it := range items {
+		old, now := path.Join(from, it.name), path.Join(to, it.name)
+		if it.gone {
+			f.treeMoved(old, now)
+			if within(cwd, old) {
+				// The panel went into it while it moved.
+				cwd = now + cwd[len(old):]
+			}
+		}
+		if it.merged {
+			// The folders under either, read again as the tree shows
+			// them.
+			f.treeMoved(old, old)
+			f.treeMoved(now, now)
 		}
 	}
-	if len(names) == 0 {
+	if len(items) == 0 {
 		return
 	}
 	for _, dir := range []string{from, to} {
@@ -221,13 +248,13 @@ func (a *App) filesMoved(s *Session, from string, names []string, to string) {
 }
 
 // moveErrorText is what the report says of why an item did not move.
-func moveErrorText(name string, err error) string {
+func moveErrorText(err error) string {
 	var folder *remotefs.FolderExistsError
 	switch {
 	case errors.Is(err, remotefs.ErrMoveIntoItself):
 		return locales.MoveIntoItself()
 	case errors.As(err, &folder):
-		return locales.MoveFolderExists(name)
+		return locales.MoveFolderExists(folder.Name)
 	}
 	return fileOpErrorText(err)
 }
@@ -248,7 +275,7 @@ func (a *App) moveReportDialog(c *ui.Context) {
 					for _, x := range r.failed {
 						ui.Column(c).Gap(2).Children(func() {
 							ui.Text(c, x.name).Bold().MaxLines(2)
-							ui.Text(c, moveErrorText(x.name, x.err)).TextColor(theme.Danger).MaxLines(3)
+							ui.Text(c, moveErrorText(x.err)).TextColor(theme.Danger).MaxLines(3)
 						})
 					}
 				})

@@ -1,6 +1,9 @@
 package app
 
 import (
+	"slices"
+
+	"finallyshell/internal/remotefs"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -41,7 +44,7 @@ func (a *App) panelDialogs(c *ui.Context) {
 			a.declineReplace(q)
 		} else if a.dialogHere(q.sess) {
 			open := true
-			ui.Modal(c, &open, func() { a.replaceView(c, q) })
+			ui.Modal(c, &open, func() { a.nameConflictView(c, q) })
 			if !open {
 				a.declineReplace(q)
 			}
@@ -122,17 +125,48 @@ func (a *App) hostKeyView(c *ui.Context, s *Session) {
 	})
 }
 
-func (a *App) replaceView(c *ui.Context, q *replaceQuestion) {
-	ui.Column(c).Width(420).Gap(12).Children(func() {
-		ui.Text(c, locales.ReplaceTitle()).FontSize(16).Bold()
-		ui.Text(c, locales.ReplaceBody(q.count, q.dir))
+// nameConflictView asks q: the items whose names are taken, each with
+// its kind, and whether the folders merge; then Cancel, Skip files and
+// Replace files, which has the focus. Escape or closing is Cancel.
+func (a *App) nameConflictView(c *ui.Context, q *replaceQuestion) {
+	body := locales.NameConflictBodyFiles()
+	if slices.ContainsFunc(q.items, remotefs.Taken.Merges) {
+		body = locales.NameConflictBody()
+	}
+	answer := func(mode remotefs.Conflict) {
+		a.replace = nil
+		q.yes(mode)
+	}
+	ui.Column(c).Width(460).Gap(12).Children(func() {
+		ui.Text(c, locales.NameConflictTitle(len(q.items), q.dir)).FontSize(16).Bold().MaxLines(3)
+		ui.Scroll(c).MaxHeight(196).Border(1, theme.Border).Radius(6).Children(func() {
+			ui.Column(c).PaddingY(4).Children(func() {
+				for _, it := range q.items {
+					kind := locales.NameConflictFile()
+					switch {
+					case it.Merges():
+						kind = locales.NameConflictFolderMerges()
+					case it.Folder:
+						kind = locales.NameConflictFolder()
+					}
+					ui.Row(c).Gap(8).Padding(5, 10).AlignItems(ui.Center).Children(func() {
+						a.fileIcon(c, it.Name, it.Folder, false, false)
+						ui.Text(c, it.Name).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+						widgets.Muted(c, kind).FontSize(12).SingleLine().Shrink(0)
+					})
+				}
+			})
+		})
+		widgets.Muted(c, body)
 		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 			if ui.Button(c, locales.Cancel()).Clicked() {
 				a.declineReplace(q)
 			}
-			if ui.PrimaryButton(c, locales.Replace()).Clicked() {
-				a.replace = nil
-				q.yes()
+			if ui.Button(c, locales.SkipFiles()).Clicked() {
+				answer(remotefs.ConflictSkip)
+			}
+			if ui.PrimaryButton(c, locales.ReplaceFiles()).AutoFocus().Clicked() {
+				answer(remotefs.ConflictReplace)
 			}
 		})
 	})

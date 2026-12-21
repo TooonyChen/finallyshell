@@ -411,7 +411,7 @@ internal/
     options_appearance.go the Appearance row of the General page: light, dark or the system's
     palette.go       the app's light and dark themes, the colors besides the theme's for each, and useTheme, which every window calls to pick them by the frame's appearance
     options_updates.go the Updates row of the General page: version, checking, why a copy cannot update
-    keyseq.go        the Terminal page of the options (default encoding, Backspace and Delete), the choices the connection editor shares, and the key handlers that send them
+    keyseq.go        the Terminal page of the options (default encoding, Backspace, Delete and cursor style), the choices the connection editor shares, and the Backspace and Delete key handlers
     mouse.go         the Terminal › Mouse page, and how its settings become terminal options
     shortcuts.go     shortcuts: actions and their defaults per platform, keys that cannot be used, conflicts, dispatching window shortcuts, the terminal's Keybinds
     shortcutspage.go the Terminal › Shortcuts page and the key recorder

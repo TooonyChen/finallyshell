@@ -18,7 +18,12 @@ import (
 var ErrBadName = errors.New("bad file name")
 
 // ExistsError is a name already taken in its folder.
-type ExistsError struct{ Name string }
+type ExistsError struct {
+	Name string
+	// Folders is set by Move when the item and what has its name are
+	// both folders, which it can merge.
+	Folders bool
+}
 
 func (e *ExistsError) Error() string { return fmt.Sprintf("%q already exists", e.Name) }
 
@@ -35,7 +40,7 @@ func free(c *sftp.Client, dir, name string) error {
 	_, err := c.Lstat(path.Join(dir, name))
 	switch {
 	case err == nil:
-		return &ExistsError{name}
+		return &ExistsError{Name: name}
 	case errors.Is(err, fs.ErrNotExist):
 		return nil
 	}
@@ -199,14 +204,64 @@ send:
 // ErrMoveIntoItself is a folder moved into itself or a folder inside it.
 var ErrMoveIntoItself = errors.New("cannot move a folder into itself")
 
-// FolderExistsError is a move refused because the folder it goes to has
-// an entry of the same name and one of the two is a folder: folders are
-// not merged, and a folder does not replace a file or a file a folder.
+// FolderExistsError is an item a move left where it was because what
+// has its name where it goes is not the same kind: a folder and a file,
+// or a link, never replace each other, and are never merged. Name is the
+// item's, or, inside a folder merged, its path from that folder.
 type FolderExistsError struct{ Name string }
 
 func (e *FolderExistsError) Error() string {
-	return fmt.Sprintf("%q already exists and a folder is not replaced", e.Name)
+	return fmt.Sprintf("%q already exists, and a folder and a file never replace each other", e.Name)
 }
+
+// Conflict is what a move or a transfer does where an item's name is
+// taken already.
+type Conflict int
+
+const (
+	// ConflictAsk leaves the item where it is and reports the name taken,
+	// as an ExistsError, for the user to be asked. Transfers are asked
+	// about before they start, and replace, as ConflictReplace.
+	ConflictAsk Conflict = iota
+	// ConflictReplace merges a folder into the folder of the same name,
+	// and replaces a file with a file, also inside the folders merged.
+	ConflictReplace
+	// ConflictSkip merges folders as ConflictReplace does, and leaves the
+	// files whose names are taken where they are, on both sides.
+	ConflictSkip
+)
+
+// Taken is an item whose name is taken where it goes.
+type Taken struct {
+	Name string
+	// Folder is set when the item is a folder.
+	Folder bool
+	// FolderThere is set when what has its name there is a folder.
+	FolderThere bool
+}
+
+// Merges reports whether the item and what has its name are both
+// folders, which are merged.
+func (t Taken) Merges() bool { return t.Folder && t.FolderThere }
+
+// MoveResult is what Move did with an item.
+type MoveResult struct {
+	// Err is why the item did not move, or, for a folder merged, the
+	// first thing in it that did not, with its path.
+	Err error
+	// Merged is a folder that went into the folder of the same name.
+	Merged bool
+	// Kept is an item still where it was without an error: a file
+	// skipped, or a folder merged that still holds the files skipped.
+	Kept bool
+}
+
+// Gone reports whether the item is no longer where it was.
+func (r MoveResult) Gone() bool { return r.Err == nil && !r.Kept }
+
+// Moved reports whether the item moved, wholly or, for a folder merged,
+// in part.
+func (r MoveResult) Moved() bool { return r.Err == nil && (r.Merged || !r.Kept) }
 
 // inside reports whether p is dir or inside it.
 func inside(p, dir string) bool {
@@ -255,17 +310,20 @@ func resolve(c *sftp.Client, p string) string {
 }
 
 // Move moves the files, links and folders names of the folder from into
-// the folder to, keeping their names, and returns an error for each, nil
-// for those it moved; into the folder they are in already, it does
-// nothing. A link moves as a link, and to may be a link to a folder,
-// which they go into. A folder never goes into itself or a folder inside
-// it. As Rename, it looks before it moves: an entry of the same name in
-// to is an ExistsError, unless replace is set and neither is a folder,
-// when the file replaces it (with OpenSSH's posix-rename, as SFTP's own
-// rename refuses to); when either is a folder it is a FolderExistsError,
-// replace or not.
-func Move(c *sftp.Client, from string, names []string, to string, replace bool) []error {
-	errs := make([]error, len(names))
+// the folder to, keeping their names, and returns what it did with each;
+// into the folder they are in already, it does nothing. A link moves as
+// a link, and to may be a link to a folder, which they go into. A folder
+// never goes into itself or a folder inside it. As Rename, it looks
+// before it moves. Where a name is taken by the same kind of item, mode
+// says what happens: ConflictAsk reports an ExistsError; ConflictReplace
+// and ConflictSkip merge a folder into the folder there (see merge), and
+// a file, or a link, replaces the one there (with OpenSSH's
+// posix-rename, as SFTP's own rename refuses to) or stays. A folder and
+// a file or a link of the same name are a FolderExistsError whatever the
+// mode. A link to a folder is not a folder: nothing merges into or from
+// it.
+func Move(c *sftp.Client, from string, names []string, to string, mode Conflict) []MoveResult {
+	res := make([]MoveResult, len(names))
 	from, to = path.Clean(from), path.Clean(to)
 	// Where the two are on the server, through links: to may be a link
 	// into a folder moved, or to from itself.
@@ -274,36 +332,101 @@ func Move(c *sftp.Client, from string, names []string, to string, replace bool) 
 		realFrom, realTo = resolve(c, from), resolve(c, to)
 	}
 	if from == to || realFrom == realTo {
-		return errs
+		return res
 	}
 	for i, name := range names {
-		errs[i] = move(c, from, name, to, realFrom, realTo, replace)
+		res[i] = move(c, from, name, to, realFrom, realTo, mode)
 	}
-	return errs
+	return res
 }
 
-func move(c *sftp.Client, from, name, to, realFrom, realTo string, replace bool) error {
+func move(c *sftp.Client, from, name, to, realFrom, realTo string, mode Conflict) MoveResult {
 	if !ValidName(name) {
-		return ErrBadName
+		return MoveResult{Err: ErrBadName}
 	}
 	p, np := path.Join(from, name), path.Join(to, name)
 	fi, err := c.Lstat(p)
 	if err != nil {
-		return err
+		return MoveResult{Err: err}
 	}
+	// Before any merge too: the folder of the same name may be inside
+	// this one through links.
 	if fi.IsDir() && (inside(to, p) || inside(realTo, path.Join(realFrom, name))) {
-		return ErrMoveIntoItself
+		return MoveResult{Err: ErrMoveIntoItself}
 	}
 	there, err := c.Lstat(np)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return c.Rename(p, np)
+		return MoveResult{Err: c.Rename(p, np)}
 	case err != nil:
-		return err
-	case fi.IsDir() || there.IsDir():
-		return &FolderExistsError{name}
-	case !replace:
-		return &ExistsError{name}
+		return MoveResult{Err: err}
+	case fi.IsDir() != there.IsDir():
+		return MoveResult{Err: &FolderExistsError{name}}
+	case mode == ConflictAsk:
+		return MoveResult{Err: &ExistsError{Name: name, Folders: fi.IsDir()}}
+	case fi.IsDir():
+		kept, err := merge(c, p, np, name, mode)
+		return MoveResult{Err: err, Merged: true, Kept: kept && err == nil}
+	case mode == ConflictSkip:
+		return MoveResult{Kept: true}
 	}
-	return c.PosixRename(p, np)
+	return MoveResult{Err: c.PosixRename(p, np)}
+}
+
+// merge moves what the folder src holds into the folder dst, as move
+// does with a name taken: an entry whose name is free there goes with
+// one rename, whatever it holds; a folder onto a folder merges in turn;
+// a file or link onto a file or link replaces it, or stays for
+// ConflictSkip. It goes on past an error, and returns the first. src is
+// then removed when it is empty, and never anything in it. rel is src's
+// path from the folder moved, which errors name. kept reports files
+// skipped, left in src.
+func merge(c *sftp.Client, src, dst, rel string, mode Conflict) (kept bool, first error) {
+	infos, err := c.ReadDir(src)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", src, err)
+	}
+	for _, fi := range infos {
+		name := fi.Name()
+		if !ValidName(name) {
+			continue // "." and "..", or what a server should not send
+		}
+		k, err := mergeEntry(c, fi, path.Join(src, name), path.Join(dst, name), path.Join(rel, name), mode)
+		kept = kept || k
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	if kept || first != nil {
+		return kept, first
+	}
+	if err := c.RemoveDirectory(src); err != nil {
+		return false, fmt.Errorf("%s: %w", src, err)
+	}
+	return false, nil
+}
+
+// mergeEntry moves the entry p of a folder merged to np. fi is p's as
+// READDIR gives it: its own, as lstat's.
+func mergeEntry(c *sftp.Client, fi fs.FileInfo, p, np, rel string, mode Conflict) (kept bool, err error) {
+	there, err := c.Lstat(np)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if err := c.Rename(p, np); err != nil {
+			return false, fmt.Errorf("%s: %w", p, err)
+		}
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("%s: %w", np, err)
+	case fi.IsDir() != there.IsDir():
+		return false, &FolderExistsError{rel}
+	case fi.IsDir():
+		return merge(c, p, np, rel, mode)
+	case mode == ConflictSkip:
+		return true, nil
+	}
+	if err := c.PosixRename(p, np); err != nil {
+		return false, fmt.Errorf("%s: %w", p, err)
+	}
+	return false, nil
 }
