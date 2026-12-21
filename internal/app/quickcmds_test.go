@@ -83,7 +83,7 @@ func TestQuickCommandsSend(t *testing.T) {
 	a, p, s, conn, tt := barTerm(t)
 	demoQuick(a, false)
 	quickTab(t, tt)
-	if !tt.HasText("Disk") || !tt.HasText("Common") || !tt.HasText(locales.QuickLines(3)) || !tt.HasText("df -h") {
+	if !tt.HasText("Disk") || !tt.HasText("Common") || tt.HasText(locales.QuickLines(3)) || tt.HasText("df -h") {
 		t.Fatalf("tab: %q", tt.Texts())
 	}
 	saveShot(t, tt, "quick-commands-en.png")
@@ -139,7 +139,7 @@ func TestQuickCommandsSend(t *testing.T) {
 	a.closeSession(panel)
 	p.SetLocale("zh-Hans")
 	tt.Frame()
-	if !tt.HasText("命令") || !tt.HasText(locales.QuickLines(3)) {
+	if !tt.HasText("命令") || !tt.HasText(locales.QuickShowDetails()) {
 		t.Errorf("Chinese: %q", tt.Texts())
 	}
 	p.SetLocale("en")
@@ -704,7 +704,8 @@ func fitDemo(a *App, zh bool) map[string]*config.QuickCommand {
 // the counts of lines that show, by the commands' keys.
 func quickFitCheck(t *testing.T, tt *ui.Tester, cmds map[string]*config.QuickCommand, width float32) (previews, badges map[string]bool) {
 	t.Helper()
-	const maxWidth, rowPadding = 420, 8 // quickButtonMaxWidth, quickRowPadding
+	const gearSpace = quickGearWidth + quickGearGap
+	const maxWidth, rowPadding = quickButtonMaxWidth - gearSpace, quickRowPadding
 	th := lightTheme
 	side, gap := th.Space(3.5)+1, th.Space(1.5) // a button's padding and border, and the gap after the name
 	textWidth := func(s, family string, size float32) float32 {
@@ -745,7 +746,7 @@ func quickFitCheck(t *testing.T, tt *ui.Tester, cmds map[string]*config.QuickCom
 			if room := after.X - gap - (box.X + side); room < nameW-0.5 {
 				t.Errorf("%s: the name has %v of the %v it takes", key, room, nameW)
 			}
-		case box.W < nameW+2*side-0.5 && box.W < min(maxWidth, width-box.X-rowPadding)-0.5:
+		case box.W < nameW+2*side-0.5 && box.W < min(maxWidth, width-box.X-rowPadding-gearSpace)-0.5:
 			t.Errorf("%s: the name is cut in a button %v wide that could be wider", key, box.W)
 		}
 	}
@@ -761,6 +762,7 @@ func TestQuickCommandsNameFirst(t *testing.T) {
 			a, p, _, _, tt := barTerm(t)
 			p.SetLocale(lang)
 			cmds := fitDemo(a, lang != "en")
+			a.settings.QuickCommandDetails = true
 			a.bottomTab = tabCommands
 			tt.Frame()
 			saveShot(t, tt, "quick-commands-fit-bottom-"+lang+".png")
@@ -770,7 +772,8 @@ func TestQuickCommandsNameFirst(t *testing.T) {
 			// fits, before a gray line.
 			long := []string{"sb"}
 			if lang == "en" {
-				if b, _ := tt.AccessByRole(ui.RoleButton, cmds["fail2ban"].Title()); previews["fail2ban"] || b.Bounds.W != 420 {
+				wantW := float32(quickButtonMaxWidth - quickGearWidth - quickGearGap)
+				if b, _ := tt.AccessByRole(ui.RoleButton, cmds["fail2ban"].Title()); previews["fail2ban"] || b.Bounds.W != wantW {
 					t.Errorf("the name wider than a button: gray line %v, button %+v", previews["fail2ban"], b.Bounds)
 				}
 			} else {
@@ -808,6 +811,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			a, p, _, _, tt := barTerm(t)
 			p.SetLocale(lang)
 			cmds := fitDemo(a, lang != "en")
+			a.settings.QuickCommandDetails = true
 			a.setPanelOnRight(true)
 			a.bottomTab = tabCommands
 			tt.Frame()
@@ -844,7 +848,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 				return w
 			}
 			clean, _ := tt.AccessByRole(ui.RoleButton, cmds["clean"].Title())
-			limit := float32(narrow) - clean.Bounds.X - 8 // to the row's padding at the panel's edge
+			limit := float32(narrow) - clean.Bounds.X - 8 - quickGearWidth - quickGearGap // to the row's padding at the panel's edge
 			lines := len(config.QuickCommandLines(cmds["clean"].Text))
 			needs := 2*(th.Space(3.5)+1) + width(cmds["clean"].Title(), th.FontSize) + th.Space(1.5) +
 				width(locales.QuickLines(lines), 11) + 2*(4+1)
@@ -880,6 +884,7 @@ func TestQuickCommandsTooltip(t *testing.T) {
 			a, p, _, _, tt := barTerm(t)
 			p.SetLocale(lang)
 			cmds := fitDemo(a, lang != "en")
+			a.settings.QuickCommandDetails = true
 			a.bottomTab = tabCommands
 			tt.Frame()
 			hover := func(key string) {
@@ -939,5 +944,280 @@ func TestQuickCommandsTooltip(t *testing.T) {
 			}
 			a.closeWindow(WindowQuickCommand)
 		})
+	}
+}
+
+// 默认只显示命令名称；点击工具栏“显示详情”按钮后切换展示单行预览与多行标签，并持久化到配置。
+func TestQuickCommandsDetailsToggle(t *testing.T) {
+	a, _, _, _, tt := barTerm(t)
+	demoQuick(a, false)
+	quickTab(t, tt)
+
+	// 默认关闭详情：仅显示名称，不显示单行命令预览和多行标签
+	if !tt.HasText("Disk") || tt.HasText("df -h") || tt.HasText(locales.QuickLines(3)) {
+		t.Fatalf("default should hide details: %q", tt.Texts())
+	}
+	// 点击工具栏“显示详情”开关后展开预览并持久化
+	if err := tt.Click(locales.QuickShowDetails()); err != nil {
+		t.Fatal(err)
+	}
+	if !a.settings.QuickCommandDetails || !tt.HasText("df -h") || !tt.HasText(locales.QuickLines(3)) {
+		t.Fatalf("details should show after toggle: on=%v texts=%q", a.settings.QuickCommandDetails, tt.Texts())
+	}
+	if loaded := config.LoadSettings(); !loaded.QuickCommandDetails {
+		t.Fatalf("settings not persisted: loaded=%+v", loaded)
+	}
+	// 再次点击关闭详情
+	if err := tt.Click(locales.QuickShowDetails()); err != nil {
+		t.Fatal(err)
+	}
+	if a.settings.QuickCommandDetails || tt.HasText("df -h") || tt.HasText(locales.QuickLines(3)) {
+		t.Fatalf("details should hide again: on=%v texts=%q", a.settings.QuickCommandDetails, tt.Texts())
+	}
+}
+
+// 命令编辑器的独立参数列表管理，以及点击含占位符命令时的参数填写、实时预览与替换发送。
+func TestQuickCommandsParams(t *testing.T) {
+	a, p, s, conn, tt := barTerm(t)
+	a.quickUI.store = config.NewQuickCommands()
+	quickTab(t, tt)
+
+	// 打开新建命令窗口
+	if err := tt.Click(locales.QuickNewCommand()); err != nil {
+		t.Fatal(err)
+	}
+	edWin := p.show(t, WindowQuickCommand)
+	ed := a.quickUI.ed
+	ed.name = "Docker logs"
+	ed.text = "docker logs --tail "
+
+	// 添加两个参数并测试一键插入占位符
+	if err := edWin.Click(locales.QuickParamAdd()); err != nil {
+		t.Fatal(err)
+	}
+	if err := edWin.Click(locales.QuickParamAdd()); err != nil {
+		t.Fatal(err)
+	}
+	if len(ed.params) != 2 {
+		t.Fatalf("expected 2 params, got %d", len(ed.params))
+	}
+	// 先校验空参数名保存失败
+	if err := edWin.Click(locales.Save()); err != nil {
+		t.Fatal(err)
+	}
+	if !edWin.HasText(locales.QuickErrParamName()) || !a.windowOpen(WindowQuickCommand) {
+		t.Fatalf("empty param name should fail validation: %q", edWin.Texts())
+	}
+	// 再校验重复参数名保存失败
+	ed.params[0] = config.QuickParam{Name: "lines", Default: "100"}
+	ed.params[1] = config.QuickParam{Name: "lines", Default: "200"}
+	edWin.Frame()
+	if err := edWin.Click(locales.Save()); err != nil {
+		t.Fatal(err)
+	}
+	if !edWin.HasText(locales.QuickErrParamDup("lines")) || !a.windowOpen(WindowQuickCommand) {
+		t.Fatalf("duplicate param name should fail validation: %q", edWin.Texts())
+	}
+
+	// 修正为两个不同参数，点击第一个参数的“插入”按钮
+	ed.params[1] = config.QuickParam{Name: "container", Default: "nginx"}
+	edWin.Frame()
+	if err := edWin.Click(locales.QuickParamInsert()); err != nil {
+		t.Fatal(err)
+	}
+	if ed.text != "docker logs --tail {{lines}}" {
+		t.Fatalf("insert placeholder gave %q", ed.text)
+	}
+	ed.text += " {{container}} && echo {{lines}}"
+	edWin.Frame()
+	if err := edWin.Click(locales.Save()); err != nil {
+		t.Fatal(err)
+	}
+	if a.windowOpen(WindowQuickCommand) {
+		t.Fatalf("editor should close after valid save: %q", edWin.Texts())
+	}
+
+	// 校验已持久化到 quickcommands.json
+	saved := savedQuick(t)
+	if len(saved.Commands) != 1 || len(saved.Commands[0].Params) != 2 {
+		t.Fatalf("saved params = %+v", saved.Commands)
+	}
+
+	// 点击命令按钮：应弹出参数填写窗口而非直接发送
+	tt.Frame()
+	if err := tt.Click("Docker logs"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.windowOpen(WindowQuickRun) || a.quickUI.run == nil {
+		t.Fatal("expected WindowQuickRun to open")
+	}
+	runWin := p.show(t, WindowQuickRun)
+	// 同名占位符 {{lines}} 应合并为 1 个输入框，共 2 个参数，且预填默认值与实时预览
+	if len(a.quickUI.run.params) != 2 {
+		t.Fatalf("expected 2 merged params, got %+v", a.quickUI.run.params)
+	}
+	if !runWin.HasText("docker logs --tail 100 nginx && echo 100") {
+		t.Fatalf("preview missing default expansion: %q", runWin.Texts())
+	}
+
+	// 修改参数值，实时预览更新，点击发送后终端收到替换后的完整命令
+	a.quickUI.run.values[0] = "50"
+	a.quickUI.run.values[1] = "api"
+	runWin.Frame()
+	if !runWin.HasText("docker logs --tail 50 api && echo 50") {
+		t.Fatalf("preview not updated: %q", runWin.Texts())
+	}
+	if err := runWin.Click(locales.QuickSend()); err != nil {
+		t.Fatal(err)
+	}
+	if a.windowOpen(WindowQuickRun) {
+		t.Fatal("WindowQuickRun should close after send")
+	}
+	if got := conn.sent(t, s.term()); got != "docker logs --tail 50 api && echo 50\r" {
+		t.Errorf("sent %q, want %q", got, "docker logs --tail 50 api && echo 50\r")
+	}
+
+	// 再次点击该命令时，应自动预填上次发送到终端执行的参数值（50 / api），且已持久化到 quickcommands.json
+	if persisted := savedQuick(t); len(persisted.Commands) != 1 || !slices.Equal(persisted.Commands[0].ParamHistory["lines"], []string{"50"}) {
+		t.Fatalf("param history not persisted: %+v", persisted.Commands)
+	}
+	tt.Frame()
+	if err := tt.Click("Docker logs"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.windowOpen(WindowQuickRun) || !slices.Equal(a.quickUI.run.values, []string{"50", "api"}) {
+		t.Fatalf("re-open should prefill last sent values [50 api], got %q", a.quickUI.run.values)
+	}
+	a.closeWindow(WindowQuickRun)
+
+	// 右键选择“放进命令输入框”：同样弹出参数窗口（预填上次发送值），确认后放入命令栏而非直接发送
+	tt.Frame()
+	if err := tt.RightClick("Docker logs"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem(locales.QuickPutInBar()); err != nil {
+		t.Fatal(err)
+	}
+	if !a.windowOpen(WindowQuickRun) || a.quickUI.run == nil || !a.quickUI.run.putInBar {
+		t.Fatal("expected WindowQuickRun in putInBar mode")
+	}
+	runWin = p.show(t, WindowQuickRun)
+	a.quickUI.run.values[0] = "20"
+	a.quickUI.run.values[1] = "worker"
+	runWin.Frame()
+	if err := runWin.Click(locales.QuickPutInBar()); err != nil {
+		t.Fatal(err)
+	}
+	if a.windowOpen(WindowQuickRun) {
+		t.Fatal("WindowQuickRun should close after putting in bar")
+	}
+	if s.bar.text != "docker logs --tail 20 worker && echo 20" {
+		t.Errorf("command bar text = %q, want %q", s.bar.text, "docker logs --tail 20 worker && echo 20")
+	}
+	if got := conn.sent(t, s.term()); got != "" {
+		t.Errorf("put in bar should not send to terminal, got %q", got)
+	}
+	// 仅放进命令输入框并未发送到终端，再次点击命令时仍记住上次真正发送的参数（50 / api）
+	tt.Frame()
+	if err := tt.Click("Docker logs"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(a.quickUI.run.values, []string{"50", "api"}) {
+		t.Fatalf("putInBar should not overwrite last sent values, got %q", a.quickUI.run.values)
+	}
+	a.closeWindow(WindowQuickRun)
+
+	// 验证在光标中间插入以及替换选区（含中文字符的 rune 偏移）
+	edTest := &quickEditor{text: "echo 你好 世界"}
+	// 未记录光标时默认追加到末尾
+	edTest.insertPlaceholder("end")
+	if edTest.text != "echo 你好 世界{{end}}" {
+		t.Fatalf("append insert got %q", edTest.text)
+	}
+	// 光标位于 "echo 你好 " 之后（8 个 rune）插入
+	edTest.textAnchor, edTest.textCaret, edTest.hasTextCursor = 8, 8, true
+	edTest.insertPlaceholder("mid")
+	if edTest.text != "echo 你好 {{mid}}世界{{end}}" {
+		t.Fatalf("caret insert got %q", edTest.text)
+	}
+	// 选中 "世界"（紧跟在新光标 15 后的 2 个 rune）并替换为占位符
+	edTest.textAnchor, edTest.textCaret = 15, 17
+	edTest.insertPlaceholder("target")
+	if edTest.text != "echo 你好 {{mid}}{{target}}{{end}}" {
+		t.Fatalf("selection replace got %q", edTest.text)
+	}
+}
+
+// 点击命令按钮右侧的齿轮图标，在下方展开快捷查看与参数输入面板，支持实时预览、发送、参数历史与跳转编辑。
+func TestQuickCommandsInspectPanel(t *testing.T) {
+	a, _, s, conn, tt := barTerm(t)
+	q := config.NewQuickCommands()
+	q.AddCommand(&config.QuickCommand{
+		Name:  "Docker logs",
+		Text:  "docker logs --tail {{lines}} {{container}}",
+		Enter: true,
+		Params: []config.QuickParam{
+			{Name: "lines", Default: "100"},
+			{Name: "container", Default: "nginx"},
+		},
+	}, "")
+	a.quickUI.store = q
+	quickTab(t, tt)
+
+	// 点击命令右侧齿轮图标展开下方快捷面板
+	if err := tt.Click(locales.QuickInspect("Docker logs")); err != nil {
+		t.Fatal(err)
+	}
+	if a.quickUI.inspect == nil {
+		t.Fatal("expected quick inspect panel to open")
+	}
+	if !tt.HasText("docker logs --tail 100 nginx") || !tt.HasText("lines") || !tt.HasText("container") {
+		t.Fatalf("inspect panel missing preview or params: %q", tt.Texts())
+	}
+
+	// 修改参数值，实时预览更新，点击面板中的“发送”按钮发送到终端并记录历史
+	a.quickUI.inspect.values[0] = "50"
+	a.quickUI.inspect.values[1] = "api"
+	tt.Frame()
+	if !tt.HasText("docker logs --tail 50 api") {
+		t.Fatalf("inspect panel preview not updated: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.QuickSend()); err != nil {
+		t.Fatal(err)
+	}
+	if got := conn.sent(t, s.term()); got != "docker logs --tail 50 api\r" {
+		t.Errorf("sent %q, want %q", got, "docker logs --tail 50 api\r")
+	}
+	cmd := q.Commands[0]
+	if hist := paramHistoryFor(cmd, "lines"); !slices.Equal(hist, []string{"50"}) {
+		t.Errorf("param history for lines = %q, want [50]", hist)
+	}
+	if hist := paramHistoryFor(cmd, "container"); !slices.Equal(hist, []string{"api"}) {
+		t.Errorf("param history for container = %q, want [api]", hist)
+	}
+
+	// 点击快捷面板中的“编辑”按钮打开完整命令编辑窗口
+	if err := tt.Click(locales.Edit()); err != nil {
+		t.Fatal(err)
+	}
+	if !a.windowOpen(WindowQuickCommand) {
+		t.Fatal("expected Edit button to open WindowQuickCommand")
+	}
+	a.closeWindow(WindowQuickCommand)
+
+	// 再次点击齿轮图标收起快捷面板，重新展开后应自动预填上次发送的参数值（50 / api）
+	tt.Frame()
+	if err := tt.Click(locales.QuickInspect("Docker logs")); err != nil {
+		t.Fatal(err)
+	}
+	if a.quickUI.inspect != nil {
+		t.Fatal("expected second gear click to close quick inspect panel")
+	}
+	tt.Frame()
+	if err := tt.Click(locales.QuickInspect("Docker logs")); err != nil {
+		t.Fatal(err)
+	}
+	if a.quickUI.inspect == nil || !slices.Equal(a.quickUI.inspect.values, []string{"50", "api"}) {
+		t.Fatalf("re-opened inspect panel should prefill [50 api], got %+v", a.quickUI.inspect)
 	}
 }

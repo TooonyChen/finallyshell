@@ -3700,6 +3700,66 @@ func (msgs Messages) TrustAndConnect() string {
 	return Catalog.Format(msgs.locale, "trustAndConnect", nil)
 }
 
+// HostKeyChangedTitle says "Host key has changed"
+// in the language the app shows.
+func HostKeyChangedTitle() string { return In(i18n.Locale()).HostKeyChangedTitle() }
+
+// HostKeyChangedTitle says "Host key has changed"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedTitle() string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedTitle", nil)
+}
+
+// HostKeyChangedBody says "The host key for {host} does not match the saved record. Someone may be intercepting the connection, or the server wa…"
+// in the language the app shows.
+func HostKeyChangedBody(host string) string { return In(i18n.Locale()).HostKeyChangedBody(host) }
+
+// HostKeyChangedBody says "The host key for {host} does not match the saved record. Someone may be intercepting the connection, or the server wa…"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedBody(host string) string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedBody", map[string]any{"host": host})
+}
+
+// HostKeySaved says "Saved key"
+// in the language the app shows.
+func HostKeySaved() string { return In(i18n.Locale()).HostKeySaved() }
+
+// HostKeySaved says "Saved key"
+// in the language of msgs.
+func (msgs Messages) HostKeySaved() string {
+	return Catalog.Format(msgs.locale, "hostKeySaved", nil)
+}
+
+// HostKeyNew says "New key"
+// in the language the app shows.
+func HostKeyNew() string { return In(i18n.Locale()).HostKeyNew() }
+
+// HostKeyNew says "New key"
+// in the language of msgs.
+func (msgs Messages) HostKeyNew() string {
+	return Catalog.Format(msgs.locale, "hostKeyNew", nil)
+}
+
+// HostKeyAllowOnce says "Allow once"
+// in the language the app shows.
+func HostKeyAllowOnce() string { return In(i18n.Locale()).HostKeyAllowOnce() }
+
+// HostKeyAllowOnce says "Allow once"
+// in the language of msgs.
+func (msgs Messages) HostKeyAllowOnce() string {
+	return Catalog.Format(msgs.locale, "hostKeyAllowOnce", nil)
+}
+
+// HostKeySaveNew says "Save new key"
+// in the language the app shows.
+func HostKeySaveNew() string { return In(i18n.Locale()).HostKeySaveNew() }
+
+// HostKeySaveNew says "Save new key"
+// in the language of msgs.
+func (msgs Messages) HostKeySaveNew() string {
+	return Catalog.Format(msgs.locale, "hostKeySaveNew", nil)
+}
+
 // ErrHostKeyChanged says "The host key does not match the saved one ({fingerprint}). Someone may be intercepting the connection. If the server …"
 // in the language the app shows.
 func ErrHostKeyChanged(fingerprint string, file string) string {
@@ -10606,6 +10666,126 @@ func QuickLoadFailed(error string) string { return In(i18n.Locale()).QuickLoadFa
 // in the language of msgs.
 func (msgs Messages) QuickLoadFailed(error string) string {
 	return Catalog.Format(msgs.locale, "quickLoadFailed", map[string]any{"error": error})
+}
+
+// QuickShowDetails says "Show details"
+// in the language the app shows.
+func QuickShowDetails() string { return In(i18n.Locale()).QuickShowDetails() }
+
+// QuickShowDetails says "Show details"
+// in the language of msgs.
+func (msgs Messages) QuickShowDetails() string {
+	return Catalog.Format(msgs.locale, "quickShowDetails", nil)
+}
+
+// QuickFieldParams says "Parameters"
+// in the language the app shows.
+func QuickFieldParams() string { return In(i18n.Locale()).QuickFieldParams() }
+
+// QuickFieldParams says "Parameters"
+// in the language of msgs.
+func (msgs Messages) QuickFieldParams() string {
+	return Catalog.Format(msgs.locale, "quickFieldParams", nil)
+}
+
+// QuickParamName says "Name"
+// in the language the app shows.
+func QuickParamName() string { return In(i18n.Locale()).QuickParamName() }
+
+// QuickParamName says "Name"
+// in the language of msgs.
+func (msgs Messages) QuickParamName() string {
+	return Catalog.Format(msgs.locale, "quickParamName", nil)
+}
+
+// QuickParamDefault says "Default value"
+// in the language the app shows.
+func QuickParamDefault() string { return In(i18n.Locale()).QuickParamDefault() }
+
+// QuickParamDefault says "Default value"
+// in the language of msgs.
+func (msgs Messages) QuickParamDefault() string {
+	return Catalog.Format(msgs.locale, "quickParamDefault", nil)
+}
+
+// QuickParamAdd says "Add parameter"
+// in the language the app shows.
+func QuickParamAdd() string { return In(i18n.Locale()).QuickParamAdd() }
+
+// QuickParamAdd says "Add parameter"
+// in the language of msgs.
+func (msgs Messages) QuickParamAdd() string {
+	return Catalog.Format(msgs.locale, "quickParamAdd", nil)
+}
+
+// QuickParamInsert says "Insert"
+// in the language the app shows.
+func QuickParamInsert() string { return In(i18n.Locale()).QuickParamInsert() }
+
+// QuickParamInsert says "Insert"
+// in the language of msgs.
+func (msgs Messages) QuickParamInsert() string {
+	return Catalog.Format(msgs.locale, "quickParamInsert", nil)
+}
+
+// QuickParamHint says "Reference parameters in the command with '{{name}}'."
+// in the language the app shows.
+func QuickParamHint() string { return In(i18n.Locale()).QuickParamHint() }
+
+// QuickParamHint says "Reference parameters in the command with '{{name}}'."
+// in the language of msgs.
+func (msgs Messages) QuickParamHint() string {
+	return Catalog.Format(msgs.locale, "quickParamHint", nil)
+}
+
+// QuickErrParamName says "Parameter names cannot be empty or contain '{' or '}'"
+// in the language the app shows.
+func QuickErrParamName() string { return In(i18n.Locale()).QuickErrParamName() }
+
+// QuickErrParamName says "Parameter names cannot be empty or contain '{' or '}'"
+// in the language of msgs.
+func (msgs Messages) QuickErrParamName() string {
+	return Catalog.Format(msgs.locale, "quickErrParamName", nil)
+}
+
+// QuickErrParamDup says "Duplicate parameter name: {name}"
+// in the language the app shows.
+func QuickErrParamDup(name string) string { return In(i18n.Locale()).QuickErrParamDup(name) }
+
+// QuickErrParamDup says "Duplicate parameter name: {name}"
+// in the language of msgs.
+func (msgs Messages) QuickErrParamDup(name string) string {
+	return Catalog.Format(msgs.locale, "quickErrParamDup", map[string]any{"name": name})
+}
+
+// QuickRunTitle says "Run command"
+// in the language the app shows.
+func QuickRunTitle() string { return In(i18n.Locale()).QuickRunTitle() }
+
+// QuickRunTitle says "Run command"
+// in the language of msgs.
+func (msgs Messages) QuickRunTitle() string {
+	return Catalog.Format(msgs.locale, "quickRunTitle", nil)
+}
+
+// QuickRunPreview says "Preview"
+// in the language the app shows.
+func QuickRunPreview() string { return In(i18n.Locale()).QuickRunPreview() }
+
+// QuickRunPreview says "Preview"
+// in the language of msgs.
+func (msgs Messages) QuickRunPreview() string {
+	return Catalog.Format(msgs.locale, "quickRunPreview", nil)
+}
+
+// QuickInspect says "Quick edit: {name}"
+// in the language the app shows.
+func QuickInspect(name string) string { return In(i18n.Locale()).QuickInspect(name) }
+
+// QuickInspect says "Quick edit: {name}"
+// in the language of msgs.
+func (msgs Messages) QuickInspect(name string) string {
+	return Catalog.Format(msgs.locale, "quickInspect", map[string]any{"name": name})
 }
 
 // CmdEditor says "Command editor"

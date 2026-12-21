@@ -102,6 +102,8 @@ type Settings struct {
 	CommandEditorNoEnter bool `json:"commandEditorNoEnter,omitempty"`
 	// CommandEditorClear empties the editor of what it sent.
 	CommandEditorClear bool `json:"commandEditorClear,omitempty"`
+	// QuickCommandDetails 控制命令面板按钮是否显示详细命令预览（或多行标签）；默认 false，仅显示名称以节省空间。
+	QuickCommandDetails bool `json:"quickCommandDetails,omitempty"`
 
 	// The General page of the options. Each is named so that false, as a
 	// file without it reads, is the default.

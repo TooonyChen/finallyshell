@@ -107,7 +107,7 @@ var (
 		// The command editor's layout and options, with its text in a
 		// file of this device's own.
 		"commandEditorShown", "commandEditorWidth", "commandEditorPercent",
-		"commandEditorNoEnter", "commandEditorClear",
+		"commandEditorNoEnter", "commandEditorClear", "quickCommandDetails",
 		"termBackground", // a file in this device's config folder
 		"localShell",     // a program of this device's, whose path differs on others
 		"sshAgent",       // this device's agent, a socket or pipe of its own

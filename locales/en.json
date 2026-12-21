@@ -515,6 +515,12 @@
   "hostKeyBody": "The identity of {host} cannot be verified. Check that this fingerprint matches the server's before trusting it.",
   "reject": "Reject",
   "trustAndConnect": "Trust and connect",
+  "hostKeyChangedTitle": "Host key has changed",
+  "hostKeyChangedBody": "The host key for {host} does not match the saved record. Someone may be intercepting the connection, or the server was reinstalled or had its key changed. Verify the fingerprint before continuing.",
+  "hostKeySaved": "Saved key",
+  "hostKeyNew": "New key",
+  "hostKeyAllowOnce": "Allow once",
+  "hostKeySaveNew": "Save new key",
   "errHostKeyChanged": "The host key does not match the saved one ({fingerprint}). Someone may be intercepting the connection. If the server was reinstalled, remove its old entry from {file}.",
   "errHostKeyRejected": "The host key was rejected",
   "errHostKeyTimeout": "Timed out waiting for the host key to be confirmed",
@@ -1743,6 +1749,32 @@
   "@quickLoadFailed": {
     "placeholders": {
       "error": {
+        "type": "String"
+      }
+    }
+  },
+  "quickShowDetails": "Show details",
+  "quickFieldParams": "Parameters",
+  "quickParamName": "Name",
+  "quickParamDefault": "Default value",
+  "quickParamAdd": "Add parameter",
+  "quickParamInsert": "Insert",
+  "quickParamHint": "Reference parameters in the command with '{{name}}'.",
+  "quickErrParamName": "Parameter names cannot be empty or contain '{' or '}'",
+  "quickErrParamDup": "Duplicate parameter name: {name}",
+  "@quickErrParamDup": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quickRunTitle": "Run command",
+  "quickRunPreview": "Preview",
+  "quickInspect": "Quick edit: {name}",
+  "@quickInspect": {
+    "placeholders": {
+      "name": {
         "type": "String"
       }
     }

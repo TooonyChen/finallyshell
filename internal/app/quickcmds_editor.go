@@ -2,9 +2,14 @@ package app
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/icons"
+	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -20,8 +25,38 @@ type quickEditor struct {
 	id                string // the command edited; "" for a new one
 	name, group, text string
 	enter             bool
-	checked           bool  // Save was pressed: the error shows
-	saveErr           error // why saving failed
+	params            []config.QuickParam // 独立参数列表（名称与默认值）
+	// textAnchor、textCaret 记录命令输入框最近一次的光标/选区位置（rune 偏移），
+	// 用于在点击“插入”按钮时将占位符插入到光标所在位置（或替换当前选区）。
+	textAnchor, textCaret int
+	hasTextCursor         bool
+	setTextCursor         bool
+	checked               bool  // Save was pressed: the error shows
+	saveErr               error // why saving failed
+}
+
+// insertPlaceholder 将 {{name}} 插入到命令输入框当前记录的光标位置（若存在选区则替换选区），
+// 若尚未记录过光标位置则追加到文本末尾，并安排下一帧将光标移到新插入的占位符后方。
+func (ed *quickEditor) insertPlaceholder(name string) {
+	placeholder := "{{" + name + "}}"
+	runes := []rune(ed.text)
+	n := len(runes)
+	start, end := n, n
+	if ed.hasTextCursor {
+		a := max(0, min(ed.textAnchor, n))
+		b := max(0, min(ed.textCaret, n))
+		start, end = min(a, b), max(a, b)
+	}
+	ins := []rune(placeholder)
+	out := make([]rune, 0, n-(end-start)+len(ins))
+	out = append(out, runes[:start]...)
+	out = append(out, ins...)
+	out = append(out, runes[end:]...)
+	ed.text = string(out)
+	pos := start + utf8.RuneCountInString(placeholder)
+	ed.textAnchor, ed.textCaret = pos, pos
+	ed.hasTextCursor = true
+	ed.setTextCursor = true
 }
 
 // newQuickCommand opens the editor on a new command, in the group shown.
@@ -41,14 +76,15 @@ func (a *App) openQuickEditor(cmd *config.QuickCommand) {
 	title := locales.QuickNewCommand
 	if cmd != nil {
 		ed.id, ed.name, ed.group, ed.text, ed.enter = cmd.ID, cmd.Name, cmd.Group, cmd.Text, cmd.Enter
+		ed.params = slices.Clone(cmd.Params)
 		title = locales.QuickEditCommand
 	}
 	a.quickUI.ed = ed
 	a.openWindow(WindowSpec{
 		Kind:  WindowQuickCommand,
 		Title: title,
-		Width: 560, Height: 380,
-		MinWidth: 460, MinHeight: 360,
+		Width: 580, Height: 480,
+		MinWidth: 480, MinHeight: 420,
 		Closed: func() {
 			if a.quickUI.ed == ed {
 				a.quickUI.ed = nil
@@ -65,13 +101,29 @@ func (ed *quickEditor) problem() string {
 	return ""
 }
 
+// paramProblem 校验参数列表：参数名不能为空、不能包含花括号或换行符，且不能重复。
+func (ed *quickEditor) paramProblem() string {
+	seen := map[string]bool{}
+	for _, p := range ed.params {
+		name := strings.TrimSpace(p.Name)
+		if name == "" || strings.ContainsAny(name, "{}\r\n") {
+			return locales.QuickErrParamName()
+		}
+		if seen[name] {
+			return locales.QuickErrParamDup(name)
+		}
+		seen[name] = true
+	}
+	return ""
+}
+
 // saveQuickEditor keeps the editor's command and closes it, unless its
 // text is empty or saving fails. A command deleted while the editor was
 // open comes back.
 func (a *App) saveQuickEditor() {
 	ed := a.quickUI.ed
 	ed.checked = true
-	if ed.problem() != "" {
+	if ed.problem() != "" || ed.paramProblem() != "" {
 		return
 	}
 	store := a.quick()
@@ -90,6 +142,18 @@ func (a *App) saveQuickEditor() {
 	// one, for what the user types after it.
 	cmd.Text = strings.TrimRight(ed.text, "\r\n")
 	cmd.Enter = ed.enter
+	if len(ed.params) > 0 {
+		params := make([]config.QuickParam, len(ed.params))
+		for i, p := range ed.params {
+			params[i] = config.QuickParam{
+				Name:    strings.TrimSpace(p.Name),
+				Default: p.Default,
+			}
+		}
+		cmd.Params = params
+	} else {
+		cmd.Params = nil
+	}
 	if ed.saveErr = a.saveQuick(); ed.saveErr != nil {
 		return
 	}
@@ -129,12 +193,13 @@ func (a *App) quickEditorView(c *ui.Context) {
 	}
 	store := a.quick()
 	submit := false
-	var problem string
+	var problem, paramProblem string
 	if ed.checked {
 		problem = ed.problem()
+		paramProblem = ed.paramProblem()
 	}
 	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).Padding(18, 20, 8, 20).Children(func() {
+		ui.Scroll(c).Grow(1).MinHeight(0).Padding(18, 20, 8, 20).Children(func() {
 			ui.Form(c, func() {
 				ui.Field(c, locales.FieldName(), func() {
 					in := ui.TextInput(c, &ed.name).Placeholder(locales.QuickNamePlaceholder()).FillWidth()
@@ -161,10 +226,51 @@ func (a *App) quickEditorView(c *ui.Context) {
 				})
 				ui.Field(c, locales.QuickFieldCommand(), func() {
 					area := ui.TextArea(c, &ed.text).Font("monospace").Lines(5, 9).FillWidth()
-					if ed.id != "" {
+					if ed.id != "" && !ed.setTextCursor {
 						area.AutoFocus()
 					}
+					if ed.setTextCursor {
+						area.Focus().SetTextSelection(ed.textCaret, ed.textCaret)
+						ed.setTextCursor = false
+					} else if area.Focused() {
+						ed.textAnchor, ed.textCaret = area.TextAnchorCaret()
+						ed.hasTextCursor = true
+					}
 				}).Error(problem)
+				ui.Field(c, locales.QuickFieldParams(), func() {
+					removeIdx := -1
+					ui.Column(c).FillWidth().Gap(6).Children(func() {
+						for i := range ed.params {
+							p := &ed.params[i]
+							ui.Row(c.Key("param-" + strconv.Itoa(i))).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+								ui.TextInput(c.Key("name"), &p.Name).Placeholder(locales.QuickParamName()).Grow(1).MinWidth(0)
+								ui.TextInput(c.Key("default"), &p.Default).Placeholder(locales.QuickParamDefault()).Grow(1).MinWidth(0)
+								paramName := strings.TrimSpace(p.Name)
+								canInsert := paramName != "" && !strings.ContainsAny(paramName, "{}\r\n")
+								ins := ui.Button(c.Key("insert"), locales.QuickParamInsert()).Disabled(!canInsert).Shrink(0)
+								if ins.Clicked() && canInsert {
+									ed.insertPlaceholder(paramName)
+									c.Invalidate()
+								}
+								if widgets.IconButton(c.Key("remove"), "trash-2", locales.Delete()).Size(26, 26).Clicked() {
+									removeIdx = i
+								}
+							})
+						}
+						ui.Row(c).AlignItems(ui.Center).Children(func() {
+							add := ui.Button(c.Key("add-param"), "").Label(locales.QuickParamAdd()).Shrink(0).Children(func() {
+								ui.Icon(c, icons.Get("plus")).FontSize(13)
+								ui.Text(c, locales.QuickParamAdd()).SingleLine()
+							})
+							if add.Clicked() {
+								ed.params = append(ed.params, config.QuickParam{})
+							}
+						})
+					})
+					if removeIdx >= 0 {
+						ed.params = slices.Delete(ed.params, removeIdx, removeIdx+1)
+					}
+				}).Description(locales.QuickParamHint()).Error(paramProblem)
 				hint := locales.QuickEnterOn()
 				if !ed.enter {
 					hint = locales.QuickEnterOff()

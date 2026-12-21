@@ -43,11 +43,13 @@ type quickState struct {
 	noSave  bool
 	saveErr error // why the last save failed, nil once one works
 
-	group  string // the group shown, "" for All
-	query  string // the search
-	naming *groupNaming
-	ed     *quickEditor // the editor window's fields, while it is open
-	box    cmdEditor    // the command editor beside the buttons (cmdeditor.go)
+	group   string // the group shown, "" for All
+	query   string // the search
+	naming  *groupNaming
+	ed      *quickEditor    // the editor window's fields, while it is open
+	run     *quickRunner    // 参数填写发送窗口的状态，打开时非 nil
+	inspect *quickInspector // 命令列表下方展开的快捷面板状态，nil 表示未展开
+	box     cmdEditor       // the command editor beside the buttons (cmdeditor.go)
 
 	// fit is what the buttons were last fitted to (quickButtonLimit).
 	fit quickFit
@@ -119,12 +121,20 @@ func (a *App) quickSession() (*Session, bool) {
 // sendQuick sends cmd to the shell of each session of the send target,
 // s's for Current session, line by line, as the bar does: each line
 // followed by a carriage return, but the last when cmd's Enter is off.
-// In the session's row the terminal then has the keyboard, to press
-// Enter there or type on.
+// 如果命令包含 {{参数名}} 占位符，则先弹出参数填写窗口，替换后再发送。
 func (a *App) sendQuick(c *ui.Context, s *Session, cmd *config.QuickCommand) {
-	lines := config.QuickCommandLines(cmd.Text)
+	if params := cmd.ResolvedParams(); len(params) > 0 {
+		a.openQuickRun(s, cmd, params, false)
+		return
+	}
+	a.sendQuickText(c, s, cmd.Text, cmd.Enter)
+}
+
+// sendQuickText 将最终命令文本按行发送到目标会话。
+func (a *App) sendQuickText(c *ui.Context, s *Session, text string, enter bool) {
+	lines := config.QuickCommandLines(text)
 	send := func(t *Session) {
-		sendQuickLines(lines, cmd.Enter, func(line string, enter bool) {
+		sendQuickLines(lines, enter, func(line string, enter bool) {
 			a.sendLine(t, line, enter)
 		})
 	}
@@ -187,6 +197,7 @@ func (a *App) quickPanel(c *ui.Context) {
 			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 				a.quickToolbar(c, s, live)
 				a.quickButtons(c, store, s, live)
+				a.quickInspectPanel(c, store, s, live)
 			})
 		}
 		commands := func(buttons func()) {
@@ -448,6 +459,7 @@ func (a *App) quickToolbar(c *ui.Context, s *Session, live bool) {
 			a.newQuickCommand()
 		}
 		a.cmdEditorToggle(c)
+		a.quickDetailsToggle(c)
 		if !live && s != nil {
 			widgets.Muted(c, locales.QuickOffline()).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 		}
@@ -467,6 +479,21 @@ func (a *App) quickToolbar(c *ui.Context, s *Session, live bool) {
 
 // searchMinWidth is the least width of the toolbar's search, in DIPs.
 const searchMinWidth = 100
+
+// quickDetailsToggle 切换命令按钮是否显示详细命令预览（或多行标签），状态持久化到配置。
+func (a *App) quickDetailsToggle(c *ui.Context) {
+	t := ui.Toggle(c, &a.settings.QuickCommandDetails, "").Label(locales.QuickShowDetails()).Shrink(0)
+	if a.settings.QuickCommandDetails {
+		t.TextColor(theme.Accent).Border(1, theme.Accent).Background(theme.Selection)
+	}
+	t.Children(func() {
+		ui.Icon(c, icons.Get("file-text")).FontSize(13)
+		ui.Text(c, locales.QuickShowDetails()).SingleLine()
+	})
+	if t.Changed() {
+		a.saveSettings(a.settings)
+	}
+}
 
 // shownQuick are the commands the buttons show: the group's, or every
 // one under All, that the search finds in their names or their text,
@@ -531,6 +558,9 @@ func (a *App) quickButtons(c *ui.Context, store *config.QuickCommands, s *Sessio
 const (
 	quickButtonMaxWidth = 420
 	quickRowPadding     = 8
+	// quickGearWidth 与 quickGearGap 是命令按钮右侧齿轮快捷图标的宽度与间距（DIPs）。
+	quickGearWidth = 22
+	quickGearGap   = 2
 )
 
 // quickButtonLimit is the most a button of row can be wide: the row's
@@ -594,62 +624,84 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 	t := c.Theme()
 	const border = 1
 	padX, gap := t.Space(3.5), t.Space(1.5)
-	btn := ui.Button(c.Key(cmd.ID), "").Label(title).Description(cmd.Text).AccessDisabled(!live).
-		MaxWidth(quickButtonMaxWidth).MaxWidthPercent(100).MinWidth(0).
-		Padding(t.Space(1.5), padX).Gap(gap).Border(border, theme.Border).Drag(quickDrag{cmd.ID})
-	switch {
-	case btn.Dragging():
-		btn.Opacity(0.4)
-	case !live:
-		btn.Opacity(0.5)
+	inspected := a.quickUI.inspect != nil && a.quickUI.inspect.cmdID == cmd.ID
+	btnLimit := max(float32(0), limit-quickGearWidth-quickGearGap)
+	var btn ui.Element
+	item := ui.Row(c.Key("item-" + cmd.ID)).AlignItems(ui.Center).Gap(quickGearGap).
+		MaxWidth(quickButtonMaxWidth).MaxWidthPercent(100).MinWidth(0)
+	if inspected {
+		item.Background(theme.Selection).Radius(5)
 	}
-	if _, over := ui.DragOver[quickDrag](btn); over {
-		btn.Border(border, theme.Accent)
-	}
-	const (
-		previewFontSize = 12
-		badgeFontSize   = 11
-		badgePadX       = 4
-	)
-	width := func(s string, f ui.Font) float32 {
-		w, _ := ui.ShapeText(s, f, 0).Size()
-		return w
-	}
-	// room is what the name leaves in the button for what follows it,
-	// after the gap between them; a DIP is kept for the rounding.
-	room := limit - 2*(padX+border) - width(title, ui.Font{Family: t.Font, Size: t.FontSize}) - gap - 1
-	preview, badge := "", ""
-	switch {
-	case len(lines) > 1:
-		badge = locales.QuickLines(len(lines))
-		if room < width(badge, ui.Font{Family: t.Font, Size: badgeFontSize})+2*(badgePadX+border) {
-			badge = ""
+	item.Children(func() {
+		btn = ui.Button(c.Key(cmd.ID), "").Label(title).Description(cmd.Text).AccessDisabled(!live).
+			MaxWidth(btnLimit).MinWidth(0).
+			Padding(t.Space(1.5), padX).Gap(gap).Border(border, theme.Border).Drag(quickDrag{cmd.ID})
+		if inspected {
+			btn.Border(border, theme.Accent).Background(theme.Selection)
 		}
-	case len(lines) == 1 && named:
-		preview = strings.TrimSpace(lines[0])
-		least := preview
-		if r := []rune(preview); len(r) > quickPreviewLeast {
-			least = string(r[:quickPreviewLeast]) + "…"
-		}
-		if room < width(least, ui.Font{Family: "monospace", Size: previewFontSize}) {
-			preview = ""
-		}
-	}
-	// Beside its gray line or its count the name fits whole, and does not
-	// give way; alone it is cut where the button ends.
-	nameShrink := float32(1)
-	if preview != "" || badge != "" {
-		nameShrink = 0
-	}
-	btn.Children(func() {
-		ui.Text(c, title).SingleLine().Ellipsis("…").MinWidth(0).Shrink(nameShrink)
 		switch {
-		case badge != "":
-			ui.Text(c, badge).FontSize(badgeFontSize).TextColor(theme.TextMuted).
-				Padding(0, badgePadX).Border(border, theme.Border).Radius(3).SingleLine().Shrink(0)
-		case preview != "":
-			ui.Text(c, preview).Font("monospace").FontSize(previewFontSize).TextColor(theme.TextMuted).
-				SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		case btn.Dragging():
+			btn.Opacity(0.4)
+		case !live:
+			btn.Opacity(0.5)
+		}
+		if _, over := ui.DragOver[quickDrag](btn); over {
+			btn.Border(border, theme.Accent)
+		}
+		const (
+			previewFontSize = 12
+			badgeFontSize   = 11
+			badgePadX       = 4
+		)
+		width := func(s string, f ui.Font) float32 {
+			w, _ := ui.ShapeText(s, f, 0).Size()
+			return w
+		}
+		// room is what the name leaves in the button for what follows it,
+		// after the gap between them; a DIP is kept for the rounding.
+		room := btnLimit - 2*(padX+border) - width(title, ui.Font{Family: t.Font, Size: t.FontSize}) - gap - 1
+		preview, badge := "", ""
+		if a.settings.QuickCommandDetails {
+			switch {
+			case len(lines) > 1:
+				badge = locales.QuickLines(len(lines))
+				if room < width(badge, ui.Font{Family: t.Font, Size: badgeFontSize})+2*(badgePadX+border) {
+					badge = ""
+				}
+			case len(lines) == 1 && named:
+				preview = strings.TrimSpace(lines[0])
+				least := preview
+				if r := []rune(preview); len(r) > quickPreviewLeast {
+					least = string(r[:quickPreviewLeast]) + "…"
+				}
+				if room < width(least, ui.Font{Family: "monospace", Size: previewFontSize}) {
+					preview = ""
+				}
+			}
+		}
+		// Beside its gray line or its count the name fits whole, and does not
+		// give way; alone it is cut where the button ends.
+		nameShrink := float32(1)
+		if preview != "" || badge != "" {
+			nameShrink = 0
+		}
+		btn.Children(func() {
+			ui.Text(c, title).SingleLine().Ellipsis("…").MinWidth(0).Shrink(nameShrink)
+			switch {
+			case badge != "":
+				ui.Text(c, badge).FontSize(badgeFontSize).TextColor(theme.TextMuted).
+					Padding(0, badgePadX).Border(border, theme.Border).Radius(3).SingleLine().Shrink(0)
+			case preview != "":
+				ui.Text(c, preview).Font("monospace").FontSize(previewFontSize).TextColor(theme.TextMuted).
+					SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			}
+		})
+		gear := widgets.IconButton(c.Key("inspect-"+cmd.ID), "settings", locales.QuickInspect(title)).Size(quickGearWidth, 24)
+		if inspected {
+			gear.TextColor(theme.Accent)
+		}
+		if gear.Clicked() {
+			*act = func() { a.toggleQuickInspect(cmd) }
 		}
 	})
 	quickCommandTooltip(c, btn, tip)
@@ -659,7 +711,13 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 		}
 		line, ok := a.barLine(s, cmd)
 		if m.Item(locales.QuickPutInBar()).Disabled(!ok).Chosen() {
-			*act = func() { a.putInBar(c, s, line) }
+			*act = func() {
+				if params := cmd.ResolvedParams(); len(params) > 0 {
+					a.openQuickRun(s, cmd, params, true)
+					return
+				}
+				a.putInBar(c, s, line)
+			}
 		}
 		m.Separator()
 		if m.Item(locales.QuickEdit()).Chosen() {
@@ -668,6 +726,8 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 		if m.Item(locales.QuickDuplicate()).Chosen() {
 			*act = func() {
 				dup := *cmd
+				dup.Params = slices.Clone(cmd.Params)
+				dup.ParamHistory = nil
 				if n := strings.TrimSpace(cmd.Name); n != "" {
 					dup.Name = locales.QuickCopyName(n)
 				}

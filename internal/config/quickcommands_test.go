@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -231,5 +232,69 @@ func TestQuickCommandLines(t *testing.T) {
 		if got := c.Title(); got != tc.want {
 			t.Errorf("%q %q: title %q, want %q", tc.name, tc.text, got, tc.want)
 		}
+	}
+}
+
+func TestQuickCommandParams(t *testing.T) {
+	// 占位符提取：去重、忽略空白、忽略非法花括号和跨行
+	for _, tc := range []struct {
+		text string
+		want []string
+	}{
+		{"df -h", nil},
+		{"echo $HOME ${USER}", nil},
+		{"echo {{}} {{  }}", nil},
+		{"awk '{print {{a}'", nil},
+		{"echo {{a\nb}}", nil},
+		{"docker logs --tail {{lines}} {{ container }} && echo {{lines}}", []string{"lines", "container"}},
+		{"curl http://{{host}}:{{port}}/{{host}}", []string{"host", "port"}},
+		{"echo {{{name}}}", []string{"name"}},
+	} {
+		if got := QuickCommandPlaceholders(tc.text); !slices.Equal(got, tc.want) {
+			t.Errorf("placeholders(%q) = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+
+	// ResolvedParams 结合声明的默认值，按文本出现顺序返回，且包含手写的未声明占位符
+	cmd := &QuickCommand{
+		Name: "Docker logs",
+		Text: "docker logs --tail {{lines}} {{container}} | grep {{keyword}}",
+		Params: []QuickParam{
+			{Name: "container", Default: "nginx"},
+			{Name: "unused", Default: "ignored"},
+			{Name: "lines", Default: "100"},
+		},
+	}
+	wantParams := []QuickParam{
+		{Name: "lines", Default: "100"},
+		{Name: "container", Default: "nginx"},
+		{Name: "keyword", Default: ""},
+	}
+	if got := cmd.ResolvedParams(); !slices.Equal(got, wantParams) {
+		t.Fatalf("ResolvedParams = %+v, want %+v", got, wantParams)
+	}
+
+	// ExpandQuickCommand 单遍替换，且替换值里的占位符不会被二次展开
+	got := ExpandQuickCommand(
+		"echo {{a}} {{b}} {{a}} {{keep}}",
+		map[string]string{"a": "{{b}}", "b": "world"},
+	)
+	if want := "echo {{b}} world {{b}} {{keep}}"; got != want {
+		t.Errorf("ExpandQuickCommand = %q, want %q", got, want)
+	}
+
+	// JSON 往返保存与读取 Params
+	q := NewQuickCommands()
+	q.AddCommand(cmd, "")
+	data, err := json.Marshal(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := ParseQuickCommands(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Commands) != 1 || !slices.Equal(parsed.Commands[0].Params, cmd.Params) {
+		t.Errorf("round-trip params = %+v, want %+v", parsed.Commands, cmd.Params)
 	}
 }
