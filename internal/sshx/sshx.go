@@ -20,10 +20,11 @@ import (
 
 // Errors that say what went wrong, for the app to put in the user's words.
 var (
-	ErrHostKeyRejected = errors.New("host key rejected")
-	ErrHostKeyTimeout  = errors.New("timed out waiting for the host key to be confirmed")
-	ErrNeedPassphrase  = errors.New("the private key needs a passphrase")
-	ErrNoAuth          = errors.New("no authentication method")
+	ErrHostKeyRejected   = errors.New("host key rejected")
+	ErrKnownHostsChanged = errors.New("known_hosts changed while confirming the host key; reconnect to verify it again")
+	ErrHostKeyTimeout    = errors.New("timed out waiting for the host key to be confirmed")
+	ErrNeedPassphrase    = errors.New("the private key needs a passphrase")
+	ErrNoAuth            = errors.New("no authentication method")
 )
 
 // HostKeyChangedError is a host whose key is not the one known_hosts has.

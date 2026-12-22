@@ -3782,6 +3782,16 @@ func (msgs Messages) ErrHostKeyChanged(fingerprint string, file string) string {
 	return Catalog.Format(msgs.locale, "errHostKeyChanged", map[string]any{"fingerprint": fingerprint, "file": file})
 }
 
+// ErrKnownHostsChanged says "The host-key cache changed while confirming this connection. Reconnect to verify the current keys; the cache was left…"
+// in the language the app shows.
+func ErrKnownHostsChanged() string { return In(i18n.Locale()).ErrKnownHostsChanged() }
+
+// ErrKnownHostsChanged says "The host-key cache changed while confirming this connection. Reconnect to verify the current keys; the cache was left…"
+// in the language of msgs.
+func (msgs Messages) ErrKnownHostsChanged() string {
+	return Catalog.Format(msgs.locale, "errKnownHostsChanged", nil)
+}
+
 // ErrHostKeyRejected says "The host key was rejected"
 // in the language the app shows.
 func ErrHostKeyRejected() string { return In(i18n.Locale()).ErrHostKeyRejected() }

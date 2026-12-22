@@ -223,6 +223,8 @@ choose **Replace key and connect** to replace only that host's cached key.
 Rejecting or pressing Escape keeps the saved key and refuses the connection.
 This also applies to jump hosts.
 
+Refresh keeps a hashed hostname hashed. If another process changes the cache during replacement, the connection is rejected without overwriting that change; reconnect to verify the current keys.
+
 On Windows the default file is `%APPDATA%\finallyshell\known_hosts`;
 `FINALLYSHELL_DIR` overrides the directory. For an ED25519 server key, an
 administrator can check `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256`

@@ -544,6 +544,8 @@ func describeError(err error) string {
 		return locales.ErrLocalStart(local.program, local.err.Error())
 	case errors.As(err, &changed):
 		return locales.ErrHostKeyChanged(changed.Fingerprint, changed.File)
+	case errors.Is(err, sshx.ErrKnownHostsChanged):
+		return locales.ErrKnownHostsChanged()
 	case errors.Is(err, sshx.ErrHostKeyRejected):
 		return locales.ErrHostKeyRejected()
 	case errors.Is(err, sshx.ErrHostKeyTimeout):

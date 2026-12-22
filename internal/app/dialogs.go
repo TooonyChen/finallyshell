@@ -116,9 +116,13 @@ func (a *App) hostKeyView(c *ui.Context, s *Session) {
 		if changed {
 			ui.Column(c).Gap(4).Children(func() {
 				widgets.Muted(c, locales.HostKeyPrevious())
-				for _, fingerprint := range q.Previous {
-					ui.Text(c, fingerprint).Font("monospace").Selectable()
-				}
+				ui.Scroll(c).MaxHeight(110).Children(func() {
+					ui.Column(c).Gap(4).Children(func() {
+						for _, fingerprint := range q.Previous {
+							ui.Text(c, fingerprint).Font("monospace").Selectable()
+						}
+					})
+				})
 			})
 		}
 		ui.Column(c).Gap(4).Padding(8).Radius(6).Background(colors.note).Children(func() {

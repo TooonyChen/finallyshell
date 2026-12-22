@@ -1,6 +1,8 @@
 package app
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -92,5 +94,61 @@ func TestHostKeyFirstConnectionDialog(t *testing.T) {
 		}
 	default:
 		t.Fatal("first connection sent no answer")
+	}
+}
+
+func TestHostKeyChangedDialogManyKeys(t *testing.T) {
+	for _, tag := range []string{"en", "zh-Hans"} {
+		for _, accept := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/accept-%v", tag, accept), func(t *testing.T) {
+				a, p := testApp(t)
+				p.SetLocale(tag)
+				s := demoSession(a, "web-1", "server.example")
+				q := &sshx.HostKeyQuestion{Host: "server.example:22", KeyType: "ssh-ed25519", Fingerprint: "SHA256:new", File: "/config/known_hosts", Answer: make(chan bool, 1)}
+				for i := 0; i < 16; i++ {
+					q.Previous = append(q.Previous, fmt.Sprintf("SHA256:%043d", i))
+				}
+				s.hostKeyQ = q
+				tt := ui.NewTester(a.View, 900, 560)
+				p.tt = tt
+				tt.Frame()
+				for _, label := range []string{locales.HostKeyVerified(), locales.Reject(), locales.ReplaceHostKeyAndConnect()} {
+					el, ok := tt.Access(label)
+					if !ok || el.Offscreen || el.Bounds.W <= 0 || el.Bounds.H <= 0 || el.Bounds.X < 0 || el.Bounds.X+el.Bounds.W > 900 || el.Bounds.Y < 0 || el.Bounds.Y+el.Bounds.H > 560 {
+						t.Errorf("dialog action outside window: %s %+v", label, el)
+					}
+				}
+				saveShot(t, tt, "host-key-many-"+tag+".png")
+				if accept {
+					if err := tt.Click(locales.HostKeyVerified()); err != nil {
+						t.Fatal(err)
+					}
+					if err := tt.Click(locales.ReplaceHostKeyAndConnect()); err != nil {
+						t.Fatal(err)
+					}
+				} else if err := tt.Click(locales.Reject()); err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case got := <-q.Answer:
+					if got != accept || s.hostKeyQ != nil {
+						t.Fatalf("answer %v, question %+v", got, s.hostKeyQ)
+					}
+				default:
+					t.Fatal("dialog sent no answer")
+				}
+			})
+		}
+	}
+}
+
+func TestHostKeyChangedFileError(t *testing.T) {
+	_, p := testApp(t)
+	for _, tag := range []string{"en", "zh-Hans"} {
+		p.SetLocale(tag)
+		err := fmt.Errorf("save known host: %w", sshx.ErrKnownHostsChanged)
+		if !errors.Is(err, sshx.ErrKnownHostsChanged) || describeError(err) != locales.ErrKnownHostsChanged() {
+			t.Fatalf("%s: %s", tag, describeError(err))
+		}
 	}
 }

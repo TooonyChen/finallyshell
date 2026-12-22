@@ -370,6 +370,7 @@
   "reject": "拒绝",
   "trustAndConnect": "信任并连接",
   "errHostKeyChanged": "主机密钥与记录不符（{fingerprint}），可能存在中间人攻击。如果服务器确实重装过，请从 {file} 中删除旧记录。",
+  "errKnownHostsChanged": "确认连接期间主机密钥缓存已被其他程序修改。缓存未被覆盖，请重新连接并核验当前密钥。",
   "errHostKeyRejected": "已拒绝该主机密钥",
   "errHostKeyTimeout": "等待确认主机密钥超时",
   "errReadKey": "读取私钥失败：{error}",

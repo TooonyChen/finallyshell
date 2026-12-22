@@ -523,6 +523,7 @@
   "reject": "Reject",
   "trustAndConnect": "Trust and connect",
   "errHostKeyChanged": "The host key does not match the saved one ({fingerprint}). Someone may be intercepting the connection. If the server was reinstalled, remove its old entry from {file}.",
+  "errKnownHostsChanged": "The host-key cache changed while confirming this connection. Reconnect to verify the current keys; the cache was left unchanged.",
   "errHostKeyRejected": "The host key was rejected",
   "errHostKeyTimeout": "Timed out waiting for the host key to be confirmed",
   "errReadKey": "Could not read the private key: {error}",

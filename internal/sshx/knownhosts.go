@@ -1,6 +1,7 @@
 package sshx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -114,7 +115,22 @@ func knownFingerprints(keys []knownhosts.KnownKey) []string {
 
 // saveKnownHost is called under knownHostsMu, after explicit confirmation.
 func saveKnownHost(path, hostname string, remote net.Addr, key ssh.PublicKey, previous []string) error {
-	err := checkKnownHost(path, hostname, remote, key)
+	// Parse the same bytes whose line numbers are edited. The process mutex
+	// cannot stop an SSH client or editor from changing the source file.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), "known_hosts.*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if err := writeKnownHostsFile(f, data); err != nil {
+		return err
+	}
+	err = checkKnownHost(tmp, hostname, remote, key)
 	var keyErr *knownhosts.KeyError
 	if err == nil || !errors.As(err, &keyErr) {
 		return err
@@ -123,12 +139,9 @@ func saveKnownHost(path, hostname string, remote net.Addr, key ssh.PublicKey, pr
 	if !slices.Equal(previous, knownFingerprints(keyErr.Want)) {
 		return &HostKeyChangedError{Fingerprint: ssh.FingerprintSHA256(key), File: path}
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
 	host := knownhosts.Normalize(hostname)
 	lines := strings.SplitAfter(string(data), "\n")
+	hashed := false
 	for _, old := range keyErr.Want {
 		line := lines[old.Line-1]
 		trimmed := strings.TrimSpace(line)
@@ -140,6 +153,9 @@ func saveKnownHost(path, hostname string, remote net.Addr, key ssh.PublicKey, pr
 			return fmt.Errorf("invalid host key entry in %s", path)
 		}
 		pattern := trimmed[:end]
+		if strings.HasPrefix(pattern, "|") {
+			hashed = true
+		}
 		if pattern == host || strings.HasPrefix(pattern, "|") {
 			lines[old.Line-1] = "" // one exact or hashed host
 		} else {
@@ -153,27 +169,41 @@ func saveKnownHost(path, hostname string, remote net.Addr, key ssh.PublicKey, pr
 	if updated != "" && !strings.HasSuffix(updated, "\n") {
 		updated += "\n"
 	}
-	updated += knownhosts.Line([]string{host}, key) + "\n"
+	pattern := host
+	if hashed {
+		pattern = knownhosts.HashHostname(host)
+	}
+	updated += knownhosts.Line([]string{pattern}, key) + "\n"
 	// Write beside the original and close before renaming, also on Windows.
 	// A failed write leaves the original file intact.
-	f, err := os.CreateTemp(filepath.Dir(path), "known_hosts.*.tmp")
+	f, err = os.OpenFile(tmp, os.O_WRONLY|os.O_TRUNC, 0)
 	if err != nil {
 		return err
 	}
-	tmp := f.Name()
-	defer os.Remove(tmp)
-	_, err = f.WriteString(updated)
+	if err := writeKnownHostsFile(f, []byte(updated)); err != nil {
+		return err
+	}
+	if err := checkKnownHost(tmp, hostname, remote, key); err != nil {
+		return err
+	}
+	current, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(current, data) {
+		return ErrKnownHostsChanged
+	}
+	return os.Rename(tmp, path)
+}
+
+// Close before reopening or renaming on Windows, even when writing fails.
+func writeKnownHostsFile(f *os.File, data []byte) error {
+	_, err := f.Write(data)
 	if err == nil {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err != nil {
-		return err
-	}
-	if err := checkKnownHost(tmp, hostname, remote, key); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return err
 }
