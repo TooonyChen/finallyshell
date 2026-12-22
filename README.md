@@ -64,6 +64,8 @@ After that, Finallyshell updates itself, except the `.deb`, which you update by 
 
 ## Features
 
+- **Refresh SSH host keys:** when a server key changes, compare the saved and new fingerprints, verify the new key, then choose **Replace key and connect**. The dialog shows the cache path; on Windows it defaults to `%APPDATA%\finallyshell\known_hosts`. [Details](docs/en/features.md).
+
 ### Connections
 
 Open the connection manager with <kbd>Cmd</kbd>+<kbd>O</kbd> on macOS or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> elsewhere. Hosts live in a tree of folders, as in FinalShell: drag them between folders, search by name, address, user or notes, duplicate a host, or delete it to a "Show deleted" list from which it can be restored.

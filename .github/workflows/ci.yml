@@ -12,6 +12,16 @@ permissions:
   contents: read
 
 jobs:
+  windows-host-keys:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Verify host-key refresh and confirmation on Windows
+        run: go test ./internal/sshx ./internal/app -run HostKey -count=1
+
   gate:
     runs-on: ubuntu-latest
     steps:

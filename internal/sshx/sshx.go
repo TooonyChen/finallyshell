@@ -8,17 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"finallyshell/internal/config"
 
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 // Errors that say what went wrong, for the app to put in the user's words.
@@ -49,13 +46,15 @@ type KeyFileError struct {
 func (e *KeyFileError) Error() string { return "private key: " + e.Err.Error() }
 func (e *KeyFileError) Unwrap() error { return e.Err }
 
-// HostKeyQuestion asks the user whether to trust a host key not seen
-// before. The connecting goroutine waits for one value on Answer.
+// HostKeyQuestion asks the user whether to trust a new or changed host key. The connecting goroutine waits for one value on Answer.
 type HostKeyQuestion struct {
 	Host        string
 	KeyType     string
 	Fingerprint string
 	Answer      chan bool
+	// Previous contains the saved fingerprints when the key changed.
+	Previous []string
+	File     string
 }
 
 // Options is what Dial needs besides the host.
@@ -72,6 +71,9 @@ type Options struct {
 	// KnownHosts is the known_hosts file: <config dir>/known_hosts when
 	// empty.
 	KnownHosts string
+	// HostKeyContext cancels a pending host-key question; nil waits until
+	// the user answers or the confirmation times out.
+	HostKeyContext context.Context
 
 	// ProxyPassword is the password of the host's SOCKS5 or HTTP proxy,
 	// for the proxy's user (see proxy.go).
@@ -88,59 +90,6 @@ type Options struct {
 	// and on the client of each jump host on the way, whose own is not
 	// used: each runs as long as its client is open (see KeepAlive).
 	KeepAlive KeepAliveConfig
-}
-
-var knownHostsMu sync.Mutex
-
-func hostKeyCallback(opts Options) (ssh.HostKeyCallback, error) {
-	path := opts.KnownHosts
-	if path == "" {
-		path = filepath.Join(config.Dir(), "known_hosts")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	f.Close()
-	check, err := knownhosts.New(path)
-	if err != nil {
-		return nil, err
-	}
-	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
-		err := check(hostname, remote, key)
-		var keyErr *knownhosts.KeyError
-		if err == nil || !errors.As(err, &keyErr) {
-			return err
-		}
-		if len(keyErr.Want) > 0 {
-			return &HostKeyChangedError{Fingerprint: ssh.FingerprintSHA256(key), File: path}
-		}
-		if opts.AskHostKey == nil {
-			return ErrHostKeyRejected
-		}
-		q := &HostKeyQuestion{Host: hostname, KeyType: key.Type(), Fingerprint: ssh.FingerprintSHA256(key), Answer: make(chan bool, 1)}
-		opts.AskHostKey(q)
-		select {
-		case ok := <-q.Answer:
-			if !ok {
-				return ErrHostKeyRejected
-			}
-		case <-time.After(5 * time.Minute):
-			return ErrHostKeyTimeout
-		}
-		knownHostsMu.Lock()
-		defer knownHostsMu.Unlock()
-		out, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
-		if err != nil {
-			return err
-		}
-		defer out.Close()
-		_, err = fmt.Fprintln(out, knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key))
-		return err
-	}, nil
 }
 
 // authMethods are the ways h logs in. With an agent, the agent's

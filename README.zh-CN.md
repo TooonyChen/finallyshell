@@ -64,6 +64,8 @@ Linux 上托盘图标需要 `libayatana-appindicator3`，记住密码需要 Secr
 
 ## 功能
 
+- **重新核验 SSH 主机密钥：** 服务器密钥变更时，对比旧、新指纹，核验后选择**替换密钥并连接**。弹窗显示缓存路径，Windows 默认是 `%APPDATA%\finallyshell\known_hosts`。[详细说明](docs/zh-CN/features.md)。
+
 ### 连接
 
 macOS 上按 <kbd>Cmd</kbd>+<kbd>O</kbd>，其他系统按 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> 打开连接管理器。和 FinalShell 一样，主机按文件夹组织成树：可以拖到别的文件夹，按名称、地址、用户名、备注搜索，复制连接；删除的连接先进“显示已删除”，还能恢复。

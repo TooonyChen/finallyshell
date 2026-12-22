@@ -3660,6 +3660,76 @@ func (msgs Messages) EnterPassword() string {
 	return Catalog.Format(msgs.locale, "enterPassword", nil)
 }
 
+// HostKeyChangedTitle says "Host key changed"
+// in the language the app shows.
+func HostKeyChangedTitle() string { return In(i18n.Locale()).HostKeyChangedTitle() }
+
+// HostKeyChangedTitle says "Host key changed"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedTitle() string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedTitle", nil)
+}
+
+// HostKeyChangedBody says "The host key for {host} differs from the saved key. Someone may be intercepting this connection. If you reinstalled t…"
+// in the language the app shows.
+func HostKeyChangedBody(host string) string { return In(i18n.Locale()).HostKeyChangedBody(host) }
+
+// HostKeyChangedBody says "The host key for {host} differs from the saved key. Someone may be intercepting this connection. If you reinstalled t…"
+// in the language of msgs.
+func (msgs Messages) HostKeyChangedBody(host string) string {
+	return Catalog.Format(msgs.locale, "hostKeyChangedBody", map[string]any{"host": host})
+}
+
+// HostKeyPrevious says "Saved fingerprints"
+// in the language the app shows.
+func HostKeyPrevious() string { return In(i18n.Locale()).HostKeyPrevious() }
+
+// HostKeyPrevious says "Saved fingerprints"
+// in the language of msgs.
+func (msgs Messages) HostKeyPrevious() string {
+	return Catalog.Format(msgs.locale, "hostKeyPrevious", nil)
+}
+
+// HostKeyNew says "New fingerprint"
+// in the language the app shows.
+func HostKeyNew() string { return In(i18n.Locale()).HostKeyNew() }
+
+// HostKeyNew says "New fingerprint"
+// in the language of msgs.
+func (msgs Messages) HostKeyNew() string {
+	return Catalog.Format(msgs.locale, "hostKeyNew", nil)
+}
+
+// HostKeyFile says "Known hosts file"
+// in the language the app shows.
+func HostKeyFile() string { return In(i18n.Locale()).HostKeyFile() }
+
+// HostKeyFile says "Known hosts file"
+// in the language of msgs.
+func (msgs Messages) HostKeyFile() string {
+	return Catalog.Format(msgs.locale, "hostKeyFile", nil)
+}
+
+// HostKeyVerified says "I have verified the new fingerprint with the server administrator"
+// in the language the app shows.
+func HostKeyVerified() string { return In(i18n.Locale()).HostKeyVerified() }
+
+// HostKeyVerified says "I have verified the new fingerprint with the server administrator"
+// in the language of msgs.
+func (msgs Messages) HostKeyVerified() string {
+	return Catalog.Format(msgs.locale, "hostKeyVerified", nil)
+}
+
+// ReplaceHostKeyAndConnect says "Replace key and connect"
+// in the language the app shows.
+func ReplaceHostKeyAndConnect() string { return In(i18n.Locale()).ReplaceHostKeyAndConnect() }
+
+// ReplaceHostKeyAndConnect says "Replace key and connect"
+// in the language of msgs.
+func (msgs Messages) ReplaceHostKeyAndConnect() string {
+	return Catalog.Format(msgs.locale, "replaceHostKeyAndConnect", nil)
+}
+
 // HostKeyTitle says "First connection to this host"
 // in the language the app shows.
 func HostKeyTitle() string { return In(i18n.Locale()).HostKeyTitle() }
