@@ -20,7 +20,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Verify host-key refresh and confirmation on Windows
-        run: go test ./internal/sshx ./internal/app -run HostKey -count=1
+        run: go test ./internal/sshx ./internal/app -run 'HostKey|RekeyAfterTrusting' -count=1
 
   gate:
     runs-on: ubuntu-latest
