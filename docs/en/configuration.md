@@ -227,6 +227,7 @@ default.
 | `rightPanelWidth` | Width of the column on the terminal's right, in DIPs, as last dragged, whichever blocks are in it: at least 410 while the panel is there, 180 otherwise. | The app's default (460). |
 | `monitorSide` | Replaced by `monitorSlot`, read only from a file without the slots: `right` puts the server monitor at the top of the right column. Still written beside the slots (`right` while the monitor is in the right column), for older versions of the app, which show the session list in the left column wherever it is. | `""`, at the top left. |
 | `rightMonitorPercent` | The share of the right column's height its top place takes, when both its places are taken, in percent. | The app's default (45). |
+| `quickCommandNamesOnly` | Hide quick-command previews and line counts; keep tooltips. Local to this device. | `false` |
 | `commandEditorShown` | `true` shows the command editor in the Commands tab. | Hidden. |
 | `commandEditorWidth` | The command editor's width beside the command buttons, in DIPs, as last dragged. | The app's default (460). |
 | `commandEditorPercent` | The command buttons' share of the Commands tab's height above the command editor, where the tab is too narrow to have it beside them, in percent. | The app's default (40). |

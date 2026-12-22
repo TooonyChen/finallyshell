@@ -2437,6 +2437,14 @@ and kept in `quickcommands.json` (see
   [above](#bottom-panel-maximized-or-in-a-window)), for a whole board of
   commands; its buttons send to its session.
 
+**Names only**, in the Commands toolbar, hides inline command previews and
+line-count badges. It is off by default. Named commands show their names;
+unnamed commands show the first nonblank line. Hover still shows the full
+command, and searching still matches its text. The choice is saved on this
+device and applies to the bottom, right-side and separate panel windows.
+
+![Quick-command buttons with Names only enabled](../screenshots/quick-command-names-only-en.png)
+
 ![Dragging a quick-command group with a blue insertion line](../screenshots/quick-command-group-order-en.png)
 
 Not supported: commands with parameters to fill in, commands of one host only, syncing the
