@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -90,5 +91,45 @@ func TestQuickCommandsNamesOnlyNarrow(t *testing.T) {
 	}
 	if tt.HasText(cmds["mem"].Text) || tt.HasText(locales.QuickLines(3)) {
 		t.Fatal("narrow panel shows details")
+	}
+}
+
+func TestQuickCommandsNamesOnlySaveFailure(t *testing.T) {
+	for _, initial := range []bool{false, true} {
+		t.Run(map[bool]string{false: "enable", true: "disable"}[initial], func(t *testing.T) {
+			a, p := testApp(t)
+			p.SetLocale("en")
+			demoQuick(a, false)
+			a.settings.QuickCommandNamesOnly = initial
+			if err := config.SaveSettings(a.settings); err != nil {
+				t.Fatal(err)
+			}
+			saveErr := errors.New("settings are read-only")
+			a.saveSettings = func(config.Settings) error { return saveErr }
+			tt := ui.NewTester(a.quickPanel, 800, 320)
+			if err := tt.Click(locales.QuickNamesOnly()); err != nil {
+				t.Fatal(err)
+			}
+			if a.settings.QuickCommandNamesOnly != initial {
+				t.Error("failed save changed the display preference")
+			}
+			if len(a.notices) != 1 || a.notices[0] != locales.ErrSaveFailed(saveErr.Error()) {
+				t.Fatalf("save failure was not reported: %q", a.notices)
+			}
+			if config.LoadSettings().QuickCommandNamesOnly != initial {
+				t.Fatal("failed save changed persisted settings")
+			}
+			tt.Frame()
+			if tt.HasText("df -h") == initial {
+				t.Fatal("failed save changed inline details")
+			}
+			a.saveSettings = config.SaveSettings
+			if err := tt.Click(locales.QuickNamesOnly()); err != nil {
+				t.Fatal(err)
+			}
+			if a.settings.QuickCommandNamesOnly == initial || config.LoadSettings().QuickCommandNamesOnly == initial {
+				t.Fatal("retry did not persist the display preference")
+			}
+		})
 	}
 }

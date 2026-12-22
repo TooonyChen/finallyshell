@@ -2443,6 +2443,8 @@ unnamed commands show the first nonblank line. Hover still shows the full
 command, and searching still matches its text. The choice is saved on this
 device and applies to the bottom, right-side and separate panel windows.
 
+If saving the choice fails, the previous display is restored and the app reports the error.
+
 ![Quick-command buttons with Names only enabled](../screenshots/quick-command-names-only-en.png)
 
 ![Dragging a quick-command group with a blue insertion line](../screenshots/quick-command-group-order-en.png)

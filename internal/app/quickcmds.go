@@ -450,7 +450,7 @@ func (a *App) quickToolbar(c *ui.Context, s *Session, live bool) {
 		a.cmdEditorToggle(c)
 		namesOnly := a.settings.QuickCommandNamesOnly
 		if ui.Checkbox(c, &namesOnly, locales.QuickNamesOnly()).Shrink(0).Changed() {
-			a.changeSettings(func() { a.settings.QuickCommandNamesOnly = namesOnly })
+			a.setQuickCommandNamesOnly(namesOnly)
 		}
 		if !live && s != nil {
 			widgets.Muted(c, locales.QuickOffline()).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
@@ -467,6 +467,18 @@ func (a *App) quickToolbar(c *ui.Context, s *Session, live bool) {
 			ui.SearchField(c, &a.quickUI.query).Placeholder(placeholder).Label(locales.QuickSearch()).Basis(220).Shrink(1).MinWidth(searchMinWidth)
 		})
 	})
+}
+
+// A failed save restores the previous display and reports why it could not
+// be kept, so the checkbox agrees with the choice used after a restart.
+func (a *App) setQuickCommandNamesOnly(on bool) {
+	previous := a.settings.QuickCommandNamesOnly
+	a.settings.QuickCommandNamesOnly = on
+	if err := a.saveSettings(a.settings); err != nil {
+		a.settings.QuickCommandNamesOnly = previous
+		a.notify(locales.ErrSaveFailed(err.Error()))
+	}
+	a.redraw()
 }
 
 // searchMinWidth is the least width of the toolbar's search, in DIPs.
