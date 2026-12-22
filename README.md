@@ -136,6 +136,8 @@ Under the terminal is FinalShell's command bar: type a command and Enter sends i
 
 Commands you run often can be kept as buttons in the Commands tab, in groups of your own: a click sends one to the session, a command of several lines runs line by line, and one saved without Enter waits at the prompt for you to check it. Drag the groups or buttons to arrange them; their order stays across restarts. You can also open the tab in a tab of its own for a board of dozens. For lines not worth keeping, the command editor beside the buttons sends what you write, or just the lines you select, with <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd>, and keeps the text across restarts.
 
+In the Commands toolbar, turn on **Names only** to hide command previews and line counts. The default keeps both; tooltips and search still include the full command. The choice is saved on this device.
+
 <p align="center">
   <img src="docs/screenshots/quick-commands-en.png" width="720" alt="Quick commands in groups, as buttons, and the command editor">
 </p>
