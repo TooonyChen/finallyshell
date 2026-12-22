@@ -55,8 +55,9 @@ type Session struct {
 	procs   procState   // the Processes tab, see processes.go
 	net     netState    // the Network tab, see network.go
 
-	hostKeyQ *sshx.HostKeyQuestion
-	cancel   context.CancelFunc
+	hostKeyQ        *sshx.HostKeyQuestion
+	hostKeyVerified bool
+	cancel          context.CancelFunc
 	// ctx is the connection's, which cancel ends: the panes' followers
 	// run under it.
 	ctx context.Context
@@ -128,10 +129,21 @@ func (a *App) connect(s *Session, secret string) {
 	s.cancel, s.ctx = cancel, ctx
 	// Through the host's proxy or jump hosts, if any (see proxy.go):
 	// closing the client closes theirs.
-	opts, err := a.dialOptions(s.Host, secret, func(q *sshx.HostKeyQuestion) { a.post(func() { s.hostKeyQ = q }) })
+	opts, err := a.dialOptions(s.Host, secret, func(q *sshx.HostKeyQuestion) {
+		a.post(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			s.hostKeyQ, s.hostKeyVerified = q, false
+		})
+	})
 	if err != nil {
 		s.status, s.err = statusFailed, err
 		return
+	}
+	opts.HostKeyContext = ctx
+	for hop := opts.Jump; hop != nil; hop = hop.Options.Jump {
+		hop.Options.HostKeyContext = ctx
 	}
 	// On the host's connection and each jump host's, as long as each is
 	// open. One that dies is closed, which ends the shells, so the
@@ -162,7 +174,7 @@ func (a *App) connect(s *Session, secret string) {
 			if ctx.Err() != nil {
 				return // closed, or another attempt took over
 			}
-			s.status, s.err = statusFailed, err
+			s.status, s.err, s.hostKeyQ = statusFailed, err, nil
 			a.inWindowOf(s, func() { a.loginFailed(s, err) })
 		})
 	}
@@ -532,6 +544,8 @@ func describeError(err error) string {
 		return locales.ErrLocalStart(local.program, local.err.Error())
 	case errors.As(err, &changed):
 		return locales.ErrHostKeyChanged(changed.Fingerprint, changed.File)
+	case errors.Is(err, sshx.ErrKnownHostsChanged):
+		return locales.ErrKnownHostsChanged()
 	case errors.Is(err, sshx.ErrHostKeyRejected):
 		return locales.ErrHostKeyRejected()
 	case errors.Is(err, sshx.ErrHostKeyTimeout):

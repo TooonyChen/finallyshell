@@ -216,7 +216,19 @@ Options › General; 0 turns keepalives off.
 
 On the first connection to a host, a dialog shows the host key
 fingerprint. Once trusted, it is written to `finallyshell/known_hosts` in
-the config directory. A connection whose host key has changed is refused.
+the config directory. When a server's key changes, the dialog shows its saved
+and new SHA-256 fingerprints and the exact known-hosts file path. Verify the
+new fingerprint through a trusted channel, check the verification box and
+choose **Replace key and connect** to replace only that host's cached key.
+Rejecting or pressing Escape keeps the saved key and refuses the connection.
+This also applies to jump hosts.
+
+Refresh keeps a hashed hostname hashed. If another process changes the cache during replacement, the connection is rejected without overwriting that change; reconnect to verify the current keys.
+
+On Windows the default file is `%APPDATA%\finallyshell\known_hosts`;
+`FINALLYSHELL_DIR` overrides the directory. For an ED25519 server key, an
+administrator can check `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256`
+on the server. Use the public-key file for the key type shown in the dialog.
 
 ### Bottom panel maximized or in a window
 

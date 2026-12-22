@@ -105,19 +105,44 @@ func (a *App) pendingHostKey() *Session {
 
 func (a *App) hostKeyView(c *ui.Context, s *Session) {
 	q := s.hostKeyQ
+	changed := len(q.Previous) > 0
+	title, body, accept := locales.HostKeyTitle(), locales.HostKeyBody(q.Host), locales.TrustAndConnect()
+	if changed {
+		title, body, accept = locales.HostKeyChangedTitle(), locales.HostKeyChangedBody(q.Host), locales.ReplaceHostKeyAndConnect()
+	}
 	ui.Column(c).Width(460).Gap(10).Children(func() {
-		ui.Text(c, locales.HostKeyTitle()).FontSize(16).Bold()
-		ui.Text(c, locales.HostKeyBody(q.Host))
+		ui.Text(c, title).FontSize(16).Bold()
+		ui.Text(c, body)
+		if changed {
+			ui.Column(c).Gap(4).Children(func() {
+				widgets.Muted(c, locales.HostKeyPrevious())
+				ui.Scroll(c).MaxHeight(110).Children(func() {
+					ui.Column(c).Gap(4).Children(func() {
+						for _, fingerprint := range q.Previous {
+							ui.Text(c, fingerprint).Font("monospace").Selectable()
+						}
+					})
+				})
+			})
+		}
 		ui.Column(c).Gap(4).Padding(8).Radius(6).Background(colors.note).Children(func() {
+			if changed {
+				widgets.Muted(c, locales.HostKeyNew())
+			}
 			widgets.Muted(c, q.KeyType)
 			ui.Text(c, q.Fingerprint).Font("monospace").Selectable()
 		})
+		widgets.Muted(c, locales.HostKeyFile())
+		ui.Text(c, q.File).FontSize(12).Selectable()
+		if changed {
+			ui.Checkbox(c, &s.hostKeyVerified, locales.HostKeyVerified())
+		}
 		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 			if ui.Button(c, locales.Reject()).Clicked() {
 				q.Answer <- false
 				s.hostKeyQ = nil
 			}
-			if ui.PrimaryButton(c, locales.TrustAndConnect()).Clicked() {
+			if ui.PrimaryButton(c, accept).Disabled(changed && !s.hostKeyVerified).Clicked() {
 				q.Answer <- true
 				s.hostKeyQ = nil
 			}
