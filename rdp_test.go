@@ -425,8 +425,11 @@ func TestRDPCertificatePin(t *testing.T) {
 			t.Fatalf("incorrect pin or unsafe arguments, error %v", err)
 		}
 	}
-	if _, err := rdpPin("WIN:3389", strings.Repeat("cd", 32)); err == nil {
-		t.Fatal("overwrote a different certificate")
+	if got, err := rdpPin("WIN:3389", strings.Repeat("cd", 32)); err != nil || got != strings.Repeat("cd", 32) {
+		t.Fatal("refused a newly approved certificate")
+	}
+	if got, err := rdpPin("win:3389", ""); err != nil || got != strings.Repeat("cd", 32) {
+		t.Fatal("newly approved fingerprint was not saved")
 	}
 	if got, err := rdpPin("win:3390", ""); got != "" || err != nil {
 		t.Fatal("trust leaked across ports")
@@ -435,5 +438,36 @@ func TestRDPCertificatePin(t *testing.T) {
 		if err := o.configure(exec.Command("xfreerdp3"), pw, ""); err == nil {
 			t.Error("unsafe password accepted")
 		}
+	}
+}
+
+// 服务器换证书后, 旧指纹校验失败时应重新读出当前指纹, 交给用户重新确认.
+func TestRDPChangedCertificateReasks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script fake client")
+	}
+	dir := t.TempDir()
+	t.Setenv("FINALLYSHELL_DIR", dir)
+	t.Setenv("PATH", dir)
+	fp := strings.Repeat("cd:", 31) + "cd"
+	script := `#!/bin/sh
+IFS= read -r pw
+case "$*" in
+*/cert:fingerprint:*) printf 'VerifyX509Certificate failed\n' >&2; exit 1;;
+esac
+printf 'Certificate details for win:3389 (RDP-Server):\n\tThumbprint:  ` + fp + `\nThe above X.509 certificate could not be verified\n'
+exit 1
+`
+	if err := os.WriteFile(filepath.Join(dir, "xfreerdp3"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rdpPin("win:3389", strings.Repeat("ab", 32)); err != nil {
+		t.Fatal(err)
+	}
+	clients := rdpCommands("linux", "session.rdp", true, false, nil, exec.LookPath)
+	err := startRDPClient(clients, "win:3389", "example", "", func() {}, nil)
+	var cert *app.RDPCertificate
+	if !errors.As(err, &cert) || cert.SHA256 != fp {
+		t.Fatalf("changed certificate did not ask again: %v", err)
 	}
 }

@@ -1183,12 +1183,14 @@ sign (the user denied it). No password prompt opens. Agent forwarding
   the desktop. That report can arrive when you close the desktop.
   FreeRDP receives the password over standard input. Use a single line
   of up to 510 UTF-8 bytes without a null character.
-- If FreeRDP cannot verify a new server certificate, compare the SHA-256
+- If FreeRDP cannot verify a server certificate, compare the SHA-256
   fingerprint with the one supplied by the server administrator before
   choosing "Trust and connect". Rejecting it stops the connection. Once
-  you save a fingerprint, Finallyshell requires FreeRDP 3 for this server
-  and blocks changed certificates. Other clients use their own certificate
-  checks for servers without a saved fingerprint.
+  you save a fingerprint, Finallyshell requires FreeRDP 3 for this server.
+  If the server later presents a different certificate, Finallyshell asks
+  again with the new fingerprint and replaces the saved one only after you
+  approve it. Other clients use their own certificate checks for servers
+  without a saved fingerprint.
 
 <a id="terminal-page"></a>
 

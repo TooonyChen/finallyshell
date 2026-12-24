@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -68,7 +69,7 @@ func (o *rdpOutput) configure(cmd *exec.Cmd, password, pin string) error {
 	return nil
 }
 
-// 指纹只保存在本机, 同一地址和端口的不同账号共享信任. 并发首连不能覆盖已有记录.
+// 指纹只保存在本机, 同一地址和端口的不同账号共享信任. 重新确认的指纹覆盖旧记录.
 func rdpPin(address, approved string) (string, error) {
 	dir := filepath.Join(config.Dir(), "rdp-certificates")
 	path := filepath.Join(dir, fmt.Sprintf("%x.sha256", sha256.Sum256([]byte(strings.ToLower(address)))))
@@ -80,30 +81,20 @@ func rdpPin(address, approved string) (string, error) {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return "", err
 		}
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err == nil {
-			_, err = f.WriteString(pin)
-			if closeErr := f.Close(); err == nil {
-				err = closeErr
-			}
-			if err != nil {
-				os.Remove(path)
-			}
-			return pin, err
-		}
-		if !os.IsExist(err) {
+		if err := os.WriteFile(path, []byte(pin), 0o600); err != nil {
 			return "", err
 		}
+		return pin, nil
 	}
 	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) && approved == "" {
+	if os.IsNotExist(err) {
 		return "", nil
 	}
 	if err != nil {
 		return "", err
 	}
 	stored := string(data)
-	if b, err := hex.DecodeString(stored); err != nil || len(b) != sha256.Size || pin != "" && pin != stored {
+	if b, err := hex.DecodeString(stored); err != nil || len(b) != sha256.Size {
 		return "", errors.New(locales.RdpCertificateChanged())
 	}
 	return stored, nil
@@ -112,7 +103,7 @@ func rdpPin(address, approved string) (string, error) {
 var rdpThumbprint = regexp.MustCompile(`(?m)^\tThumbprint:[ \t]+((?:[[:xdigit:]]{2}:){31}[[:xdigit:]]{2})\r?$`)
 
 func (o *rdpOutput) certificateError() error {
-	if bytes.Contains(o.stdout, []byte("has changed!!!")) || bytes.Contains(o.stderr, []byte("VerifyX509Certificate failed")) {
+	if o.pinRejected() {
 		return errors.New(locales.RdpCertificateChanged())
 	}
 	// 截断的输出可能缺少证书变更提示, 不能据此询问信任.
@@ -124,6 +115,31 @@ func (o *rdpOutput) certificateError() error {
 		if matches := rdpThumbprint.FindAllSubmatch(o.stdout, 2); len(matches) == 1 {
 			return &app.RDPCertificate{SHA256: string(matches[0][1])}
 		}
+	}
+	return nil
+}
+
+// pinRejected tells whether FreeRDP refused the server certificate
+// against the saved fingerprint.
+func (o *rdpOutput) pinRejected() bool {
+	return bytes.Contains(o.stdout, []byte("has changed!!!")) || bytes.Contains(o.stderr, []byte("VerifyX509Certificate failed"))
+}
+
+// 已保存的指纹与服务器不符时, 不带指纹再连一次, 读出服务器当前证书供用户重新确认.
+// 读不到时返回 nil, 保留证书变更的错误.
+func reprobeRDPCertificate(c rdpCommand, password string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), rdpProbeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.name, c.args...)
+	cmd.Env = rdpEnv()
+	var output rdpOutput
+	if err := output.configure(cmd, password, ""); err != nil {
+		return nil
+	}
+	_ = cmd.Run()
+	var cert *app.RDPCertificate
+	if errors.As(output.certificateError(), &cert) {
+		return cert
 	}
 	return nil
 }

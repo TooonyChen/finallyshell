@@ -279,6 +279,11 @@ func startRDPClient(clients []rdpCommand, address, password, approved string, ru
 			return nil
 		}
 		if certErr := output.certificateError(); certErr != nil {
+			if output.pinned && output.pinRejected() {
+				if cert := reprobeRDPCertificate(c, password); cert != nil {
+					return cert
+				}
+			}
 			return certErr
 		}
 		code := cmd.ProcessState.ExitCode()
