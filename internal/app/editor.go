@@ -35,7 +35,7 @@ func editorSpec(editing bool) WindowSpec {
 	return WindowSpec{
 		Kind:  WindowEditor,
 		Title: title,
-		Width: 680, Height: 600,
+		Width: 680, Height: 660,
 		MinWidth: 600, MinHeight: 440,
 	}
 }
@@ -73,13 +73,15 @@ func (f editorField) page() string {
 // connEditor is what the connection editor shows: the fields of a host,
 // as typed, until OK saves them into the host.
 type connEditor struct {
-	id  string           // the host edited; "" for a new one
-	nav widgets.NavState // the page shown
+	id       string           // the host edited; "" for a new one
+	protocol config.Protocol  // SSH or RDP
+	rdpAdmin bool             // the server's admin (console) session
+	nav      widgets.NavState // the page shown
 
 	name, addr, port, notes string
 	auth                    config.AuthKind
 	user                    string
-	password                string
+	password, otherPassword string
 	keyPath, passphrase     string
 	key                     keyChoice // the key of the key manager, or the key file (editor_keys.go)
 	remember                bool      // in the system's credential store
@@ -134,11 +136,12 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 		a.plat.FocusWindow(WindowEditor)
 		return
 	}
-	ed := &connEditor{port: "22", user: "root", auth: config.AuthPassword, remember: true, monitor: true}
+	ed := &connEditor{protocol: config.ProtocolSSH, port: "22", user: "root", auth: config.AuthPassword, remember: true, monitor: true}
 	if h != nil {
 		ed.id = h.ID
+		ed.protocol, ed.rdpAdmin = h.ProtocolOrDefault(), h.RDPAdmin
 		ed.name, ed.addr, ed.notes = h.Name, h.Addr, h.Notes
-		ed.port = strconv.Itoa(h.PortOr22())
+		ed.port = strconv.Itoa(h.PortOrDefault())
 		ed.auth, ed.user, ed.keyPath = h.Auth, h.User, h.KeyPath
 		switch ed.auth {
 		case config.AuthAgent:
@@ -188,16 +191,25 @@ func (ed *connEditor) problems() map[editorField]string {
 	if port, err := strconv.Atoi(strings.TrimSpace(ed.port)); err != nil || port < 1 || port > 65535 {
 		errs[fieldPort] = locales.ErrPortInvalid()
 	}
-	if strings.TrimSpace(ed.user) == "" {
-		errs[fieldUser] = locales.ErrUserRequired()
+	if ed.protocol == config.ProtocolRDP {
+		if !config.ValidRDPField(ed.addr) {
+			errs[fieldAddr] = locales.RdpInvalidField()
+		}
+		if !config.ValidRDPField(ed.user) {
+			errs[fieldUser] = locales.RdpInvalidField()
+		}
+	} else {
+		if strings.TrimSpace(ed.user) == "" {
+			errs[fieldUser] = locales.ErrUserRequired()
+		}
+		if ed.auth == config.AuthKey && ed.key.file() && strings.TrimSpace(ed.keyPath) == "" {
+			errs[fieldKeyPath] = locales.ErrKeyFileRequired()
+		}
+		if !validTermType(strings.TrimSpace(ed.termType)) {
+			errs[fieldTermType] = locales.ErrTermTypeInvalid()
+		}
+		ed.proxyProblems(errs)
 	}
-	if ed.auth == config.AuthKey && ed.key.file() && strings.TrimSpace(ed.keyPath) == "" {
-		errs[fieldKeyPath] = locales.ErrKeyFileRequired()
-	}
-	if !validTermType(strings.TrimSpace(ed.termType)) {
-		errs[fieldTermType] = locales.ErrTermTypeInvalid()
-	}
-	ed.proxyProblems(errs)
 	return errs
 }
 
@@ -235,29 +247,44 @@ func (a *App) saveEditor() {
 	}
 	port, _ := strconv.Atoi(strings.TrimSpace(ed.port))
 	h.Name, h.Addr, h.Port, h.Notes = strings.TrimSpace(ed.name), strings.TrimSpace(ed.addr), port, ed.notes
-	h.User, h.Auth = strings.TrimSpace(ed.user), ed.auth
-	secret := ed.password
-	h.KeyPath = ""
-	switch ed.auth {
-	case config.AuthKey:
-		h.KeyPath, secret = strings.TrimSpace(ed.keyPath), ed.passphrase
-		if !ed.key.file() { // the passphrase is kept with the key
-			h.KeyPath, secret = "", ""
+	h.User = strings.TrimSpace(ed.user)
+	changedProtocol := h.ProtocolOrDefault() != ed.protocol
+	h.Protocol = ""
+	if ed.protocol == config.ProtocolRDP {
+		h.Protocol, h.RDPAdmin = config.ProtocolRDP, ed.rdpAdmin
+		// RDP 只保存登录密码. 解除主机的私钥引用, 保留密钥管理器中的私钥和口令.
+		h.Auth, h.KeyPath = config.AuthPassword, ""
+		a.saveKeyChoice(h, ed)
+		h.Tunnels, h.LoginCommandID, h.MonitorIfaces = nil, "", nil
+		h.NoMonitor, h.TermType, h.Backspace, h.Delete, h.Encoding = false, "", "", "", ""
+		a.saveProxy(h, &proxyFields{})
+		a.keepLogin(h, ed.password, ed.remember, !changedProtocol && ed.readingSecret)
+		a.keepProxySecret(h, false, false)
+	} else {
+		h.Auth = ed.auth
+		secret := ed.password
+		h.KeyPath, h.RDPAdmin = "", false
+		switch ed.auth {
+		case config.AuthKey:
+			h.KeyPath, secret = strings.TrimSpace(ed.keyPath), ed.passphrase
+			if !ed.key.file() { // the passphrase is kept with the key
+				h.KeyPath, secret = "", ""
+			}
+		case config.AuthAgent:
+			secret = ""
 		}
-	case config.AuthAgent:
-		secret = ""
+		a.saveKeyChoice(h, ed)
+		a.keepLogin(h, secret, ed.remember, !changedProtocol && ed.readingSecret)
+		h.NoMonitor = !ed.monitor
+		h.LoginCommandID = ed.loginCommandID
+		h.TermType, h.Backspace, h.Delete, h.Encoding = strings.TrimSpace(ed.termType), ed.backspace, ed.delete, ed.encoding
+		if h.TermType == config.DefaultTermType {
+			h.TermType = ""
+		}
+		a.saveProxy(h, &ed.proxy)
+		h.Tunnels = ed.tunnels.result()
+		a.keepProxySecret(h, ed.remember, !changedProtocol && ed.readingProxySecret)
 	}
-	a.saveKeyChoice(h, ed)
-	a.keepLogin(h, secret, ed.remember, ed.readingSecret)
-	h.NoMonitor = !ed.monitor
-	h.LoginCommandID = ed.loginCommandID
-	h.TermType, h.Backspace, h.Delete, h.Encoding = strings.TrimSpace(ed.termType), ed.backspace, ed.delete, ed.encoding
-	if h.TermType == config.DefaultTermType {
-		h.TermType = ""
-	}
-	a.saveProxy(h, &ed.proxy)
-	h.Tunnels = ed.tunnels.result()
-	a.keepProxySecret(h, ed.remember, ed.readingProxySecret)
 	tree := ed.tree
 	if tree == nil {
 		tree = &a.manager
@@ -321,11 +348,19 @@ func (a *App) editorView(c *ui.Context) {
 	if ed.checked {
 		errs = ed.problems()
 	}
+	title := locales.EditorPageSSH
+	if ed.protocol == config.ProtocolRDP {
+		title = locales.EditorPageRDP
+	}
 	pages := []widgets.NavPage{
-		{ID: editorSSH, Title: locales.EditorPageSSH, View: func(c *ui.Context) { a.sshPage(c, ed, errs, input) }},
-		{ID: editorTerminal, Title: locales.EditorPageTerminal, View: func(c *ui.Context) { a.terminalPage(c, ed, errs, input) }},
-		{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
-		{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func(c *ui.Context) { a.tunnelsPage(c, ed) }},
+		{ID: editorSSH, Title: title, View: func(c *ui.Context) { a.sshPage(c, ed, errs, input) }},
+	}
+	if ed.protocol != config.ProtocolRDP {
+		pages = append(pages,
+			widgets.NavPage{ID: editorTerminal, Title: locales.EditorPageTerminal, View: func(c *ui.Context) { a.terminalPage(c, ed, errs, input) }},
+			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
+			widgets.NavPage{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func(c *ui.Context) { a.tunnelsPage(c, ed) }},
+		)
 	}
 	ui.Column(c).Fill().Children(func() {
 		widgets.NavPages(c, &ed.nav, pages).Grow(1).MinHeight(0)
@@ -353,6 +388,14 @@ func (a *App) editorView(c *ui.Context) {
 func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	ui.Form(c, func() {
 		ui.Fieldset(c, locales.SectionGeneral(), func() {
+			ui.Field(c, locales.FieldProtocol(), func() {
+				protocols := []config.Protocol{config.ProtocolSSH, config.ProtocolRDP}
+				names := []string{locales.ProtocolSSH(), locales.ProtocolRDP()}
+				chosen := names[max(slices.Index(protocols, ed.protocol), 0)]
+				if ui.Select(c, &chosen, names).Width(180).Changed() {
+					setEditorProtocol(ed, protocols[slices.Index(names, chosen)])
+				}
+			})
 			ui.Field(c, locales.FieldName(), func() {
 				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
@@ -367,6 +410,19 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 			})
 		})
 		ui.Fieldset(c, locales.SectionAuth(), func() {
+			if ed.protocol == config.ProtocolRDP {
+				ui.Field(c, locales.FieldUser(), func() {
+					input(ui.TextInput(c, &ed.user))
+				}).Error(errs[fieldUser])
+				ui.Field(c, locales.FieldPassword(), func() {
+					input(ui.TextInput(c, &ed.password).Password())
+				})
+				a.rememberField(c, &ed.remember, false)
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.rdpAdmin, locales.RdpAdmin())
+				}).Description(locales.RdpAdminHint())
+				return
+			}
 			ui.Field(c, locales.FieldAuth(), func() {
 				kinds := []config.AuthKind{config.AuthPassword, config.AuthKey, config.AuthAgent}
 				names := []string{locales.AuthPassword(), locales.AuthKey(), locales.AuthAgent()}
@@ -406,13 +462,30 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 				a.rememberField(c, &ed.remember, ed.auth == config.AuthKey)
 			}
 		})
-		ui.Fieldset(c, locales.SectionAdvanced(), func() {
-			a.loginCommandField(c, ed)
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
-			}).Description(locales.MonitorChannelHint())
-		}).Gap(6)
+		if ed.protocol != config.ProtocolRDP {
+			ui.Fieldset(c, locales.SectionAdvanced(), func() {
+				a.loginCommandField(c, ed)
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
+				}).Description(locales.MonitorChannelHint())
+			}).Gap(6)
+		}
 	})
+}
+
+// setEditorProtocol switches the editor's protocol, moving a port still
+// at the old protocol's default to the new one's.
+func setEditorProtocol(ed *connEditor, p config.Protocol) {
+	if ed.protocol == p {
+		return
+	}
+	oldPort := strconv.Itoa(ed.protocol.DefaultPort())
+	ed.protocol = p
+	// 两种协议的密码分别编辑. 切回原协议应保留未保存的内容, SSH 专用字段不会写入 RDP.
+	ed.password, ed.otherPassword = ed.otherPassword, ed.password
+	if port := strings.TrimSpace(ed.port); port == "" || port == oldPort {
+		ed.port = strconv.Itoa(p.DefaultPort())
+	}
 }
 
 // loginCommandField keeps a missing reference selected until the user

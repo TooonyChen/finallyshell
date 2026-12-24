@@ -310,7 +310,7 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 			ui.Text(c, f.Name).SingleLine().MinWidth(0).TextColor(color)
 			return
 		}
-		ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(color.Alpha(0.75))
+		ui.Icon(c, icons.Get(hostIcon(h))).FontSize(14).TextColor(color.Alpha(0.75))
 		ui.Text(c, h.Title()).SingleLine().MinWidth(0).TextColor(color)
 		if dot, ok := a.sessionDot(h); ok {
 			widgets.StatusDot(c, dot)
@@ -321,7 +321,7 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 // hostTooltip is the tooltip of a host's row: where it connects, and the
 // first line of its notes.
 func hostTooltip(h *config.Host) string {
-	s := h.User + "@" + h.Addr + ":" + strconv.Itoa(h.PortOr22())
+	s := h.User + "@" + h.Addr + ":" + strconv.Itoa(h.PortOrDefault())
 	if notes, _, _ := strings.Cut(h.Notes, "\n"); strings.TrimSpace(notes) != "" {
 		s += "\n" + notes
 	}

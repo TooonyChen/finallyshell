@@ -257,7 +257,7 @@ func sortHosts(hosts []*config.Host, s ui.SortOrder) []*config.Host {
 	}
 	slices.SortStableFunc(hosts, func(x, y *config.Host) int {
 		if s.Column == "port" {
-			return sortDir(cmp.Compare(x.PortOr22(), y.PortOr22()), s)
+			return sortDir(cmp.Compare(x.PortOrDefault(), y.PortOrDefault()), s)
 		}
 		return sortDir(strings.Compare(strings.ToLower(text(x)), strings.ToLower(text(y))), s)
 	})
@@ -678,7 +678,7 @@ func (a *App) managerTable(c *ui.Context, later *[]func()) {
 			}
 			switch col {
 			case 0:
-				icon := "server"
+				icon := hostIcon(h)
 				if h.Deleted() {
 					icon = "trash-2"
 				}
@@ -688,7 +688,7 @@ func (a *App) managerTable(c *ui.Context, later *[]func()) {
 				text(h.Addr)
 			case 2:
 				ui.Spacer(c)
-				text(strconv.Itoa(h.PortOr22()))
+				text(strconv.Itoa(h.PortOrDefault()))
 			case 3:
 				text(h.User)
 			case 4:
@@ -908,7 +908,9 @@ func (a *App) connectFromManager(h *config.Host) {
 	}
 	w := a.connectTarget()
 	a.in(w, func() { a.openSession(h) })
-	a.plat.FocusWindow(w.kind)
+	if !h.IsRDP() {
+		a.plat.FocusWindow(w.kind)
+	}
 	a.redraw()
 }
 
@@ -1068,8 +1070,6 @@ func (a *App) restoreHost(m *managerState, h *config.Host) {
 // with it. Sessions open to h keep it until they close.
 func (a *App) deleteHostForever(h *config.Host) {
 	a.hosts.Remove(h.ID)
-	delete(a.passwords, h.ID)
-	delete(a.passwords, proxySecretKey(h.ID))
 	a.deleteHostSecrets(h.ID)
 	a.deleteHostHistory(h.ID)
 	a.saveFromManager()

@@ -25,6 +25,7 @@ supported. [configuration.md](configuration.md) covers the files on disk;
   - [From a CSV or Excel file](#from-a-csv-or-excel-file)
 - [Connection editor](#connection-editor)
   - [SSH connection](#ssh-connection)
+  - [RDP connection](#rdp-connection)
   - [Terminal](#terminal-page)
   - [Proxy and jump hosts](#proxy-and-jump-hosts)
   - [Tunnels](#tunnels-page)
@@ -755,18 +756,18 @@ is read, its path is shown at the top (the home folder as `~`, except on
 Windows), next to "Choose file…" or "Choose folder…", which reads
 another at any time.
 
-The window lists every SSH connection read (Name, Host, User, Folder,
-Note), each with a checkbox. All are checked by default. "Select all" and
+The window lists every connection read (SSH or RDP), each with a checkbox:
+Name, Host, User, Folder and Note. All are checked by default. "Select all" and
 "Select none" change them all, and Enter, double-click or Space toggles
 the selected row.
 
-- A connection with the same host address (ignoring case), port and user
-  as an existing host is shown in grey as "Already present as ...". It
+- A connection matching an existing host's protocol, address (ignoring
+  case), effective port and user appears in grey as "Already present as ...". It
   cannot be checked and is not imported. Of two identical connections in
   the source, only the first is imported.
 - Files, or lines of a file, that cannot be read (not in the source's
   format, too large, a read error, no host address) count as failed.
-  Connections of other kinds (RDP, VNC and such) and connections deleted
+  Connections of other kinds (VNC, Telnet and such) and connections deleted
   in the other client count as skipped. Both are listed below the table,
   each with its file, or its file and line (`file:line`).
 - The Note column says what is not imported of a connection, such as a
@@ -817,6 +818,9 @@ folder, authentication method, and whether the exec channel is enabled (a
 connection with it turned off is imported with the server monitor turned
 off). The time added is not FinalShell's `create_time`.
 
+- For RDP connections (`conection_type` 101), the importer reads the name,
+  host, port, user, notes and folder. The authentication method, key and
+  exec channel settings apply only to SSH.
 - Passwords are not imported. FinalShell stores them encrypted in its
   files; Finallyshell does not decrypt them and does not read that field.
 - A connection that uses a private key is imported with "Private key"
@@ -832,8 +836,8 @@ FinalShell's file format has no official documentation. The import follows
 the FinalShell import code of other open source clients (Hatoba,
 LiteShell, MeatShell, OpenFinalShell), summarized in the comments of
 `internal/importer/finalshell.go`. Parsing is lenient: unknown fields are
-ignored, missing ones get defaults (port 22, password authentication), and
-a port written as a string is accepted.
+ignored and ports written as strings are accepted. Defaults are password
+authentication and port 22 for SSH or 3389 for RDP.
 
 ### From Xshell
 
@@ -857,7 +861,7 @@ import an `.xts` file, choose the folder that holds it.
 
 Fields that are imported: the name (the file's, without `.xsh`), host,
 port, user, notes (the session's Description), folder and authentication
-method. Only SSH sessions are imported; Telnet, Rlogin, serial and other
+method. SSH and RDP sessions are imported; Telnet, Rlogin, serial and other
 sessions are skipped.
 
 - Passwords are not imported. Xshell stores them encrypted in the session
@@ -876,8 +880,8 @@ session files published by their users and other tools that read them,
 summarized in the comments of `internal/importer/xshell.go`. Files written
 by Xshell 6 and later (UTF-16) and by older versions (the ANSI code page,
 GBK on Chinese Windows) are both read. Parsing is lenient: unknown
-sections and keys are ignored, a missing protocol is SSH, and a missing
-port is 22.
+sections and keys are ignored. The default protocol is SSH. The default
+port is 22 for SSH and 3389 for RDP.
 
 ### From SecureCRT
 
@@ -898,8 +902,8 @@ folder's sessions: neither is a session. At most 10,000 session files
 are read; the first one past that is listed as failed.
 
 Fields that are imported: name (the file name without `.ini`), host,
-port, user, notes (the session's description) and folder. SSH2 and SSH1
-sessions are imported; Telnet, Serial, RLogin, RDP and other sessions
+port, user, notes (the session's description) and folder. SSH2, SSH1 and RDP
+sessions are imported; Telnet, Serial, RLogin and other sessions
 count as skipped.
 
 - Passwords are not imported. SecureCRT stores them encrypted in the
@@ -925,8 +929,8 @@ VanDyke's scripting examples and the SecureCRT readers of other open
 source projects, summarized in the comments of
 `internal/importer/securecrt.go`. Parsing is lenient: lines in other
 formats and options it does not use are ignored, missing ones get
-defaults (SSH2, port 22, password authentication), and multi-line values
-(binary values, and lists other than the description) are skipped.
+defaults (SSH2 if unspecified, port 22 for SSH or 3389 for RDP, password
+authentication). Multi-line values other than the description are skipped.
 
 ### From MobaXterm
 
@@ -939,7 +943,9 @@ sessions from this folder" write a `.mxtsessions` file, and "Save session
 to file" a `.moba` file of one session. Files saved on Chinese Windows
 (GBK) are read too.
 
-Only SSH sessions are imported; RDP, VNC, SFTP, Telnet and the others are
+SSH and RDP sessions are imported (RDP hosts take the name, host, port,
+3389 by default, user, notes and folder, without a key, gateway or
+proxy); VNC, SFTP, Telnet and the others are
 skipped. Fields that are imported: name, host, port, user (none for
 MobaXterm's `<default>`), the comment as the notes, the folder (the
 session folders, nested as in MobaXterm; a folder exported on its own is
@@ -964,8 +970,8 @@ other open source tools (mobaConverterGo, mobaxterm2ssh, mobaxterm-mcp),
 summarized in the comments of `internal/importer/mobaxterm.go`. It has
 not been checked against users' files yet, so parsing is lenient:
 unknown sections and fields are ignored, missing fields get defaults
-(port 22, password authentication), and a line that cannot be read is
-listed as failed with its line number.
+(port 22 for SSH or 3389 for RDP, password authentication). An unreadable
+line is listed as failed with its line number.
 
 ### From an SSH config
 
@@ -1029,6 +1035,7 @@ other columns are ignored:
 | Name | name, label, title, 名称, 名字, 别名 |
 | Host (required) | host, hostname, address, ip, ip address, 主机, 主机名, 主机地址, 地址, ip地址 |
 | Port | port, 端口 |
+| Protocol | protocol, type, connection type, 协议, 类型, 连接类型 |
 | User | user, username, login, 用户, 用户名, 账号 |
 | Password | password, 密码 |
 | Private key | key, private key, key file, identity file, 私钥, 私钥文件 |
@@ -1037,6 +1044,12 @@ other columns are ignored:
 
 - A file without a host column is not imported: the window lists the
   headers it found.
+- A Protocol cell of `rdp` selects RDP with port 3389 by default. The
+  importer ignores the Private key cell and saves the password under the
+  RDP account in the system keychain. A blank cell or `ssh` selects SSH.
+  Other protocol names, or control characters in the RDP address or user
+  name, are reported as errors.
+  If the file has both Protocol and Type columns, Protocol takes priority.
 - Rows are listed in the file's order. Empty rows are skipped. A row
   without a host, or with a port that is not 1 to 65535, is listed below
   the table with its row number, as failed.
@@ -1049,8 +1062,8 @@ other columns are ignored:
   spaces counts as empty.
 - A folder `Production/Databases` (or with `\`) is a nested folder. A
   list without a Folder column imports at the top level.
-- A private key file makes the host log in with that key; its Password
-  cell is then not used. The others log in with a password.
+- For SSH, a Private key cell selects key authentication and the importer
+  ignores the Password cell. Other connections use password authentication.
 - Passwords go into the system keychain, as "Remember password" does,
   never into `hosts.json`. The table has a Password column that shows
   `••••` for the rows with one, never the password.
@@ -1083,6 +1096,10 @@ cells.
 
 New connection and Edit connection open a separate window, with its pages
 on the left and OK and Cancel at the bottom.
+
+Protocol chooses Linux (SSH) or Windows (RDP): an SSH host opens a login
+in the app, an RDP host opens the system's RDP client. Host rows show a
+server icon for SSH and a screen icon for RDP.
 
 ### SSH connection
 
@@ -1127,6 +1144,53 @@ settings" button that opens Options › General: no agent at the address
 keys, the server refused every key in the agent, or the agent did not
 sign (the user denied it). No password prompt opens. Agent forwarding
 (`ssh -A`) is not supported.
+
+### RDP connection
+
+- Set the host, port (default 3389), user and password. Name and Notes
+  are optional. "Remember password" stores the RDP password separately
+  from SSH. After upgrading from a build that shared the two passwords,
+  enter the RDP password again and save it. Saving a protocol change
+  clears the previous login and any SSH proxy, tunnels and login command.
+  Keys in the key manager remain available. Only SSH hosts can be jump hosts.
+- "Admin (console) session" connects to the server's console session,
+  as `mstsc /admin` and FreeRDP's `+admin` do, for servers that refuse
+  ordinary RDP sessions.
+- If sync changes the RDP address, port or user, Finallyshell clears the
+  old local password unless password sync supplies a credential for the
+  updated connection. Enter the password again when prompted.
+- Connecting opens an external desktop. Even "Open in new window" leaves
+  the Finallyshell windows and tabs alone for an RDP-only selection.
+  Recent connections lists client launches. The app reports startup
+  errors and removes failed attempts, including delayed certificate and
+  sign-in errors it can identify from FreeRDP. A successful launch does
+  not confirm that Windows accepted the login.
+- Before opening a client, Finallyshell checks that the host's RDP port
+  accepts a TCP connection and reports when it does not: `mstsc` fails
+  without reporting back when the address is unreachable. A FreeRDP
+  process that exits without opening a desktop is reported as a failure
+  too.
+- Windows starts `mstsc` with a temporary `.rdp` file. DPAPI protects the
+  password for the current user. macOS tries Windows App, Microsoft Remote
+  Desktop, then FreeRDP. Linux tries `xfreerdp3`, `xfreerdp`, `wlfreerdp3`,
+  then `xdg-open`. Native macOS apps and the desktop file handler handle
+  sign-in themselves.
+- FreeRDP uses dynamic resolution and, on Linux, the scale from `Xft.dpi`.
+  Set the user name in the editor. If the password is missing or FreeRDP
+  rejects the sign-in, enter the password in Finallyshell and press Enter
+  to retry. Cancel stops that attempt. With **Remember password**, the
+  new password replaces the saved one only once FreeRDP reports opening
+  the desktop. That report can arrive when you close the desktop.
+  FreeRDP receives the password over standard input. Use a single line
+  of up to 510 UTF-8 bytes without a null character.
+- If FreeRDP cannot verify a server certificate, compare the SHA-256
+  fingerprint with the one supplied by the server administrator before
+  choosing "Trust and connect". Rejecting it stops the connection. Once
+  you save a fingerprint, Finallyshell requires FreeRDP 3 for this server.
+  If the server later presents a different certificate, Finallyshell asks
+  again with the new fingerprint and replaces the saved one only after you
+  approve it. Other clients use their own certificate checks for servers
+  without a saved fingerprint.
 
 <a id="terminal-page"></a>
 

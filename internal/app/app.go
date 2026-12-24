@@ -64,6 +64,8 @@ type Platform interface {
 	// OpenPath opens a file with the system's default app for it, or a
 	// folder in the file manager.
 	OpenPath(path string) error
+	// 客户端进程启动时调用 running, FreeRDP 打开桌面时调用 ready. 所有回调均在 UI 线程执行.
+	LaunchRDP(h *config.Host, password, approvedSHA256 string, running, ready func(), done func(error))
 	// ShowTransfers shows on the app's icon (the Dock on macOS, the
 	// taskbar button on Windows) how many transfers are under way, and
 	// the fraction of their bytes done: -1 when none knows its size yet.
@@ -193,8 +195,9 @@ type mainWin struct {
 	pwThen     func()
 	pwCancel   func() // on Cancel, for "Connect all" (connectall.go)
 	pwText     string
-	pwRemember bool  // "Remember password"
-	pwErr      error // why the last one did not work, or nil
+	pwRemember bool     // "Remember password"
+	pwErr      error    // why the last one did not work, or nil
+	pwQueue    []func() // 同一窗口的批量连接可能同时需要不同的登录密码
 
 	// afterList is what a session row's menu asked for, as moving the
 	// session to another window, which runs once the list is built.
@@ -227,9 +230,11 @@ type App struct {
 	plat     Platform
 	settings config.Settings
 
-	hosts     *config.Store     // deleted hosts included: lists show hosts.Live()
-	passwords map[string]string // by host ID: what the host logs in with, this run
-	secrets   secretStore       // the system's credential store (secrets.go)
+	hosts      *config.Store     // deleted hosts included: lists show hosts.Live()
+	passwords  map[string]string // by host ID: what the host logs in with, this run
+	secrets    secretStore       // the system's credential store (secrets.go)
+	rdpPrompts serialQueue
+	rdpPending []*rdpRecent
 
 	sideWidth     float32
 	monitorPct    float32
@@ -493,11 +498,15 @@ func (a *App) openSession(h *config.Host) { a.openSessionIn(a.selectedNewTab(), 
 // asks for those the store does not have either: h's own, then its
 // proxy's and jump hosts', one at a time.
 func (a *App) openSessionIn(tab *Session, h *config.Host) {
+	if h != nil && h.IsRDP() {
+		a.openRDP(h)
+		return
+	}
 	if a.readChainSecrets(h, func() { a.openSessionIn(tab, h) }) {
 		return
 	}
 	if need := a.missingSecret(h); need != nil {
-		a.askSecret(need, func() { a.openSessionIn(tab, h) })
+		a.askSecret(need, func() { a.openSessionIn(tab, h) }, nil, nil)
 		return
 	}
 	pw := a.passwords[h.ID]
@@ -521,13 +530,17 @@ func (a *App) reconnect(s *Session) {
 		a.connectLocal(s)
 		return
 	}
+	if s.Host.IsRDP() {
+		a.openRDP(s.Host)
+		return
+	}
 	// A jump host or a proxy with a password not known yet, as the host
 	// was edited to go through it, or one forgotten as it did not work.
 	if a.readChainSecrets(s.Host, func() { a.reconnect(s) }) {
 		return
 	}
 	if need := a.missingSecret(s.Host); need != nil {
-		a.askSecret(need, func() { a.reconnect(s) })
+		a.askSecret(need, func() { a.reconnect(s) }, nil, nil)
 		return
 	}
 	s.stopConnection(true)
