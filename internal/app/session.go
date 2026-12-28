@@ -521,6 +521,8 @@ func describeError(err error) string {
 	switch {
 	case err == nil:
 		return ""
+	case errors.Is(err, ErrRDPAuthentication):
+		return locales.RdpAuthFailed()
 	case errors.Is(err, errConnectionLost):
 		return locales.ConnectionLost()
 	case errors.Is(err, errShellExited):

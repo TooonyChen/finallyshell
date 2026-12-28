@@ -400,13 +400,13 @@ func (a *App) importTable(c *ui.Context, st *importState, statuses []importStatu
 			}
 		case "name":
 			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(color.Alpha(0.75))
+				ui.Icon(c, icons.Get(hostIcon(h))).FontSize(14).TextColor(color.Alpha(0.75))
 				text(h.Title())
 			})
 		case "host":
 			addr := h.Addr
-			if h.PortOr22() != 22 {
-				addr = net.JoinHostPort(addr, strconv.Itoa(h.PortOr22())) // [2001:db8::1]:2200
+			if p := h.PortOrDefault(); p != h.ProtocolOrDefault().DefaultPort() {
+				addr = net.JoinHostPort(addr, strconv.Itoa(p)) // [2001:db8::1]:2200
 			}
 			text(addr)
 		case "user":

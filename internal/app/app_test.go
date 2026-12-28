@@ -31,6 +31,12 @@ type fakePlatform struct {
 	downloads    string
 	opened       []string // what OpenFiles returns
 	shown        []string
+	rdpLaunched  []*config.Host
+	rdpPasswords []string
+	rdpApproved  []string
+	rdpReady     func()
+	rdpReport    func(error)
+	rdpErr       error
 	clipboardErr error
 	fakeWindows
 	fakeSystem
@@ -57,7 +63,18 @@ func (p *fakePlatform) Post(fn func())                                       { p
 func (p *fakePlatform) OpenFiles(WindowKind, string, bool) ([]string, error) { return p.opened, nil }
 func (p *fakePlatform) DownloadsDir() string                                 { return p.downloads }
 func (p *fakePlatform) ShowInFolder(path string)                             { p.shown = append(p.shown, path) }
-func (p *fakePlatform) TempDir() string                                      { return filepath.Join(p.downloads, "opened") }
+func (p *fakePlatform) LaunchRDP(h *config.Host, password, approvedSHA256 string, running, ready func(), done func(error)) {
+	p.rdpLaunched = append(p.rdpLaunched, h)
+	p.rdpPasswords = append(p.rdpPasswords, password)
+	p.rdpApproved = append(p.rdpApproved, approvedSHA256)
+	p.rdpReady, p.rdpReport = ready, done
+	if approvedSHA256 == "" && p.rdpErr != nil {
+		done(p.rdpErr)
+		return
+	}
+	running()
+}
+func (p *fakePlatform) TempDir() string { return filepath.Join(p.downloads, "opened") }
 func (p *fakePlatform) WriteClipboardData(data transfer.Data) error {
 	if p.clipboardErr != nil {
 		return p.clipboardErr

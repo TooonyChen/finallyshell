@@ -60,7 +60,7 @@ func (p *ProxyConfig) PortOrDefault() int {
 
 // ProxyOf is the proxy h connects through: nil when it connects directly.
 func ProxyOf(h *Host) *ProxyConfig {
-	if h.Proxy == nil || h.Proxy.Kind == ProxyNone {
+	if h.IsRDP() || h.Proxy == nil || h.Proxy.Kind == ProxyNone {
 		return nil
 	}
 	return h.Proxy
@@ -85,6 +85,8 @@ func (p *ProxyConfig) UnmarshalJSON(data []byte) error {
 
 // ErrJumpHostMissing is a jump host that is not saved, or was deleted.
 var ErrJumpHostMissing = errors.New("the jump host is missing")
+
+var ErrRDPJumpHost = errors.New("an RDP host cannot be an SSH jump host")
 
 // JumpLoopError is a chain of jump hosts that comes back to one of them.
 type JumpLoopError struct {
@@ -127,6 +129,10 @@ func (s *Store) JumpHosts(h *Host) ([]*Host, error) {
 		next := s.Host(p.JumpHost)
 		if next == nil || next.Deleted() {
 			return nil, &JumpError{From: cur.Title(), Err: ErrJumpHostMissing}
+		}
+		// 同步或手工编辑可能绕过选择器. 组装 SSH 选项前阻止读取 RDP 密码.
+		if next.IsRDP() {
+			return nil, &JumpError{From: cur.Title(), Err: ErrRDPJumpHost}
 		}
 		names = append(names, next.Title())
 		if seen[next.ID] {

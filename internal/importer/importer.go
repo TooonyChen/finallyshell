@@ -111,6 +111,15 @@ type Source struct {
 	Problems []Problem
 }
 
+func (src *Source) addEntry(e *Entry) {
+	h := e.Host
+	if h.IsRDP() && (!config.ValidRDPField(h.Addr) || !config.ValidRDPField(h.User)) {
+		src.Problems = append(src.Problems, Problem{File: e.File, Reason: BadRDPField})
+		return
+	}
+	src.Entries = append(src.Entries, e)
+}
+
 // ErrNoConnections is Read's error for a file or folder without
 // connections, as one that is not the source's.
 var ErrNoConnections = errors.New("no connections found")
@@ -171,8 +180,9 @@ const (
 	// TooLarge is a file larger than any of the source's.
 	TooLarge Reason = "too-large"
 	// NoHost is a connection without an address.
-	NoHost Reason = "no-host"
-	// NotSSH is a connection of another kind: RDP, VNC, Telnet and such.
+	NoHost      Reason = "no-host"
+	BadRDPField Reason = "bad-rdp-field"
+	// NotSSH is a connection of another kind: VNC, Telnet and such.
 	NotSSH Reason = "not-ssh"
 	// DeletedThere is a connection deleted in the other client.
 	DeletedThere Reason = "deleted"
@@ -315,10 +325,20 @@ func sortSource(src *Source) {
 func compareFold(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }
 
 // SameTarget tells whether a and b reach the same account: the same
-// address, regardless of case, port and user.
+// protocol, address (regardless of case), port and user.
 func SameTarget(a, b *config.Host) bool {
 	return strings.EqualFold(strings.TrimSpace(a.Addr), strings.TrimSpace(b.Addr)) &&
-		a.PortOr22() == b.PortOr22() && a.User == b.User
+		a.ProtocolOrDefault() == b.ProtocolOrDefault() &&
+		a.PortOrDefault() == b.PortOrDefault() && a.User == b.User
+}
+
+// storablePort is the port to store on a host of protocol p: 0 when port
+// is out of range or is p's default (22 for SSH, 3389 for RDP).
+func storablePort(p config.Protocol, port int) int {
+	if port < 1 || port > 65535 || port == p.DefaultPort() {
+		return 0
+	}
+	return port
 }
 
 // Present is the host of s, not deleted, that h is the same target as:

@@ -49,7 +49,7 @@ func TestReadMobaXterm(t *testing.T) {
 				t.Errorf("source %s %q", src.Kind, src.Path)
 			}
 			// In folder order, then by name; nothing of the other sections.
-			want := []string{"|old-box", "|web-1", "|web-2", "Production|app-1", "Production|app-2", "Production|bastion", "Production / Databases|pg-main"}
+			want := []string{"|Office desktop", "|old-box", "|web-1", "|web-2", "Production|app-1", "Production|app-2", "Production|bastion", "Production / Databases|pg-main"}
 			if got := entryLabels(src); !slices.Equal(got, want) {
 				t.Fatalf("entries %q, want %q", got, want)
 			}
@@ -61,6 +61,13 @@ func TestReadMobaXterm(t *testing.T) {
 			}
 			if !strings.HasPrefix(web.File, name+":") {
 				t.Errorf("web-1 in %q", web.File)
+			}
+
+			// RDP: type 4, port 3389 is the protocol's default, no key.
+			desk := byName(t, src, "Office desktop")
+			if h := desk.Host; h.Protocol != config.ProtocolRDP || !h.IsRDP() || h.Addr != "192.0.2.30" || h.Port != 0 ||
+				h.User != "ann" || h.Auth != config.AuthPassword || desk.NeedsKey || desk.KeyFile != "" || desk.Note != "" {
+				t.Errorf("Office desktop %+v %+v", desk, h)
 			}
 			// "<default>" is no user; the reconnection message changes nothing.
 			if h := byName(t, src, "web-2").Host; h.User != "" || h.Addr != "192.0.2.11" || h.Notes != "" {
@@ -102,11 +109,11 @@ func TestReadMobaXterm(t *testing.T) {
 			}
 			// Failed first: the line that is not a session, the one without
 			// a host; then RDP and SFTP, skipped.
-			if want := []Reason{Broken, NoHost, NotSSH, NotSSH}; !slices.Equal(reasons, want) {
+			if want := []Reason{Broken, NoHost, NotSSH}; !slices.Equal(reasons, want) {
 				t.Errorf("problems %+v, want %v", src.Problems, want)
 			}
 			for _, p := range src.Problems {
-				if p.Reason == NotSSH && !strings.Contains(p.Detail, "Office desktop") && !strings.Contains(p.Detail, "files") {
+				if p.Reason == NotSSH && !strings.Contains(p.Detail, "files") {
 					t.Errorf("detail %q", p.Detail)
 				}
 			}
@@ -227,11 +234,13 @@ func TestReadMobaXtermNone(t *testing.T) {
 	if _, err := ReadMobaXterm(dir); err == nil {
 		t.Error("a folder read")
 	}
-	// Only RDP: read, with nothing to import.
+	// Only RDP: read as an RDP host.
 	path := filepath.Join(dir, "rdp.mxtsessions")
 	os.WriteFile(path, []byte("[Bookmarks]\r\nSubRep=\r\nImgNum=42\r\ndesk= #91#4%192.0.2.30%3389%ann#MobaFont#0# #-1\r\n"), 0o600)
 	src, err := ReadMobaXterm(path)
-	if err != nil || len(src.Entries) != 0 || len(src.Problems) != 1 || src.Problems[0].Reason != NotSSH || src.Problems[0].File != "rdp.mxtsessions:4" {
+	if err != nil || len(src.Entries) != 1 || len(src.Problems) != 0 || src.Entries[0].Host.Protocol != config.ProtocolRDP ||
+		src.Entries[0].Host.Name != "desk" || src.Entries[0].Host.Addr != "192.0.2.30" || src.Entries[0].Host.Port != 0 ||
+		src.Entries[0].Host.User != "ann" || src.Entries[0].Host.Auth != config.AuthPassword {
 		t.Errorf("%+v %v", src, err)
 	}
 }

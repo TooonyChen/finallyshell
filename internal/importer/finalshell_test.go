@@ -42,7 +42,7 @@ func TestReadFinalShell(t *testing.T) {
 		got = append(got, e.FolderLabel()+"|"+e.Host.Title())
 	}
 	// In folder order, then by name; the top level first.
-	want := []string{"|192.0.2.40", "|web-1", "|web-1 again", "Production|bastion", "Production / Databases|pg-main", "实验室 / Pi|树莓派"}
+	want := []string{"|192.0.2.40", "|desktop", "|web-1", "|web-1 again", "Production|bastion", "Production / Databases|pg-main", "实验室 / Pi|树莓派"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("entries %q, want %q", got, want)
 	}
@@ -74,6 +74,13 @@ func TestReadFinalShell(t *testing.T) {
 		t.Errorf("bare %+v %+v", bare, h)
 	}
 
+	// RDP: type 101, the port 3389 is the protocol's default, no SSH key.
+	desktop := byName(t, src, "desktop")
+	if h := desktop.Host; h.Protocol != config.ProtocolRDP || !h.IsRDP() || h.Addr != "192.0.2.60" || h.Port != 0 ||
+		h.Auth != config.AuthPassword || desktop.NeedsKey || desktop.Note != "" || desktop.File != "1006_connect_config.json" {
+		t.Errorf("desktop %+v %+v", desktop, h)
+	}
+
 	problems := map[string]Reason{}
 	for _, p := range src.Problems {
 		if _, dup := problems[p.File]; dup {
@@ -86,7 +93,6 @@ func TestReadFinalShell(t *testing.T) {
 	}
 	wantProblems := map[string]Reason{
 		"1005_connect_config.json": Broken,
-		"1006_connect_config.json": NotSSH,
 		"1007_connect_config.json": DeletedThere,
 		"1008_connect_config.json": NoHost,
 		"1011_connect_config.json": Broken,
@@ -125,7 +131,7 @@ func maps(a, b map[string]Reason) bool {
 // The conn folder itself, and a folder FinalShell exported, read too.
 func TestReadConnAndExport(t *testing.T) {
 	src, err := ReadFinalShell(filepath.Join("testdata", "finalshell", "conn"))
-	if err != nil || len(src.Entries) != 6 {
+	if err != nil || len(src.Entries) != 7 {
 		t.Fatalf("conn: %v, %v", src, err)
 	}
 	src, err = ReadFinalShell(filepath.Join("testdata", "export"))
@@ -226,7 +232,7 @@ func TestImport(t *testing.T) {
 		t.Error("a host there before has a creation time")
 	}
 	// pg-main was there, and web-1 again is web-1.
-	if want := []string{"192.0.2.40", "web-1", "bastion", "树莓派"}; !slices.Equal(names, want) || len(s.Hosts) != before+4 {
+	if want := []string{"192.0.2.40", "desktop", "web-1", "bastion", "树莓派"}; !slices.Equal(names, want) || len(s.Hosts) != before+5 {
 		t.Fatalf("added %q, want %q", names, want)
 	}
 	// The entries are not the hosts added.
@@ -245,7 +251,7 @@ func TestImport(t *testing.T) {
 		}
 		return "?"
 	}
-	if folderOf("bastion") != "Production" || s.Host(added[2].ID).Folder != prod.ID {
+	if folderOf("bastion") != "Production" || s.Host(added[3].ID).Folder != prod.ID {
 		t.Errorf("bastion in %q", folderOf("bastion"))
 	}
 	if folderOf("树莓派") != "实验室/Pi" || folderOf("web-1") != "" {

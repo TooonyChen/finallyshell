@@ -30,6 +30,8 @@ func tableHeader(col importer.Column) string {
 		return locales.TableColHost()
 	case importer.ColPort:
 		return locales.TableColPort()
+	case importer.ColProtocol:
+		return locales.TableColProtocol()
 	case importer.ColUser:
 		return locales.TableColUser()
 	case importer.ColPassword:
@@ -54,6 +56,8 @@ func tableExample(col importer.Column) string {
 		return "192.0.2.10"
 	case importer.ColPort:
 		return "22"
+	case importer.ColProtocol:
+		return "ssh"
 	case importer.ColUser:
 		return "root"
 	case importer.ColFolder:

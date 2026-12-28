@@ -16,7 +16,8 @@ type Confirmation struct {
 	OK, Cancel string
 	// Parent is the window the box shows over: the first main window for
 	// "", as for one that is not open or is hidden in the tray.
-	Parent WindowKind
+	Parent   WindowKind
+	Explicit bool // 信任证书须主动同意, 弹窗失败也按拒绝处理.
 }
 
 // confirmsClose tells whether closing s asks first: an SSH session that is

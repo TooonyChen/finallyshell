@@ -127,6 +127,8 @@ func importProblemText(p importer.Problem, source string) string {
 		return locales.ProblemTooManyFiles()
 	case importer.NoHost:
 		return locales.ProblemNoHost()
+	case importer.BadRDPField:
+		return locales.RdpInvalidField()
 	case importer.NotSSH:
 		return locales.ProblemNotSSH()
 	case importer.DeletedThere:
@@ -143,6 +145,8 @@ func importProblemText(p importer.Problem, source string) string {
 		return locales.ProblemSSHIncludeLimit()
 	case importer.BadPort:
 		return locales.ProblemBadPort()
+	case importer.BadProtocol:
+		return locales.ProblemBadProtocol(p.Detail)
 	case importer.TooManyRows:
 		return locales.ProblemTooManyRows()
 	}

@@ -46,7 +46,7 @@ import (
 //
 // The settings read, by index, for an SSH session:
 //
-//	0       the session type: 0 SSH; others (4 RDP, 5 VNC, 7 SFTP,
+//	0       the session type: 0 SSH, 4 RDP; others (5 VNC, 7 SFTP,
 //	        11 browser and such) are skipped as NotSSH
 //	1, 2, 3 host, port (22 when missing), user ("<default>" for none)
 //	8, 9, 10  the SSH gateways' hosts, ports and users, "__PIPE__"
@@ -154,8 +154,8 @@ func ReadMobaXterm(path string) (*Source, error) {
 	flush := func() {
 		for _, e := range section {
 			e.Folder = folder
+			src.addEntry(e)
 		}
-		src.Entries = append(src.Entries, section...)
 		section, folder = nil, nil
 	}
 	for i, line := range strings.Split(text, "\n") {
@@ -268,16 +268,21 @@ func mobaSession(name, value string) (*Entry, *Problem) {
 	name = strings.TrimSpace(mobaUnescape(name))
 	// The type is never empty in the files described; one that is, is
 	// taken for SSH, the default.
-	if t := setting(0); t != "" && t != "0" {
+	proto := config.Protocol("")
+	switch t := setting(0); t {
+	case "", "0":
+	case "4":
+		proto = config.ProtocolRDP
+	default:
 		return nil, &Problem{Reason: NotSSH, Detail: fmt.Sprintf("session %q: type %s", name, t)}
 	}
 	addr := setting(1)
 	if addr == "" {
 		return nil, &Problem{Reason: NoHost, Detail: fmt.Sprintf("session %q", name)}
 	}
-	h := &config.Host{Name: name, Addr: addr, Auth: config.AuthPassword}
-	if p, err := strconv.Atoi(setting(2)); err == nil && p > 0 && p <= 65535 && p != 22 {
-		h.Port = p
+	h := &config.Host{Name: name, Addr: addr, Auth: config.AuthPassword, Protocol: proto}
+	if p, err := strconv.Atoi(setting(2)); err == nil {
+		h.Port = storablePort(proto, p)
 	}
 	if u := setting(3); u != "<default>" {
 		h.User = u
@@ -286,21 +291,23 @@ func mobaSession(name, value string) (*Entry, *Problem) {
 		h.Notes = strings.TrimSpace(mobaUnescape(fields[5]))
 	}
 	e := &Entry{Host: h}
-	if key := mobaKeyPath(setting(14)); key != "" {
-		h.Auth = config.AuthKey
-		if isWindowsPath(key) && mobaGOOS != "windows" {
-			// A path on the Windows MobaXterm ran on, which is not a file
-			// here: the user chooses the key.
-			e.NeedsKey = true
-		} else {
-			e.KeyFile = key
+	if proto != config.ProtocolRDP {
+		if key := mobaKeyPath(setting(14)); key != "" {
+			h.Auth = config.AuthKey
+			if isWindowsPath(key) && mobaGOOS != "windows" {
+				// A path on the Windows MobaXterm ran on, which is not a file
+				// here: the user chooses the key.
+				e.NeedsKey = true
+			} else {
+				e.KeyFile = key
+			}
 		}
-	}
-	switch {
-	case strings.Trim(setting(8), "|") != "":
-		e.Note = JumpHostNotImported
-	case setting(19) != "" && setting(19) != "0":
-		e.Note = ProxyNotImported
+		switch {
+		case strings.Trim(setting(8), "|") != "":
+			e.Note = JumpHostNotImported
+		case setting(19) != "" && setting(19) != "0":
+			e.Note = ProxyNotImported
+		}
 	}
 	return e, nil
 }

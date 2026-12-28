@@ -36,8 +36,9 @@ import (
 // in the ANSI code page (GBK on Chinese Windows); DecodeText reads both.
 // The keys read here:
 //
-//	[CONNECTION]                 Host, Port, Protocol (SSH, TELNET, RLOGIN,
-//	                             SERIAL...), Description (the notes);
+//	[CONNECTION]                 Host, Port, Protocol (SSH or RDP is
+//	                             imported; TELNET, RLOGIN, SERIAL and
+//	                             others are skipped), Description (the notes);
 //	                             Proxy in Xshell 3 and 4
 //	[CONNECTION:AUTHENTICATION]  UserName, Method (0 password, 1 public
 //	                             key; some tools write PASSWORD and
@@ -417,9 +418,13 @@ func (r *xshReader) session(data []byte, file, name string, folder []string) {
 		return
 	}
 	conn, auth := ini["connection"], ini["connection:authentication"]
+	proto := config.Protocol("")
 	if p := conn["protocol"]; p != "" && !strings.HasPrefix(strings.ToUpper(p), "SSH") {
-		r.problem(file, NotSSH, nil)
-		return
+		if !strings.EqualFold(p, "RDP") {
+			r.problem(file, NotSSH, nil)
+			return
+		}
+		proto = config.ProtocolRDP
 	}
 	addr := conn["host"]
 	if addr == "" {
@@ -427,27 +432,28 @@ func (r *xshReader) session(data []byte, file, name string, folder []string) {
 		return
 	}
 	h := &config.Host{
-		Name:  name,
-		Addr:  addr,
-		User:  auth["username"],
-		Auth:  config.AuthPassword,
-		Notes: conn["description"],
+		Name:     name,
+		Addr:     addr,
+		User:     auth["username"],
+		Auth:     config.AuthPassword,
+		Notes:    conn["description"],
+		Protocol: proto,
 	}
-	if p, err := strconv.Atoi(conn["port"]); err == nil && p > 0 && p <= 65535 && p != 22 {
-		h.Port = p
+	if p, err := strconv.Atoi(conn["port"]); err == nil {
+		h.Port = storablePort(proto, p)
 	}
-	if xshKeyAuth(auth["method"], auth["userkey"]) {
+	if proto != config.ProtocolRDP && xshKeyAuth(auth["method"], auth["userkey"]) {
 		h.Auth = config.AuthKey
 	}
 	if len(folder) == 0 {
 		folder = nil
 	}
 	e := &Entry{File: file, Host: h, Folder: folder, NeedsKey: h.Auth == config.AuthKey}
-	if xshProxy(conn["proxy"]) || xshProxy(conn["firewall"]) ||
-		xshProxy(ini["connection:proxy"]["proxy"]) || xshProxy(ini["connection:proxy"]["firewall"]) {
+	if proto != config.ProtocolRDP && (xshProxy(conn["proxy"]) || xshProxy(conn["firewall"]) ||
+		xshProxy(ini["connection:proxy"]["proxy"]) || xshProxy(ini["connection:proxy"]["firewall"])) {
 		e.Note = ProxyNotImported
 	}
-	r.src.Entries = append(r.src.Entries, e)
+	r.src.addEntry(e)
 }
 
 // xshKeyAuth tells whether a session of the Method method, with the

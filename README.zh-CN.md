@@ -203,7 +203,7 @@ locale 不是 UTF-8 的服务器也能用：终端可以转换 GBK、GB18030、B
 
 **监控面板一直是空的。** 监控读 `/proc`，只支持 Linux 服务器。有些跳板机不允许它额外开的通道，可以在这个主机的设置里关掉“启用 exec 通道（服务器监控）”。
 
-**支持 Telnet、RDP 或串口吗？** 不支持，只有 SSH 和 SFTP。
+**支持 Telnet、RDP 或串口吗？** RDP 连接用系统的 RDP 客户端打开（见[连接编辑器](docs/zh-CN/features.md#rdp-连接)）；不支持 Telnet、VNC 和串口。
 
 ## 从源码构建
 

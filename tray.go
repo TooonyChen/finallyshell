@@ -93,6 +93,10 @@ func (p *platform) Confirm(q app.Confirmation) bool {
 	if !parent.IsVisible() {
 		parent = nil
 	}
+	defaultButton := 0
+	if q.Explicit {
+		defaultButton = 1
+	}
 	r, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:        parent,
 		Type:          mygo.MessageQuestion,
@@ -100,13 +104,13 @@ func (p *platform) Confirm(q app.Confirmation) bool {
 		Message:       q.Message,
 		Detail:        q.Detail,
 		Buttons:       []string{q.OK, q.Cancel},
-		DefaultButton: 0,
+		DefaultButton: defaultButton,
 		CancelButton:  1,
 	})
 	if err != nil {
-		// No message box: go ahead, rather than never let the app quit.
+		// 退出确认框出错时允许退出, 证书确认框出错时禁止信任.
 		log.Println("confirm:", err)
-		return true
+		return !q.Explicit
 	}
 	return r.Button == 0
 }

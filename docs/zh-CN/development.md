@@ -162,6 +162,9 @@ Go 里一个文件夹就是一个包（package），包之间不能循环引用�
 main.go              启动 MyGo、开主窗口，把系统功能（子窗口、对话框、下载目录、语言）交给 app
 tray.go              托盘图标、确认用的消息框、退出
 updates.go           更新窗口（MyGo 的 updater 插件，原生 UI）、“更新”那一行的状态、带“检查更新…”的 macOS 应用菜单
+rdp.go               RDP 临时会话文件, 客户端选择, 缩放和异步启动结果
+rdp_certificate.go   FreeRDP 密码输入和本机 SHA-256 证书指纹校验
+rdp_password_*.go    Windows 用 DPAPI 加密密码字段, 其他平台省略此字段
 keychain.go          系统凭据存储（mygo.Secrets）：Platform 的 SecretGet/Set/Delete
 locales/             界面文案：en.json、zh-Hans.json；catalog_gen.go 由 mygo 生成，不要手改
 tools/natives/       CI 跑测试前先下载 libghostty-vt，最多重试五分钟（见“测试”）
@@ -193,6 +196,7 @@ internal/
     conntree.go      左侧面板的“连接”页：两页之间的切换、连接管理器的树（只有一列）、记住展开的文件夹
     paneltab.go      底部面板放大（占满终端的位置），或放到独立窗口并在列表里有一行，共用会话的连接（connSession）
     local.go         本地终端：在本机运行程序的标签（没有 Host），打开和启动它，监控和面板各页对它显示什么，它的选项
+    rdp.go           外部桌面, 证书确认和主机图标
     agenticon.go     会话行上显示 shell 里运行的编程智能体的图标：shell 跟随（shelldir.go）为它做的读取，“会话标签”选项
     netifaces.go     网速曲线的网卡菜单：标签、选择网卡、按主机保存选择
     sysinfo.go       “系统信息”弹出框：读取、加载和错误状态、复制

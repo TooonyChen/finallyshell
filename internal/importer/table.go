@@ -69,6 +69,8 @@ const (
 const (
 	// BadPort is a row whose port is not a number from 1 to 65535.
 	BadPort Reason = "bad-port"
+	// BadProtocol is a row whose protocol is not ssh or rdp.
+	BadProtocol Reason = "bad-protocol"
 	// TooManyRows is the rows of a list after its first maxTableRows,
 	// which are not read.
 	TooManyRows Reason = "too-many-rows"
@@ -99,6 +101,7 @@ const (
 	ColName     Column = "name"
 	ColHost     Column = "host"
 	ColPort     Column = "port"
+	ColProtocol Column = "protocol"
 	ColUser     Column = "user"
 	ColPassword Column = "password"
 	ColKey      Column = "key"
@@ -107,13 +110,14 @@ const (
 )
 
 // TableColumns are the columns of a server list, in the template's order.
-var TableColumns = []Column{ColName, ColHost, ColPort, ColUser, ColPassword, ColKey, ColFolder, ColNotes}
+var TableColumns = []Column{ColName, ColHost, ColPort, ColProtocol, ColUser, ColPassword, ColKey, ColFolder, ColNotes}
 
 // tableHeaders are the headers of each column, as headerKey has them.
 var tableHeaders = map[Column][]string{
 	ColName:     {"name", "label", "title", "名称", "名字", "别名"},
 	ColHost:     {"host", "hostname", "address", "ip", "ipaddress", "主机", "主机名", "主机地址", "地址", "ip地址"},
 	ColPort:     {"port", "端口"},
+	ColProtocol: {"protocol", "type", "connectiontype", "协议", "类型", "连接类型"},
 	ColUser:     {"user", "username", "login", "用户", "用户名", "账号"},
 	ColPassword: {"password", "密码"},
 	ColKey:      {"key", "privatekey", "keyfile", "identityfile", "私钥", "私钥文件"},
@@ -283,13 +287,19 @@ func trimCells(cells []string) []string {
 	return out
 }
 
+func isTypeHeader(s string) bool {
+	k := headerKey(s)
+	return k == "type" || k == "类型"
+}
+
 // headerColumns is the index of each column of the header cells: nil
 // when none is a host's, and cells are not a header.
 func headerColumns(cells []string) map[Column]int {
 	cols := map[Column]int{}
 	for i, c := range cells {
 		if col := ColumnOf(c); col != "" {
-			if _, ok := cols[col]; !ok {
+			// Type 也可能是业务分类. 明确的协议列优先, 避免把 RDP 密码当作 SSH 密码导入.
+			if prev, ok := cols[col]; !ok || col == ColProtocol && isTypeHeader(cells[prev]) && !isTypeHeader(c) {
 				cols[col] = i
 			}
 		}
@@ -334,22 +344,32 @@ func (t *tableRows) add(line int, cells []string) {
 		t.src.Problems = append(t.src.Problems, NewProblem(t.file, line, NoHost, nil))
 		return
 	}
-	h := &config.Host{Name: cell(ColName), Addr: addr, User: user, Auth: config.AuthPassword, Notes: cell(ColNotes)}
+	proto := config.Protocol("")
+	switch p := strings.ToLower(cell(ColProtocol)); p {
+	case "", "ssh":
+	case "rdp":
+		proto = config.ProtocolRDP
+	default:
+		t.src.Problems = append(t.src.Problems, Problem{File: At(t.file, line), Reason: BadProtocol, Detail: cell(ColProtocol)})
+		return
+	}
+	h := &config.Host{Name: cell(ColName), Addr: addr, User: user, Auth: config.AuthPassword, Notes: cell(ColNotes), Protocol: proto}
 	if port != "" {
 		p, err := strconv.Atoi(numberText(port))
 		if err != nil || p < 1 || p > 65535 {
 			t.src.Problems = append(t.src.Problems, Problem{File: At(t.file, line), Reason: BadPort, Detail: port})
 			return
 		}
-		if p != 22 {
-			h.Port = p
-		}
+		h.Port = storablePort(proto, p)
 	}
-	e := &Entry{File: At(t.file, line), Host: h, Folder: folderPath(cell(ColFolder)), KeyFile: cell(ColKey)}
+	e := &Entry{File: At(t.file, line), Host: h, Folder: folderPath(cell(ColFolder))}
+	if proto != config.ProtocolRDP {
+		e.KeyFile = cell(ColKey)
+	}
 	if e.KeyFile == "" {
 		e.Password = cell(ColPassword)
 	}
-	t.src.Entries = append(t.src.Entries, e)
+	t.src.addEntry(e)
 }
 
 // folderPath is the folders of a path written "Production/Databases", or

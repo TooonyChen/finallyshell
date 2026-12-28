@@ -38,7 +38,7 @@ import (
 //	id                   its id, also in the file's name
 //	name, host, port     port a number, or a string in some versions
 //	user_name
-//	conection_type       sic: 100 is SSH; others are RDP, VNC and such
+//	conection_type       100 is SSH, 101 is RDP; VNC and other kinds are skipped
 //	authentication_type  1 password, 2 public key
 //	secret_key_id        the key, in FinalShell's own key store
 //	parent_id            the folder's id
@@ -371,9 +371,13 @@ func (r *fsReader) add(c *fsConn) {
 		bad(DeletedThere)
 		return
 	}
+	var proto config.Protocol
 	if t, ok := numberOK(c.Type); ok && t != 100 {
-		bad(NotSSH)
-		return
+		if t != 101 {
+			bad(NotSSH)
+			return
+		}
+		proto = config.ProtocolRDP
 	}
 	addr := text(c.Host)
 	if addr == "" {
@@ -381,21 +385,24 @@ func (r *fsReader) add(c *fsConn) {
 		return
 	}
 	h := &config.Host{
-		Name:  text(c.Name),
-		Addr:  addr,
-		User:  text(c.UserName),
-		Auth:  config.AuthPassword,
-		Notes: strings.TrimSpace(textRaw(c.Description)),
+		Name:     text(c.Name),
+		Addr:     addr,
+		User:     text(c.UserName),
+		Auth:     config.AuthPassword,
+		Notes:    strings.TrimSpace(textRaw(c.Description)),
+		Protocol: proto,
 	}
-	if p := number(c.Port); p > 0 && p <= 65535 && p != 22 {
-		h.Port = int(p)
+	if p := number(c.Port); p > 0 && p <= 65535 {
+		h.Port = storablePort(proto, int(p))
 	}
-	// 2 is a key; with no type, or one this does not know, a key's id is.
-	if auth := number(c.Auth); auth == 2 || auth != 1 && text(c.SecretKeyID) != "" {
-		h.Auth = config.AuthKey
-	}
-	if on, ok := boolean(c.ExecChannel); ok && !on {
-		h.NoMonitor = true
+	if proto != config.ProtocolRDP {
+		// 2 is a key; with no type, or one this does not know, a key's id is.
+		if auth := number(c.Auth); auth == 2 || auth != 1 && text(c.SecretKeyID) != "" {
+			h.Auth = config.AuthKey
+		}
+		if on, ok := boolean(c.ExecChannel); ok && !on {
+			h.NoMonitor = true
+		}
 	}
 	e := &Entry{
 		File:     c.file,
@@ -406,7 +413,7 @@ func (r *fsReader) add(c *fsConn) {
 	if text(c.ProxyID) != "" {
 		e.Note = ProxyNotImported
 	}
-	r.src.Entries = append(r.src.Entries, e)
+	r.src.addEntry(e)
 }
 
 // folderPath is the names of the folder id and those it is in, the

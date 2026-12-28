@@ -96,6 +96,18 @@ type secretNeed struct {
 	// the key's file.
 	passphrase bool
 	detail     string
+	valid      func() bool // 弹窗排队或输入过程中, 原连接目标和凭据仍然有效
+}
+
+// 读取或输入密码期间, 主机可能已切换协议或登录方式.
+func (n *secretNeed) current() bool {
+	if n.valid != nil && !n.valid() {
+		return false
+	}
+	if n.proxy {
+		return usesProxyPassword(n.host)
+	}
+	return n.host.Auth != config.AuthAgent && loginSecretKey(n.host) == n.store
 }
 
 // loginNeed is what x logs in with as connecting to h takes it: x's
@@ -132,6 +144,9 @@ func proxyNeed(x, h *config.Host) *secretNeed {
 // its own; a jump host that is
 // missing or loops takes none: connecting says so.
 func (a *App) chainSecrets(h *config.Host) []*secretNeed {
+	if h.IsRDP() {
+		return nil
+	}
 	hosts := []*config.Host{h}
 	if jumps, err := a.hosts.JumpHosts(h); err == nil {
 		hosts = append(hosts, jumps...)
@@ -163,10 +178,24 @@ func (a *App) missingSecret(h *config.Host) *secretNeed {
 
 // askSecret shows the password prompt for need; then runs once it is
 // entered (passwordEntered).
-func (a *App) askSecret(need *secretNeed, then func()) {
-	a.pwOpen, a.pwNeed, a.pwThen, a.pwCancel, a.pwText = true, need, then, nil, ""
-	a.pwRemember, a.pwErr = need.host.RemembersPassword(), nil
+func (a *App) askSecret(need *secretNeed, then, cancel func(), failure error) {
+	if a.pwOpen {
+		a.pwQueue = append(a.pwQueue, func() { a.askSecret(need, then, cancel, failure) })
+		return
+	}
+	if !need.current() {
+		if cancel != nil {
+			cancel()
+		}
+		return
+	}
+	a.pwOpen, a.pwNeed, a.pwThen, a.pwCancel, a.pwText = true, need, then, cancel, ""
+	a.pwRemember, a.pwErr = need.host.RemembersPassword(), failure
 	a.checkSecrets()
+	if need.host.IsRDP() {
+		a.plat.FocusWindow(a.kind)
+	}
+	a.redraw()
 }
 
 // knownSecret is need's secret as the app knows it this run.
@@ -211,6 +240,8 @@ func describeRoute(err error) (msg string, ok bool) {
 		return locales.ErrViaJump(hop.JumpHost, describeJumpFailure(hop.Err)), true
 	case errors.As(err, &loop):
 		return locales.ErrJumpLoop(strings.Join(loop.Names, " → ")), true
+	case errors.Is(err, config.ErrRDPJumpHost):
+		return locales.RdpJumpHost(), true
 	case errors.As(err, &missing):
 		return locales.ErrJumpHostMissing(missing.From), true
 	case errors.Is(err, sshx.ErrNoJumpHost):
