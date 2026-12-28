@@ -1,0 +1,23 @@
+{
+  "backend": "NSGo",
+  "startup_ms": 230.72,
+  "key_to_visible_ms": [
+    32.4,
+    25.34,
+    16.11,
+    16.83,
+    16.5,
+    17.92,
+    17.07,
+    16.42,
+    16.16,
+    20.73,
+    27.78,
+    17.25
+  ],
+  "median_key_to_visible_ms": 17.16,
+  "workload_render_s": 0.05,
+  "workload_process_cpu_s": 0.08,
+  "idle_rss_mib": 100.4,
+  "workload_peak_sampled_rss_mib": 111.0
+}

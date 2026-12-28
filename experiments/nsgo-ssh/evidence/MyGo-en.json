@@ -1,0 +1,23 @@
+{
+  "backend": "MyGo",
+  "startup_ms": 139.79,
+  "key_to_visible_ms": [
+    25.35,
+    24.35,
+    24.99,
+    24.63,
+    24.2,
+    24.47,
+    24.35,
+    24.25,
+    38.45,
+    23.36,
+    24.12,
+    23.25
+  ],
+  "median_key_to_visible_ms": 24.35,
+  "workload_render_s": 0.04,
+  "workload_process_cpu_s": 0.05,
+  "idle_rss_mib": 68.4,
+  "workload_peak_sampled_rss_mib": 77.4
+}
