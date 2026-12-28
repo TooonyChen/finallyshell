@@ -1,0 +1,25 @@
+{
+  "backend": "NSGo",
+  "gtk_unicode_compose": "passed",
+  "bottom_split": "passed",
+  "startup_ms": 155.89,
+  "key_to_visible_ms": [
+    24.64,
+    27.11,
+    25.67,
+    28.51,
+    29.87,
+    26.04,
+    105.93,
+    21.94,
+    19.25,
+    26.75,
+    17.02,
+    16.8
+  ],
+  "median_key_to_visible_ms": 25.85,
+  "workload_render_s": 0.053,
+  "workload_process_cpu_s": 0.09,
+  "idle_rss_mib": 103.6,
+  "workload_peak_sampled_rss_mib": 114.6
+}

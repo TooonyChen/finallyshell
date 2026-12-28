@@ -113,6 +113,36 @@ def marker(color):
     return f"printf '\\033[H\\033[48;2;{r};{g};{b}m                        \\033[0m'"
 
 
+def verify_gtk_compose(d, w):
+    # Drive the native GTK input context, not the clipboard. The SSH shell
+    # paints a marker only if it receives exactly one UTF-8 copy of 你好.
+    ok = 0xfca512
+    check = r"""IFS= read -r composed; if [ "$composed" = "$(printf '\344\275\240\345\245\275')" ]; then """
+    command(check + marker(ok) + "; fi")
+    time.sleep(.18)
+    for code in ("4f60", "597d"):
+        key("ctrl+shift+u")
+        xdo("type", "--clearmodifiers", "--delay", "35", code)
+        key("space")
+        time.sleep(.1)
+    key("Return")
+    poll(lambda: ok in d.band(w), 3)
+
+
+def verify_split_down(d, w):
+    ok = 0xad80ff
+    key("Escape")
+    time.sleep(.1)
+    click(w, 425, 21)  # close the right pane
+    time.sleep(.12)
+    click(w, 330, 21)  # open the bottom pane
+    time.sleep(.25)
+    click(w, 290, 448)
+    check = r"""set -- $(stty size); if [ "$1" -lt 28 ] && [ "$2" -gt 90 ]; then """
+    command(check + marker(ok) + "; fi")
+    poll(lambda: ok in d.band(w, y=290, h=92) and ok not in d.band(w), 3)
+
+
 def main(a):
     if a.addr.rpartition(":")[0] not in {"127.0.0.1", "[::1]"}:
         raise SystemExit("probe only runs against a disposable loopback SSH server")
@@ -121,9 +151,12 @@ def main(a):
     a.out.mkdir(parents=True, exist_ok=True)
     try:
         with (a.out / f"{a.kind}.log").open("w") as log:
+            env = os.environ.copy()
+            if a.gtk_compose:
+                env["GTK_IM_MODULE"] = "gtk-im-context-simple"
             launched = time.perf_counter()
             app = S.Popen([a.binary, "-addr", a.addr, "-user", a.user, "-identity", a.key,
-                           "-known-hosts", a.known_hosts, "-lang", a.lang], stdout=log, stderr=log)
+                           "-known-hosts", a.known_hosts, "-lang", a.lang], stdout=log, stderr=log, env=env)
             try:
                 w = poll(lambda: wait_window(title))
                 poll(lambda: 0x1d1f21 in d.band(w))
@@ -135,10 +168,10 @@ def main(a):
                 time.sleep(.18)
                 if a.smoke:
                     # Selection, then verify the exact visible unique marker was copied.
-                    clipboard("clipboard-sentinel")
                     prepare(r"printf '\033[2J\033[H]copy-proof[\r\n'")
                     key("Return")
                     time.sleep(.1)
+                    clipboard("clipboard-sentinel")
                     xdo("mousemove", "--window", w, 213, 61, "mousedown", 1,
                         "mousemove", "--window", w, 315, 61, "mouseup", 1)
                     key("ctrl+shift+c")
@@ -169,6 +202,8 @@ def main(a):
                 poll(done, 20)
                 elapsed = time.perf_counter() - start
                 cpu, rss = proc(app.pid)
+                if a.gtk_compose:
+                    verify_gtk_compose(d, w)
                 if a.smoke:
                     command(r"printf '\033[?25h\033[2J\033[HLEFT SSH SHELL\nwindow (rows cols): '; stty size; printf 'trace-needle\ntrace-needle\n\344\275\240\345\245\275 FinallyShell\n'")
                     time.sleep(.15)
@@ -189,8 +224,12 @@ def main(a):
                     xdo("type", "--clearmodifiers", "trace-needle")
                     time.sleep(.22)
                     capture(w, a.out / f"{a.kind}-{a.lang}.png")
+                    if a.split_down:
+                        verify_split_down(d, w)
                 return {
                     "backend": a.kind,
+                    "gtk_unicode_compose": "passed" if a.gtk_compose else "not run",
+                    "bottom_split": "passed" if a.split_down else "not run",
                     "startup_ms": round(startup, 2),
                     "key_to_visible_ms": [round(d, 2) for d in delays],
                     "median_key_to_visible_ms": round(statistics.median(delays), 2),
@@ -227,7 +266,11 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--samples", type=int, default=12)
     p.add_argument("--smoke", action="store_true")
+    p.add_argument("--gtk-compose", action="store_true", help="verify GTK Unicode hex composition (not Pinyin)")
+    p.add_argument("--split-down", action="store_true", help="also close the right pane and open a bottom pane")
     args = p.parse_args()
+    if args.split_down and not args.smoke:
+        p.error("--split-down requires --smoke")
     if args.samples < 2:
         p.error("use at least 2 response samples")
     print(json.dumps(main(args), indent=2))

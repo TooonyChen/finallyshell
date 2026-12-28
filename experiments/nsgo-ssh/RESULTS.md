@@ -33,8 +33,14 @@ costs outside the app, or CI build time is attributed to either app.
 | Idle → sampled peak RSS, en | 100.4 → 111.0 MiB | 68.4 → 77.4 MiB |
 | Idle → sampled peak RSS, zh-Hans | 102.4 → 112.7 MiB | 41.6 → 50.2 MiB |
 
-One app launch per locale and build configuration. Locale labels identify
-the runs, not causes. The startup probe measures UI readiness after launch
+The table is the initial comparable pass, with one launch per locale and
+one cold/warm build pair. Locale labels identify runs, not causes. In two
+[follow-ups](evidence/compose/) ([clipboard-guarded run](evidence/guarded-retest/)),
+English run medians were 22.91 and 16.62 ms for NSGo vs 24.80 and 22.60 ms
+for MyGo. In one Chinese-locale retest MyGo led (24.61 vs 25.85 ms). English
+idle RSS remained 100.2–100.5 MiB NSGo vs 68.1–68.6 MiB MyGo. Startup
+rank reversed in the guarded retest, with other builds running, so it
+is not a reliable distinction. The startup probe measures UI readiness after launch
 with dependencies available, not a first install. Its background pixel can
 appear before the initial shell prompt. Enter latency includes scheduling and
 4 ms polling. CPU resolution is 10 ms on this host, and the batch completion
@@ -50,14 +56,20 @@ pinned terminal library; MyGo downloads its pinned library if missing.
   commands over two PTYs, checked independent dimensions with `stty size`,
   and rejected a fixture host missing from known hosts. No hosted CI.
 - In both real X11 apps: X11 drag-selection → keyboard copy transferred
-  the expected marker to the X11 clipboard; keyboard paste delivered shell
+  the expected marker to the X11 clipboard, with a separate sentinel to rule out the earlier clipboard contents; keyboard paste delivered shell
   commands; side-by-side split opened two live shells; dragging the divider
   produced visibly narrower terminal dimensions; Find highlighted two
-  matches in the right pane.
-- Chinese-localized app windows shown below; both rendered 你好 returned by
-  the shell. **Not an IME test**: no physical Pinyin preedit/candidate
-  selection was verified, nor Windows/macOS runtime, cross-package, font,
-  clipboard, or HiDPI behavior. No claim of full FinallyShell UX parity.
+  matches in the right pane. Closing that pane and splitting down opened a
+  live bottom PTY, confirmed by its position and changed `stty size`.
+- GTK's native Unicode hex composition (Ctrl+Shift+U) initially sent the
+  shortcut and raw hex characters to the NSGo PTY. Letting GTK handle the
+  shortcut fixed it in this runner. The terminal in both variants then
+  committed exactly one UTF-8 你好 to the remote shell without using the
+  clipboard for those characters.
+- Both branches of the runner also cross-compiled for `windows/amd64` and
+  `darwin/arm64` with `CGO_ENABLED=0`. This is **not** a Pinyin candidate-window
+  test, a Windows/macOS runtime test, or a packaging/signing test. No claim
+  of complete font, clipboard, HiDPI, or FinallyShell UX parity.
 
 | Actual test window, same 1080 × 650 size | Screenshots |
 |---|---|

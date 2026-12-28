@@ -1,0 +1,25 @@
+{
+  "backend": "MyGo",
+  "gtk_unicode_compose": "passed",
+  "bottom_split": "passed",
+  "startup_ms": 156.75,
+  "key_to_visible_ms": [
+    16.23,
+    16.1,
+    24.4,
+    24.14,
+    24.86,
+    24.75,
+    24.06,
+    33.16,
+    25.3,
+    26.06,
+    24.89,
+    24.89
+  ],
+  "median_key_to_visible_ms": 24.8,
+  "workload_render_s": 0.042,
+  "workload_process_cpu_s": 0.05,
+  "idle_rss_mib": 68.6,
+  "workload_peak_sampled_rss_mib": 77.6
+}

@@ -64,11 +64,14 @@ substitute your backend's executable:
 GDK_BACKEND=x11 GSK_RENDERER=cairo python3 native_probe.py NSGo /tmp/nsgo-ssh \
   --addr "$EXPERIMENT_SSH_ADDR" --user "$EXPERIMENT_SSH_USER" \
   --key "$EXPERIMENT_SSH_KEY" --known-hosts "$EXPERIMENT_SSH_KNOWN_HOSTS" \
-  --out /tmp/ssh-probe --smoke
+  --out /tmp/ssh-probe --smoke --split-down --gtk-compose
 ```
 
 For the baseline, use `MyGo /tmp/mygo-ssh`; pass `--lang zh-Hans` for
-the Simplified Chinese render. Compare from matching host and display conditions.
+the Simplified Chinese render. `--split-down` additionally checks a bottom
+PTY after closing the horizontal split. `--gtk-compose` exercises GTK's
+hex Unicode input and checks the exact committed Chinese text over SSH
+(not a Pinyin test). Compare from matching host and display conditions.
 Latency measures Enter-to-painted ANSI color marker on loopback, not internet RTT
 or frame rate. The CPU and RSS probes measure the desktop process, not the
 SSH server, after the terminal opens.
@@ -81,7 +84,7 @@ NSGo v0.7.0 has selection state and clipboard actions but not a public
 selection anchor or drag phase. That is not enough to implement the
 anchored toolbar requested in #358. Keep production MyGo while evaluating
 the experiment; it is not a replacement by itself. A virtual Linux display
-does not verify native Windows and macOS behavior, physical Pinyin IME or
-packaging. The optional fixture uses [creack/pty](https://github.com/creack/pty)
+does not verify native Windows and macOS behavior, real Pinyin IME or
+packaging. Cross-compilation checks are recorded in [the results](RESULTS.md). The optional fixture uses [creack/pty](https://github.com/creack/pty)
 only on Linux.
 

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"runtime"
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/base"
@@ -119,8 +120,13 @@ func nsSession(cx *core.Scope, c *connection, shell *closeShell) core.Node {
 		return ui.Button{Text: label, TestID: id, Variant: ui.ButtonSecondary, Disabled: disabled, OnPress: act}
 	}
 	disableSplit := func() bool { return pending.Get() || second.Get() != nil || !first.alive.Get() }
+	pass := []string{right, down, "mod+f"}
+	if runtime.GOOS == "linux" {
+		// Let GTK start Unicode composition instead of sending Ctrl+Shift+U to SSH.
+		pass = append(pass, "ctrl+shift+u")
+	}
 	render := func(p *nsPane, id string, autoFocus bool) core.Node {
-		return nsPaneView(p, id, autoFocus, []string{right, down, "mod+f"}, c, func() { active.Set(p) })
+		return nsPaneView(p, id, autoFocus, pass, c, func() { active.Set(p) })
 	}
 	fill := core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), MinWidth: core.Pt(0)}
 	paneGroup := core.Dynamic(func(cx *core.Scope) core.Node {
