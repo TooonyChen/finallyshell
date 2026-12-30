@@ -84,7 +84,7 @@ func TestBackgroundReadsOffUIThread(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame() // returns while the read is held
 	held.startedRead(t, path)
@@ -257,7 +257,7 @@ func TestBackgroundUnderFindBarAndFullScreen(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	waitBackground(t, a, p)
 	a.openFind()

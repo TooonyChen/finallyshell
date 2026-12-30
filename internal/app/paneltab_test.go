@@ -39,7 +39,7 @@ func panelApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, *Session, *Session
 	a.active = 0
 	a.processes.api = demoProcesses()
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt, web, db
@@ -375,7 +375,7 @@ func TestPanelWindowDialogs(t *testing.T) {
 	a.active = 1
 	web.panelMax = true
 	put := false
-	ui.NewTester(func() {
+	newTester(t, func() {
 		if !put {
 			put = true
 			a.drawing = a.panelRowOf(web)
@@ -430,7 +430,7 @@ func TestPanelRowDrag(t *testing.T) {
 	demoSession(a, "bravo", "2")
 	a.active = 0
 	a.openPanelWindow(x, tabFiles)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	fx, fy := rowCenter(t, tt, "alpha")
@@ -510,7 +510,7 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 	h := &config.Host{ID: "web", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()

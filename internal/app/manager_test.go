@@ -595,7 +595,7 @@ func TestManagerMenu(t *testing.T) {
 			managerHosts(a)
 			a.openManager()
 			w := p.windows[WindowManager]
-			tt := ui.NewTester(func() {
+			tt := newTester(t, func() {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				w.view()
@@ -639,7 +639,7 @@ func TestConnectFromManager(t *testing.T) {
 	a.passwords[h.ID] = "secret"
 	a.NewTab()
 	tab := a.sessions[0]
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	a.openManager()
 	tt := p.show(t, WindowManager)

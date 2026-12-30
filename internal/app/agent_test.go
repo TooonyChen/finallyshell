@@ -11,7 +11,6 @@ import (
 	"finallyshell/internal/sshx"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -259,7 +258,7 @@ func TestAgentLoginErrors(t *testing.T) {
 	srv := sshtest.Start(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	ag := sshtest.StartAgent(t)
 	a.settings.SSHAgent = ag.Addr

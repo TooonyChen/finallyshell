@@ -118,7 +118,7 @@ func TestLocalTerminalFromStartPage(t *testing.T) {
 	b, q := testApp(t)
 	b.settings.LocalShell = testShell
 	b.NewTab()
-	tt2 := ui.NewTester(b.View, 1280, 820)
+	tt2 := newTester(t, b.View, 1280, 820)
 	q.tt = tt2
 	t.Cleanup(b.CloseAll)
 	a.changed()

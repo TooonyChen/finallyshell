@@ -1,6 +1,8 @@
 package app
 
 import (
+	"testing"
+
 	"fmt"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -104,4 +106,14 @@ func closeMenu(tt *ui.Tester) {
 func appKeys(a *App, s *Session, opts *terminal.Options) {
 	opts.OnKey = func(mods ui.Modifiers, key ui.Key) bool { return a.terminalKey(s, mods, key) }
 	opts.OnSearch = func(terminal.SearchStatus) { a.changed() }
+}
+
+// newTester is a ui.Tester of view that closes as t ends: an open one is
+// kept for good by the signals of the whole program its view follows, as
+// the appearance shown.
+func newTester(t *testing.T, view func(), w, h float32) *ui.Tester {
+	t.Helper()
+	tt := ui.NewTester(view, w, h)
+	t.Cleanup(tt.Close)
+	return tt
 }

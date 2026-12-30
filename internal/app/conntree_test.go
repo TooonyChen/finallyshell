@@ -55,7 +55,7 @@ func connPageApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester) {
 	// As New does, with the hosts it read.
 	a.connTree.tree.Open.Clear()
 	a.restoreLeftPanel()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	tt.SetScale(2)
 	tt.SetLocale(lang)
 	p.tt = tt
@@ -294,7 +294,7 @@ func TestConnectionPageKeepsFolders(t *testing.T) {
 	if b.left.page != leftConnections {
 		t.Errorf("page %d", b.left.page)
 	}
-	tt2 := ui.NewTester(b.View, 1280, 820)
+	tt2 := newTester(t, b.View, 1280, 820)
 	tt2.Frame()
 	if got := connShown(b); !slices.Equal(got, []string{"Production", "Homelab", "  raspberry", "vps"}) {
 		t.Fatalf("after a restart: %q", got)
@@ -313,7 +313,7 @@ func TestConnectionPageKeepsFolders(t *testing.T) {
 	}
 	c := New(p)
 	c.hosts = b.hosts
-	tt3 := ui.NewTester(c.View, 1280, 820)
+	tt3 := newTester(t, c.View, 1280, 820)
 	tt3.Frame()
 	if got := connShown(c); !slices.Equal(got, []string{"Production", "Homelab", "vps"}) {
 		t.Errorf("all closed: %q", got)
@@ -431,7 +431,7 @@ func TestConnectionPageMenus(t *testing.T) {
 				a.sessions = append(a.sessions, s)
 			}
 			a.active = 0
-			tt := ui.NewTester(func() {
+			tt := newTester(t, func() {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				a.View()
@@ -518,7 +518,7 @@ func TestConnectionPageMenus(t *testing.T) {
 func TestConnectionPageShortcut(t *testing.T) {
 	a, _ := testApp(t)
 	managerHosts(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	tt.Frame()
 	k := a.shortcut(scLeftPanel)
 	tt.Key(k.Mods, k.Key)
@@ -556,7 +556,7 @@ func TestHeaderOpensManager(t *testing.T) {
 			demoSession(a, "demo", "203.0.113.20") // no start page, whose buttons have the names too
 			a.active = len(a.sessions) - 1
 			n := len(a.sessions)
-			tt := ui.NewTester(a.View, 1280, 820)
+			tt := newTester(t, a.View, 1280, 820)
 			tt.SetScale(2)
 			tt.SetLocale(lang)
 			p.tt = tt
@@ -613,7 +613,7 @@ func TestHeaderOpensManager(t *testing.T) {
 // Import.
 func TestHeaderOpensManagerWithoutHosts(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	tt.Frame()

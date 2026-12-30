@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"finallyshell/internal/remotefs"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // linksSession is a connected session listing / with links in it, as a
@@ -44,7 +42,7 @@ func linksSession(a *App) *Session {
 func TestSymlinksInFilePanel(t *testing.T) {
 	a, p := testApp(t)
 	linksSession(a)
-	tt := ui.NewTester(a.View, 1280, 1000)
+	tt := newTester(t, a.View, 1280, 1000)
 	tt.SetScale(2)
 	p.tt = tt
 	tt.Frame()

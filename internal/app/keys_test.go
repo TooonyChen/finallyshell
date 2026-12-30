@@ -149,7 +149,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	s.setTerm(term)
 	term.Feed([]byte("[root@web-1 ~]# copy me"))
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	focus := func() {
 		tt.ClickAt(pt(760, 260)) // in the terminal
@@ -302,7 +302,7 @@ func TestReboundKeys(t *testing.T) {
 	defer term.Close()
 	s.setTerm(term)
 	term.Feed([]byte("[root@web-1 ~]# copy me"))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	focus := func() {
 		tt.ClickAt(pt(760, 260))
@@ -355,7 +355,7 @@ func TestReboundKeys(t *testing.T) {
 func TestSSHControlKeys(t *testing.T) {
 	a, p, s := connectTestServer(t)
 	defer a.CloseAll()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.ClickAt(pt(760, 260)) // in the terminal
 

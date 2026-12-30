@@ -49,7 +49,12 @@ type fakePlatform struct {
 func newFakePlatform(t *testing.T) *fakePlatform {
 	p := &fakePlatform{posts: make(chan func(), 1024), downloads: t.TempDir(), fakeSecrets: newFakeSecrets()}
 	i18n.SetLocaleFunc(func() string { return p.locale })
-	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	t.Cleanup(func() {
+		i18n.SetLocaleFunc(nil)
+		// A tester's language is the whole program's until the next one is
+		// made: leave the next test none.
+		ui.NewTester(func() {}, 1, 1).Close()
+	})
 	return p
 }
 
@@ -179,7 +184,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 		term.Feed([]byte("[root@web-1 ~]# ls\r\n\x1b[1;34mlogs\x1b[0m  \x1b[1;32mdeploy.sh\x1b[0m  中文文件名.txt\r\n[root@web-1 ~]# "))
 	}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"Sessions (3)", "web-1", "db-1", "IP 45.56.78.90", "Up 410 days", "java", "libacl.so.1", "Name", "Files", "Transfers"} {
@@ -212,7 +217,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 func TestConnectionManager(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	managerKey := a.shortcut(scManager)
 	tt.Key(managerKey.Mods, managerKey.Key) // with no hosts, on a new one
@@ -275,7 +280,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	s.files = fileState{}
 	s.files.init()
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openDir(s, remote)
 	a.changed()

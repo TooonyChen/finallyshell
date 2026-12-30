@@ -138,7 +138,7 @@ func TestConnectThroughJumpHost(t *testing.T) {
 	jump := startJumpSSH(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	j := &config.Host{ID: "j", Name: "jump-1", Addr: jump.host, Port: jump.port, User: "hop", Auth: config.AuthPassword}
 	h := &config.Host{ID: "t", Name: "app-1", Addr: target.host, Port: target.port, User: "u", Auth: config.AuthPassword,

@@ -61,7 +61,7 @@ func findTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester
 		"9:no hay here\r\n" +
 		"12:the NEEDLE again, and a third needle\r\n" +
 		"[root@web-1 ~]# "))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.ClickAt(pt(760, 260)) // in the terminal
 	conn.sent(t, term)

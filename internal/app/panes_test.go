@@ -116,7 +116,7 @@ func paneHost(t *testing.T, home string, mon bool) (*App, *fakePlatform, *Sessio
 	h := &config.Host{ID: "panes", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "root", Auth: config.AuthPassword, NoMonitor: !mon}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -627,7 +627,7 @@ func TestPanesScreenshots(t *testing.T) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		a, p, s, _, _ := paneHost(t, followHome(t), false)
 		// The menus drawn in the window, for the screenshot to show them.
-		tt := ui.NewTester(func() {
+		tt := newTester(t, func() {
 			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
 			a.View()

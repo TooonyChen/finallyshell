@@ -327,7 +327,7 @@ func TestSelectedConnectionsMenuScreenshots(t *testing.T) {
 					a.left.page = leftConnections
 					view = a.View
 				}
-				tt := ui.NewTester(func() {
+				tt := newTester(t, func() {
 					c := ui.Current()
 					c.SetMenuPresentation(ui.PopoverMenus)
 					view()

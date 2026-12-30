@@ -488,7 +488,7 @@ func TestImportedHostAsksPassword(t *testing.T) {
 		t.Fatalf("host %+v", h)
 	}
 
-	main := ui.NewTester(a.View, 1280, 820)
+	main := newTester(t, a.View, 1280, 820)
 	p.tt = main
 	a.connectFromManager(h)
 	a.changed()

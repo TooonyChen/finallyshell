@@ -150,7 +150,7 @@ func startApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, map[string]*config
 	a, p := testApp(t)
 	hosts := startHosts(a)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	tt.Frame()
@@ -500,7 +500,7 @@ func TestNewTabRows(t *testing.T) {
 func TestStartPageWithoutHosts(t *testing.T) {
 	a, p := testApp(t)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText(locales.NoHostsTitle()) || tt.HasText(locales.QuickConnect()) {
@@ -540,7 +540,7 @@ func clickStartManager(t *testing.T, a *App, tt *ui.Tester) {
 func TestStartPageWithoutHostsOpensManager(t *testing.T) {
 	a, p := testApp(t)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	clickStartManager(t, a, tt)
@@ -589,7 +589,7 @@ func TestStartPageShots(t *testing.T) {
 			e, ep := testApp(t)
 			ep.SetLocale(lang)
 			e.NewTab()
-			et := ui.NewTester(e.View, 1280, 820)
+			et := newTester(t, e.View, 1280, 820)
 			et.SetLocale(lang)
 			et.Frame()
 			saveShot(t, et, "start-empty-"+lang+".png")

@@ -43,7 +43,7 @@ func TestFileSortKeepsScrollOffset(t *testing.T) {
 	s := fileSortLongSession(a)
 	f := &s.files
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
 	if first, last := f.table.Rows.Visible(); first != 0 || last >= len(f.entries)-1 {
@@ -103,7 +103,7 @@ func TestFileSortInPanelViews(t *testing.T) {
 	f := &s.files
 	a.active = 0
 	a.bottomTab = tabFiles
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	inOrder := func(t *testing.T, w *ui.Tester, names ...string) {

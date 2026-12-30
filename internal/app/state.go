@@ -115,6 +115,15 @@ func (a *App) setting[T comparable](p *T) *ui.Signal[T] {
 	})
 }
 
+// showing makes view for the thing which returns, nil included, and makes
+// it anew as which returns another. The key of the DynamicOn is a struct
+// around the pointer: MyGo's tests and developer tools print a key, and of
+// a bare pointer all it points to, which goroutines may be changing.
+func (a *App) showing[T any](which func() *T, view func(v *T)) {
+	type key struct{ p *T }
+	ui.DynamicOn(a.live(func() key { return key{which()} }), func(k key) { view(k.p) })
+}
+
 // dialog shows view in a dialog over the window while get returns
 // something, given what it returned; close runs with it as the user
 // dismisses the dialog, with Escape or a press outside, and lets it go.

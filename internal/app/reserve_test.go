@@ -16,7 +16,7 @@ func TestReservedElements(t *testing.T) {
 		rows[i] = i
 	}
 	on := ui.NewSignal(false)
-	tt := ui.NewTester(func() {
+	tt := newTester(t, func() {
 		reserveElements()
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			ui.Show(on.Get, func() {

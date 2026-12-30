@@ -109,7 +109,7 @@ func splitApp(t *testing.T) (*App, *fakePlatform, *ui.Tester) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := newTester(t, a.View, winW, winH)
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt
@@ -578,7 +578,7 @@ func TestSSHResize(t *testing.T) {
 	h := &config.Host{ID: "test", Addr: hostname, Port: port, User: user, Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = pass
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := newTester(t, a.View, winW, winH)
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()

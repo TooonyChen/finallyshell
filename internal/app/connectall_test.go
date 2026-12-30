@@ -103,7 +103,7 @@ func TestConnectAllMenu(t *testing.T) {
 			managerHosts(a)
 			a.openManager()
 			w := p.windows[WindowManager]
-			tt := ui.NewTester(func() {
+			tt := newTester(t, func() {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				w.view()
@@ -143,7 +143,7 @@ func TestConnectAllAsks(t *testing.T) {
 				want = append(want, id)
 			}
 			unreachable(a)
-			mainWin := ui.NewTester(a.View, 1280, 820)
+			mainWin := newTester(t, a.View, 1280, 820)
 			p.tt = mainWin
 			a.openManager()
 			tt := p.show(t, WindowManager)

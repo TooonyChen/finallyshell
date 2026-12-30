@@ -42,7 +42,7 @@ func monitorPartsApp(t *testing.T, lang string) (*App, *ui.Tester, *Session) {
 	a.active = 0
 	// Menus in the window, so that their check boxes can be read, and
 	// the screenshots show them.
-	tt := ui.NewTester(func() {
+	tt := newTester(t, func() {
 		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
 		a.View()

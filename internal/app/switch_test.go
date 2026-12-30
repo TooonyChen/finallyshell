@@ -17,7 +17,7 @@ import (
 func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]color.RGBA) {
 	t.Helper()
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	shows := map[*Session]color.RGBA{}

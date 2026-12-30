@@ -25,7 +25,7 @@ func TestFilePathBar(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := func() { a.filePathBar(s) }
-	tt := ui.NewTester(view, 1000, 70)
+	tt := newTester(t, view, 1000, 70)
 	p.tt = tt
 	click := func(label string) {
 		t.Helper()

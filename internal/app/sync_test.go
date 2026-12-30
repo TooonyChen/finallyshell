@@ -14,8 +14,6 @@ import (
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // memRemote keeps the remote file in memory, as a WebDAV server would,
@@ -305,7 +303,7 @@ func TestSyncAutomatically(t *testing.T) {
 	one := newDevice(t, r)
 	one.a.settings.Sync.Auto = true
 	one.addHost("h1", "web")
-	tt := ui.NewTester(one.a.View, 1000, 700)
+	tt := newTester(t, one.a.View, 1000, 700)
 	one.p.tt = tt
 	tt.Frame()
 	one.p.until(t, "the first sync", func() bool { return r.writes() == 1 && !one.a.sync.running })

@@ -50,7 +50,7 @@ func TestSSH(t *testing.T) {
 	// Upload by dropping on the table, then download it back.
 	local := filepath.Join(t.TempDir(), "hello.txt")
 	os.WriteFile(local, []byte("hi from finallyshell"), 0o644)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	box, _ := tt.Find("Name")
 	if !tt.DropFiles(pt(box.X+40, box.Y+120), local) {
@@ -169,7 +169,7 @@ func TestSSHProcesses(t *testing.T) {
 	other := "sleep " + strconv.Itoa(900000+rand.IntN(90000))
 	s.term().Send([]byte("FS_PROCS_TEST=from-finallyshell " + args + " &\r" + other + " &\r"))
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	find := func(args string) (monitor.Process, bool) {
 		i := slices.IndexFunc(s.procs.list, func(pr monitor.Process) bool { return pr.Args == args })
@@ -317,7 +317,7 @@ func TestSSHNetwork(t *testing.T) {
 	py := `import socket, time; l = socket.socket(); l.bind(("127.0.0.1", ` + port + `)); l.listen(); c = socket.create_connection(("127.0.0.1", ` + port + `)); s, _ = l.accept(); time.sleep(60)`
 	s.term().Send([]byte("python3 -c '" + py + "' &\r"))
 	a.bottomTab = tabNetwork
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	title := "127.0.0.1:" + port
 	var row monitor.NetGroup

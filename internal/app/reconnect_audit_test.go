@@ -13,7 +13,6 @@ import (
 
 	"finallyshell/internal/config"
 	"finallyshell/internal/sshtest"
-	"github.com/egoist/mygo/ui"
 
 	"github.com/egoist/mygo/plugins/terminal"
 )
@@ -84,7 +83,7 @@ func TestAuditSSHReconnectStaleSFTPFailure(t *testing.T) {
 	h := &config.Host{ID: "stale-sftp", Name: "old", Addr: oldServer.Host, Port: oldServer.Port, User: "root", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()

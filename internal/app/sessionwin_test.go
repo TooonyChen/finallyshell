@@ -38,7 +38,7 @@ func TestMoveSessionToWindows(t *testing.T) {
 	srv := sshtest.Start(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	h := &config.Host{ID: "srv", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
@@ -220,7 +220,7 @@ func TestCloseSessionWindow(t *testing.T) {
 // window but the first, closing its last row closes the window too.
 func TestCloseLastSessionClosesWindow(t *testing.T) {
 	a, p, web, db, second := twoWindows(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	tt.Frame()
 	two := p.show(t, second.kind)
 	two.Frame()
@@ -427,7 +427,7 @@ func TestSessionWindowScreenshots(t *testing.T) {
 			saveShot(t, two, "session-window-second-"+lang+".png")
 
 			// The menu, drawn in the window as a popover.
-			mt := ui.NewTester(func() {
+			mt := newTester(t, func() {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				a.View()

@@ -25,7 +25,7 @@ func dragApp(t *testing.T, placed bool, names ...string) (*App, *fakePlatform, *
 	if placed {
 		p.place(WindowMain, ui.Rect{X: 100, Y: 100, W: 1280, H: 820})
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt

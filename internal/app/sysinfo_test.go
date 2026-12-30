@@ -77,7 +77,7 @@ func clickButton(t *testing.T, tt *ui.Tester, name string) {
 
 func TestSidePanelSkeleton(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"IP -", "Up -", "Load -", "0%", locales.SystemInfo(), locales.DiskPath()} {
@@ -114,7 +114,7 @@ func TestSysInfoPopover(t *testing.T) {
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 
@@ -188,7 +188,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 
@@ -255,7 +255,7 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	s.stats = monitor.Stats{}
 	a.active = 0
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"IP 45.56.78.90", locales.MonitorOff(), "Up -", "Load -"} {

@@ -117,7 +117,7 @@ func savedHosts(a *App) *[]byte {
 func TestEditorNewFromManager(t *testing.T) {
 	a, p := testApp(t)
 	saved := savedHosts(a)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	// With no hosts, the manager opens on a new one.
 	managerKey := a.shortcut(scManager)
@@ -223,7 +223,7 @@ func TestEditorEditKeepsFields(t *testing.T) {
 	a.hosts.Add(&h)
 	a.passwords["h1"] = "phrase"
 	a.proxySecrets()["proxy/h1"] = "pp"
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	a.openManager()
 	if a.windowOpen(WindowEditor) {
@@ -789,7 +789,7 @@ func TestKeySequences(t *testing.T) {
 				t.Skip("no terminal:", err)
 			}
 			defer term.Close()
-			tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, 400, 200)
+			tt := newTester(t, func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, 400, 200)
 			tt.Frame()
 			for _, k := range tc.keys {
 				tt.Key(k.mods, k.key)

@@ -305,11 +305,11 @@ func (a *App) paneArea(s *Session) {
 	})
 	ui.Show(a.live(func() bool { return !s.split() || t.zoomed }), func() {
 		a.terminalBackdrop(0).Style(style.Grow(1), style.Padding(4, 0, 0, 6)).Children(func() {
-			ui.DynamicOn(a.live(func() *pane { return t.focus }), func(p *pane) { a.paneTerminal(s, p, nil) })
+			a.showing(func() *pane { return t.focus }, func(p *pane) { a.paneTerminal(s, p, nil) })
 		})
 	}, func() {
 		ui.Themed(a.dividerTheme()).Style(style.Grow(1), style.Background(style.Transparent)).Children(func() {
-			ui.DynamicOn(a.live(func() *paneNode { return t.root }), func(n *paneNode) { a.paneNode(s, n) })
+			a.showing(func() *paneNode { return t.root }, func(n *paneNode) { a.paneNode(s, n) })
 		})
 	})
 }
@@ -687,7 +687,7 @@ func (a *App) paneTerminal(s *Session, p *pane, onMove func(view ui.Element, x, 
 		return
 	}
 	// Reconnecting puts another terminal in the pane.
-	ui.DynamicOn(a.live(func() *terminal.Terminal { return p.term }), func(term *terminal.Terminal) {
+	a.showing(func() *terminal.Terminal { return p.term }, func(term *terminal.Terminal) {
 		if term == nil {
 			return
 		}

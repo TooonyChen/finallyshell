@@ -23,7 +23,7 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 	for i, name := range []string{"alpha", "bravo", "charlie"} {
 		coloredSession(t, a, name, i)
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	shows := map[string]color.RGBA{}
 	for i, s := range a.sessions {
@@ -172,7 +172,7 @@ func TestConfirmCloseSSHSession(t *testing.T) {
 			a.active = 0
 			a.settings.NoConfirmClose = true
 			a.settings.ConfirmCloseSession = true
-			tt := ui.NewTester(a.View, 1280, 820)
+			tt := newTester(t, a.View, 1280, 820)
 			p.tt = tt
 			closeWith[how](t, a, tt, 0)
 			p.until(t, "the canceled close", func() bool { return !a.askingCloseSession })

@@ -445,7 +445,7 @@ func TestCmdEditorSearchPlaceholder(t *testing.T) {
 			}
 			// Its text in the field's room, at the default sizes.
 			var w float32
-			ui.NewTester(func() {
+			newTester(t, func() {
 				w = ui.ShapeText(f.Placeholder, style.Of(), 0).Width
 			}, 100, 100).Frame()
 			if w == 0 || w > f.Bounds.W {
@@ -745,7 +745,7 @@ func TestCmdEditorShots(t *testing.T) {
 			p.SetLocale(lang)
 			demoQuick(a, lang != "en")
 			a.active, a.bottomTab = 0, tabCommands
-			tt := ui.NewTester(func() {
+			tt := newTester(t, func() {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				a.View()

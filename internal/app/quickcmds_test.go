@@ -549,7 +549,7 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
 		demoQuick(a, lang != "en")
-		tt := ui.NewTester(func() {
+		tt := newTester(t, func() {
 			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
 			a.View()
@@ -651,7 +651,7 @@ func TestSSHQuickCommands(t *testing.T) {
 	q := config.NewQuickCommands()
 	q.AddCommand(&config.QuickCommand{Name: "Go and write", Text: "cd /usr/share\npwd > " + out, Enter: true}, "")
 	a.quickUI.store = q
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	quickTab(t, tt)
 	if err := tt.Click("Go and write"); err != nil {

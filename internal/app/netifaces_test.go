@@ -7,8 +7,6 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/internal/monitor"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // demoIfaces gives s's stats several interfaces, eth0 the busiest.
@@ -36,7 +34,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	demoIfaces(s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText("eth0") {

@@ -58,7 +58,7 @@ func readmeApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, *Ses
 	s.setTerm(term)
 	term.Feed([]byte(readmeTerminal))
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	tt.SetScale(2)
 	tt.SetLocale(lang)
 	p.tt = tt
@@ -190,7 +190,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				a.NewTab()
 				a.sessions[1], a.sessions[2] = a.sessions[2], a.sessions[1] // the new tab second
 				a.active = 1
-				tt := ui.NewTester(a.View, 1280, 820)
+				tt := newTester(t, a.View, 1280, 820)
 				tt.SetScale(2)
 				tt.SetLocale(lang)
 				p.tt = tt

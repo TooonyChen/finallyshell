@@ -197,7 +197,7 @@ func TestFileSortAuditReorderedHeader(t *testing.T) {
 	s := fileSortSession(a)
 	a.active = 0
 	p.SetLocale("en")
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
 	tt.ClickAt(pt(rowCenter(t, tt, "alpha.log")))

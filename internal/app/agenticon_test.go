@@ -248,7 +248,7 @@ func TestAgentIconRows(t *testing.T) {
 	a, p := testApp(t)
 	s := demoSession(a, "web-1", "10.0.0.7")
 	s.pane().shell.agent = &monitor.Agents[0]
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openPanelWindow(s, tabFiles)
 	// The panel row first, so that a logo it showed would be the first.
@@ -302,7 +302,7 @@ func TestAgentIconScreenshots(t *testing.T) {
 				}
 			}
 			a.active = 0
-			tt := ui.NewTester(a.View, 1280, 820)
+			tt := newTester(t, a.View, 1280, 820)
 			tt.SetScale(2)
 			tt.SetLocale(lang)
 			tt.SetDark(dark)

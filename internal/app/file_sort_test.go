@@ -104,7 +104,7 @@ func TestFileTableSortHeaders(t *testing.T) {
 	a, p := testApp(t)
 	s := fileSortSession(a)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	for _, language := range []string{"en", "zh-Hans"} {
 		p.SetLocale(language)
@@ -180,7 +180,7 @@ func TestFileSortTypeLanguageChange(t *testing.T) {
 	s.files.chosen.Add("plain")
 	a.active = 0
 	p.SetLocale("en")
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
 	if got := fileSortNames(&s.files); !slices.Equal(got, []string{"missing", "plain", "linked", "archive.zip"}) {
@@ -260,7 +260,7 @@ func TestFileSortSessionIsolation(t *testing.T) {
 	a, p := testApp(t)
 	first, second := fileSortSession(a), fileSortSession(a)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
 	if err := tt.Click(locales.ColName()); err != nil {

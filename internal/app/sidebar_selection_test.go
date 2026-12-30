@@ -29,7 +29,7 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					if lang == "zh-Hans" {
 						label = "其他输入框"
 					}
-					tt := ui.NewTester(func() {
+					tt := newTester(t, func() {
 						useTheme()
 						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
 							ui.Column().Style(s.Width(320), s.NoShrink(true)).Children(func() { a.sessionPanel() })

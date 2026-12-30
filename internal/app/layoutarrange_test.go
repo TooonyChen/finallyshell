@@ -45,7 +45,7 @@ func arrangeApp(t *testing.T, l arrangement) (*App, *fakePlatform, *ui.Tester) {
 	demoSession(a, "web-1", "45.56.78.90")
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := newTester(t, a.View, winW, winH)
 	p.tt = tt
 	tt.Frame()
 	useArrangement(a, tt, l)
@@ -321,7 +321,7 @@ func testAtLeastSize(t *testing.T, lang string) {
 	demoSession(a, "web-1", "45.56.78.90")
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
-	tt := ui.NewTester(a.View, minWindowW, minWindowH)
+	tt := newTester(t, a.View, minWindowW, minWindowH)
 	tt.SetLocale(lang)
 	p.tt = tt
 	a.sideWidth, a.rightWidth = 400, 700 // wider than the window allows
@@ -492,7 +492,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 		a.saveHosts = func(*config.Store) error { return nil }
 		demoSession(a, "web-1", "45.56.78.90")
 		a.active = 0
-		tt := ui.NewTester(a.View, winW, winH)
+		tt := newTester(t, a.View, winW, winH)
 		p.tt = tt
 		check(t, a, tt)
 	})

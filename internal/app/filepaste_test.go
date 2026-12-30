@@ -51,7 +51,7 @@ func TestPasteUploadFocus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	paste := func() { tt.Key(ui.Cmd, ui.KeyV) }
 	box, ok := tt.Find(locales.ColName())

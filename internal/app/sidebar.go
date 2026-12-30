@@ -20,13 +20,13 @@ import (
 // line says what it is.
 func (a *App) monitorPanel() {
 	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).ContextMenu(a.monitorMenu).Children(func() {
-		ui.DynamicOn(a.live(func() *Session {
+		a.showing(func() *Session {
 			s := a.connSession()
 			if s != nil && s.isNewTab() {
 				return nil
 			}
 			return s
-		}), func(s *Session) {
+		}, func(s *Session) {
 			if s.isLocal() {
 				localMonitor()
 				return

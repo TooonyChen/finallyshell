@@ -527,12 +527,12 @@ func (a *App) editorQuestions() {
 		}}, ui.AlertButton{Label: locales.Cancel()}, ui.AlertButton{Label: locales.SaveAll(), OnClick: a.saveAllAndClose})
 	})
 
-	ui.DynamicOn(a.live(func() *editTab {
+	a.showing(func() *editTab {
 		if i := slices.IndexFunc(fe.tabs, func(t *editTab) bool { return t.conflict }); i >= 0 {
 			return fe.tabs[i]
 		}
 		return nil
-	}), func(t *editTab) {
+	}, func(t *editTab) {
 		if t == nil {
 			return
 		}

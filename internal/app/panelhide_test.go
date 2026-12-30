@@ -213,7 +213,7 @@ func TestBottomPanelHiddenRestored(t *testing.T) {
 	if !b.bottomHidden {
 		t.Error("not read back")
 	}
-	tt := ui.NewTester(b.View, 1280, 820)
+	tt := newTester(t, b.View, 1280, 820)
 	tt.Frame()
 	if y := panelTabsY(t, tt); y < 780 {
 		t.Errorf("collapsed tab row at %v", y)

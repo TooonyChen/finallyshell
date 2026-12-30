@@ -169,7 +169,7 @@ func TestTerminalSchemesAcrossPanesAndWindows(t *testing.T) {
 	w := a.openMainWindow(a.wins[0])
 	a.sessions, a.active = a.sessions[:1], 0
 	w.sessions, w.active = []*Session{other}, 0
-	main := ui.NewTester(a.View, 1280, 820)
+	main := newTester(t, a.View, 1280, 820)
 	detached := ui.NewTesterWith(a.viewOf(w), 1280, 820, ui.TesterOptions{Dark: true})
 	a.changeTerminalSettings(func() {
 		a.settings.TermFollowAppearance, a.settings.TermDarkTheme = true, "Nord"
@@ -233,7 +233,7 @@ func TestTerminalFollowsWindowAppearance(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	conn := lookTerminal(t, a, s)
 	view := func(term *terminal.Terminal) *ui.Tester {
-		return ui.NewTester(func() {
+		return newTester(t, func() {
 			useTheme()
 			a.terminalBackdrop(0).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)) })
 		}, 600, 300)

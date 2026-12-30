@@ -82,7 +82,7 @@ func TestQuickCommandsNamesOnlyNarrow(t *testing.T) {
 	cmds := fitDemo(a, true)
 	a.settings.QuickCommandNamesOnly = true
 	var tt *ui.Tester
-	tt = ui.NewTester(func() { a.quickButtons(a.quick(), nil, func() bool { return false }) }, 300, 700)
+	tt = newTester(t, func() { a.quickButtons(a.quick(), nil, func() bool { return false }) }, 300, 700)
 	for range 3 {
 		tt.Frame()
 	}
@@ -109,7 +109,7 @@ func TestQuickCommandsNamesOnlySaveFailure(t *testing.T) {
 			}
 			saveErr := errors.New("settings are read-only")
 			a.saveSettings = func(config.Settings) error { return saveErr }
-			tt := ui.NewTester(a.quickPanel, 800, 320)
+			tt := newTester(t, a.quickPanel, 800, 320)
 			if err := tt.Click(locales.QuickNamesOnly()); err != nil {
 				t.Fatal(err)
 			}

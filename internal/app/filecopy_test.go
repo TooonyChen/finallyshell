@@ -136,7 +136,7 @@ func TestRemoteClipboardCopyTerminalFocus(t *testing.T) {
 	s.files.cwd = filepath.ToSlash(t.TempDir())
 	s.files.pathEdit = s.files.cwd
 	s.sftp = localSFTP(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 
 	const name = "ld-2.12.so"
@@ -174,7 +174,7 @@ func TestRemoteClipboardCopyMenuShots(t *testing.T) {
 	a, p, _, s, _ := newSearchFixture(t)
 	s.files.pathEdit = "/srv/example"
 	s.files.tree.Open.Delete("/")
-	tt := ui.NewTester(func() {
+	tt := newTester(t, func() {
 		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
 		a.View()
@@ -239,7 +239,7 @@ func TestRemoteClipboardCopyFailureAndCancellation(t *testing.T) {
 
 func TestRemoteClipboardCopyLatestRequestWins(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	stage := func(name string) (*transferJob, []string) {

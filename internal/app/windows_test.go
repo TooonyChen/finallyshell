@@ -127,7 +127,7 @@ func (p *fakePlatform) show(t *testing.T, kind WindowKind) *ui.Tester {
 		t.Fatalf("no %s window open", kind)
 	}
 	if w.tt == nil {
-		w.tt = ui.NewTester(w.view, float32(w.spec.Width), float32(w.spec.Height))
+		w.tt = newTester(t, w.view, float32(w.spec.Width), float32(w.spec.Height))
 		w.tt.SetScale(2)
 		w.tt.SetLocale(p.locale)
 	}
@@ -265,7 +265,7 @@ func TestOptionsWindowChangesLanguage(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	mainWin.SetScale(2)
 	p.tt = mainWin
 	if err := mainWin.Click(locales.Options()); err != nil {

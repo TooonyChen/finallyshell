@@ -221,7 +221,7 @@ func TestFileDeleteShortcutHint(t *testing.T) {
 	for _, fast := range []bool{false, true} {
 		a.settings.SFTPQuickDelete = fast
 		// Draw the same menu in the headless window to inspect its key hint.
-		tt := ui.NewTester(func() {
+		tt := newTester(t, func() {
 			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
 			ui.Text("app.yaml").ContextMenu(func(m *ui.Menu) {

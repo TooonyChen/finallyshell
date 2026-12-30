@@ -56,6 +56,13 @@ func (f *fakeNetwork) list(ctx context.Context, client *ssh.Client, l *monitor.N
 	return monitor.NetSnapshot{Groups: monitor.GroupSockets(socks), Sockets: len(socks), Unknown: unknown}, nil
 }
 
+// traced returns the traces asked for so far.
+func (f *fakeNetwork) traced() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.traces)
+}
+
 func (f *fakeNetwork) trace(ctx context.Context, client *ssh.Client, target, lang string, update func(monitor.TraceResult)) monitor.TraceResult {
 	f.mu.Lock()
 	f.traces = append(f.traces, target+" "+lang)
@@ -198,7 +205,7 @@ func networkApp(t *testing.T) (*App, *fakePlatform, *Session, *fakeNetwork, *fak
 	a.geo.online = &geo.Online{IPAPI: srv.URL + "/batch", IPSB: srv.URL + "/geoip/"}
 	a.bottomTab = tabNetwork
 	a.terminalPct = 28
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	p.until(t, "the sockets", func() bool { return s.net.loaded })
@@ -604,7 +611,7 @@ func TestNetworkTrace(t *testing.T) {
 	p.until(t, "the route in Chinese", func() bool { return tt.HasText("dns.google") && !tr.running })
 	saveShot(t, tt, "network-trace-zh.png")
 	a.setLanguage("en")
-	if got := f.traces; !slices.Equal(got, []string{"8.8.8.8 en", "8.8.8.8 cn"}) {
+	if got := f.traced(); !slices.Equal(got, []string{"8.8.8.8 en", "8.8.8.8 cn"}) {
 		t.Errorf("traces %v", got)
 	}
 	if text := a.traceText(s.net.tabs[s.net.tab].trace); !strings.Contains(text, "5\t8.8.8.8\t43.97 ms\t美国 Google\t15169\tdns.google") {
@@ -664,17 +671,17 @@ func TestNetworkTrace(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	p.until(t, "the typed trace", func() bool { return len(f.traces) == 5 })
-	if a.network.dlg != nil || f.traces[4] != "example.com en" {
-		t.Errorf("traces %v", f.traces)
+	p.until(t, "the typed trace", func() bool { return len(f.traced()) == 5 })
+	if a.network.dlg != nil || f.traced()[4] != "example.com en" {
+		t.Errorf("traces %v", f.traced())
 	}
 	// A host whose server monitor is off opens no exec channel for it.
 	s.Host.NoMonitor = true
 	a.startTrace(s, "8.8.8.8")
 	a.changed()
 	tt.Frame()
-	if len(f.traces) != 5 || !tt.HasText(locales.MonitorOff()) || tt.HasText(locales.TraceRouteTo()) {
-		t.Errorf("traced with the monitor off: %v", f.traces)
+	if len(f.traced()) != 5 || !tt.HasText(locales.MonitorOff()) || tt.HasText(locales.TraceRouteTo()) {
+		t.Errorf("traced with the monitor off: %v", f.traced())
 	}
 	s.Host.NoMonitor = false
 

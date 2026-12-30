@@ -121,7 +121,7 @@ func waitIconTheme(t *testing.T, a *App, p *fakePlatform, tt *ui.Tester) {
 func TestFileIconsInFilePanel(t *testing.T) {
 	a, p := testApp(t)
 	iconsSession(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	waitIconTheme(t, a, p, tt)

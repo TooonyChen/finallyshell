@@ -20,7 +20,7 @@ func layoutPageApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, 
 	demoSession(a, "web-1", "45.56.78.90")
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
-	main := ui.NewTester(a.View, winW, winH)
+	main := newTester(t, a.View, winW, winH)
 	main.SetLocale(lang)
 	p.tt = main
 	main.Frame()

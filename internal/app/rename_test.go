@@ -308,7 +308,7 @@ func TestRenameSessionScreenshots(t *testing.T) {
 	a, p := testApp(t)
 	web := coloredSession(t, a, "web-1", 0)
 	coloredSession(t, a, "db-1", 1)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
@@ -347,7 +347,7 @@ func TestRenameSessionReconnect(t *testing.T) {
 	a.saveHosts = config.SaveHosts // to the test's FINALLYSHELL_DIR
 	h := &config.Host{ID: "srv", Name: "server1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	s := connectFake(t, a, p, h)

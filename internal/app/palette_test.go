@@ -104,7 +104,7 @@ func TestDarkAppearance(t *testing.T) {
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	var code *editor.Theme // the code editors'
-	tt := ui.NewTester(func() {
+	tt := newTester(t, func() {
 		a.View()
 		ui.Watch(codeTheme, func(t, _ *editor.Theme) { code = t })
 	}, 1280, 820)
@@ -159,7 +159,7 @@ func TestDarkAppearance(t *testing.T) {
 func TestFileIconsFollowAppearance(t *testing.T) {
 	a, p := testApp(t)
 	iconsSession(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	waitIconTheme(t, a, p, tt)

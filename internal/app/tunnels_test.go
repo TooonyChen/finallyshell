@@ -14,8 +14,6 @@ import (
 	"finallyshell/internal/sshtest"
 	"finallyshell/internal/sshx"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // echoServer listens on the loopback and sends back what it reads.
@@ -138,7 +136,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 	a, p := testApp(t)
 	h := tunnelHost(srv, echo, taken, ports)
 	a.hosts.Add(h)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.bottomTab = 2
 	a.changed()
@@ -308,7 +306,7 @@ func TestTunnelPanelEmpty(t *testing.T) {
 	s := demoSession(a, "web-1", "203.0.113.10")
 	a.active = 0
 	a.bottomTab = 2
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText(locales.TunnelsOffline()) {
@@ -346,7 +344,7 @@ func TestSSHTunnels(t *testing.T) {
 		{Kind: config.TunnelLocal, ListenPort: taken, TargetHost: "127.0.0.1", TargetPort: echo},
 		{Kind: config.TunnelRemote, ListenPort: taken, TargetHost: "127.0.0.1", TargetPort: echo},
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.bottomTab = 2
 	for round := range 2 { // as it connects, and again after disconnecting

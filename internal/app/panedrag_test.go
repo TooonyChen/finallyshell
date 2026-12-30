@@ -380,7 +380,7 @@ func TestMovedPaneFollowsItsShell(t *testing.T) {
 func TestDragPaneScreenshots(t *testing.T) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		a, p, s, _, _ := paneHost(t, followHome(t), false)
-		tt := ui.NewTester(a.View, 1280, 820)
+		tt := newTester(t, a.View, 1280, 820)
 		p.tt = tt
 		tt.SetScale(2)
 		p.SetLocale(lang)

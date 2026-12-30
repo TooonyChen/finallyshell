@@ -205,7 +205,7 @@ func TestCloseAllConfirm(t *testing.T) {
 		a.NewTab()
 		a.active = 0
 		a.openPanelWindow(web, tabFiles)
-		tt := ui.NewTester(a.View, 1280, 820)
+		tt := newTester(t, a.View, 1280, 820)
 		p.tt = tt
 		tt.Frame()
 		return a, p, tt, []*Session{web, db, connecting}
@@ -281,7 +281,7 @@ func TestCloseAllShots(t *testing.T) {
 			coloredSession(t, a, "db-1", 2)
 			a.NewTab()
 			a.active = 0
-			tt := ui.NewTester(func() { c := ui.Current(); c.SetMenuPresentation(ui.PopoverMenus); a.View() }, 1280, 820)
+			tt := newTester(t, func() { c := ui.Current(); c.SetMenuPresentation(ui.PopoverMenus); a.View() }, 1280, 820)
 			tt.SetLocale(lang)
 			p.tt = tt
 			tt.Frame()

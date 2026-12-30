@@ -35,7 +35,7 @@ func archiveFixture(t *testing.T) (*App, *fakePlatform, *Session, string, *ui.Te
 	s.sftp = localSFTP(t)
 	s.files = fileState{}
 	s.files.init()
-	tt := ui.NewTester(func() {
+	tt := newTester(t, func() {
 		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
 		a.View()
@@ -304,7 +304,7 @@ func TestArchiveTransfersTab(t *testing.T) {
 	a.bottomTab = 1
 	a.terminalPct = 45 // room for all the rows
 	demoArchiveTransfers(a, s)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	tt.Frame()

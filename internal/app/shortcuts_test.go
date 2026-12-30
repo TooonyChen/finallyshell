@@ -419,7 +419,7 @@ func TestReconnectKey(t *testing.T) {
 	s := newSession(h)
 	a.sessions, a.active = []*Session{s}, 0
 	s.status, s.err = statusClosed, errConnectionLost
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	tt.ClickAt(pt(760, 260)) // in the terminal area
