@@ -124,7 +124,10 @@ func TestFilePathBar(t *testing.T) {
 		t.Fatalf("invalid path left editing=%v, directory=%q", s.files.pathEditing, s.files.cwd)
 	}
 
-	tt.Resize(220, 70)
+	// Narrow for the crumbs, which follow the width a frame later, and tall
+	// for the menu, which shows inside the window.
+	tt.Resize(220, 300)
+	tt.Frame()
 	click(locales.MoreParentFolders())
 	if err := chooseItem(tt, path.Base(home)); err != nil {
 		t.Fatalf("hidden ancestor: %v, menu %q", err, menuOf(tt))

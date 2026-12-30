@@ -431,6 +431,7 @@ func TestImportChooseFolder(t *testing.T) {
 func TestImportChooserFails(t *testing.T) {
 	a, p := testApp(t)
 	findFinalShell(a, func() string { return "" })
+	addListSource(a)
 	p.failPicks(errors.New("no portal"))
 	_, tt := openImport(t, a, p)
 	if !tt.HasText(locales.ImportReadFailed("no portal")) || a.imp.path != "" {
@@ -448,7 +449,6 @@ func TestImportChooserFails(t *testing.T) {
 	}
 
 	// A file source too, after a canceled source switch.
-	addListSource(a)
 	p.failPicks(errors.New("no portal"))
 	choose(t, tt, locales.ImportFrom(), "Server list")
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })

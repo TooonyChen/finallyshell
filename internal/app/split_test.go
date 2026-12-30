@@ -258,6 +258,8 @@ func TestDraggingDividersResizesTerminal(t *testing.T) {
 	// and returns it.
 	told := func(what string) (cols, rows int) {
 		t.Helper()
+		tt.Frame()
+		tt.Frame() // a terminal takes the size the frame before laid out
 		cols, rows = term.Size()
 		until(t, tt, what+" told to the connection", func() bool {
 			c, r, ok := conn.last()

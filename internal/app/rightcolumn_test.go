@@ -311,6 +311,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 		b.rightWidth = width
 		b.setPanelOnRight(true)
 		b.openNetTab(ns, netGroup(t, ns, "0.0.0.0:80"))
+		b.changed()
 		nt.Frame()
 		nt.Frame()
 		saveShot(t, nt, fmt.Sprintf("panel-right-network-%v-en.png", width))
@@ -347,6 +348,8 @@ func TestPanelTabsWheel(t *testing.T) {
 		if !ok {
 			t.Fatalf("no Commands tab; texts %q", tt.Texts())
 		}
+		// Find tells the whole tab, though the row cuts it at the buttons.
+		r.W = min(r.W, hide.X-r.X)
 		return r
 	}
 	// The label's width, all of it in view at the bottom.
@@ -366,7 +369,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	// Far enough for the last tab whatever the font: the row's two more
 	// buttons leave the tabs less room.
 	y := hide.Y + hide.H/2
-	tt.Wheel(pt(files.X+files.W/2, y), 0, 360/40, false, 0)
+	tt.Wheel(pt(files.X+files.W/2, y), 0, 360, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r := last(); !near(r.W, full) || r.X+r.W > hide.X {
@@ -377,7 +380,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	}
 	saveShot(t, tt, "panel-right-tabs-wheeled-en.png")
 
-	tt.Wheel(pt(files.X+files.W/2, y), 0, -360/40, false, 0)
+	tt.Wheel(pt(files.X+files.W/2, y), 0, -360, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {
@@ -385,7 +388,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	}
 
 	// Over the terminal, the wheel leaves the tabs alone.
-	tt.Wheel(pt(termSpotX, termSpotY), 0, 120/40, false, 0)
+	tt.Wheel(pt(termSpotX, termSpotY), 0, 120, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {

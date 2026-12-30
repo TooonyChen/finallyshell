@@ -130,6 +130,16 @@ func (a *App) dialog[T comparable](get func() T, close func(v T), view func(v T,
 // repaint has el paint again as the state changes, for one drawn from it.
 func (a *App) repaint(el ui.Element) { a.follow(el.Repaint) }
 
+// focusNext gives el the keyboard once what is going on is done: a dialog
+// about to close holds the keyboard until it has.
+func focusNext(el ui.Element) {
+	ui.Current().After(0, func() {
+		if el.Valid() {
+			el.Focus()
+		}
+	})
+}
+
 // outside runs fn with the first main window in use and no panel window
 // view being made, as for work that comes from outside a view.
 func (a *App) outside(fn func()) {

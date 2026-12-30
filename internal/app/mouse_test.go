@@ -180,8 +180,8 @@ func TestMousePageNamesCmdOnMac(t *testing.T) {
 		t.Errorf("texts %q", tt.Texts())
 	}
 	mouseGOOS = "windows"
-	a.changed()
-	tt.Frame()
+	a.closeWindow(WindowOptions)
+	tt = openMousePage(t, a, p)
 	if !tt.HasText("Ctrl+click opens links") || !tt.HasText(locales.OptionWheelLinesWindows()) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -322,7 +322,7 @@ func TestWheelLines(t *testing.T) {
 	for _, tc := range []struct{ lines, want int }{{0, 3}, {10, 10}, {1, 1}} {
 		a.changeTerminalSettings(func() { a.settings.WheelLines = tc.lines })
 		a.changed()
-		tt.Wheel(pt(200, 100), 0, -notch/40, false, 0)
+		tt.Wheel(pt(200, 100), 0, -notch, false, 0)
 		tt.Advance(time.Second) // the rows glide
 		tt.Frame()
 		at -= tc.want

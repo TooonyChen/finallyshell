@@ -129,7 +129,7 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	if menu := tableMenu(t, tt, "app.yaml"); !slices.Contains(menu, locales.Delete()) || slices.Contains(menu, locales.SftpQuickDelete()) {
 		t.Fatalf("expected a Delete submenu without a top-level Fast Delete item: %q", menu)
 	}
-	if tt.HasText(locales.Delete()) {
+	if tt.SystemMenu() == nil {
 		t.Fatal("the file table drew the context menu inside the window")
 	}
 	if err := chooseItem(tt, locales.Delete(), locales.SftpQuickDelete()); err != nil {
@@ -476,7 +476,7 @@ func TestFileOpsInTree(t *testing.T) {
 	f.showInTree(t, dir)
 	a.changed()
 	tt.RightClickAt(pt(treeRowCenter(t, tt, dir)))
-	if tt.HasText(locales.Delete()) {
+	if tt.SystemMenu() == nil {
 		t.Fatal("the folder tree drew the context menu inside the window")
 	}
 	if err := chooseItem(tt, locales.Delete(), locales.SftpQuickDelete()); err != nil {

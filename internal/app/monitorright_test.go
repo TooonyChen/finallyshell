@@ -141,6 +141,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	a.setPanelOnRight(true)
 	a.changed()
 	tt.Frame()
+	tt.Frame() // a terminal takes the size the frame before laid out
 	cols0, rows0 := web.term().Size()
 	left := winW - a.rightWidth
 	ip, files := find(t, tt, webIP), find(t, tt, locales.TabFiles())

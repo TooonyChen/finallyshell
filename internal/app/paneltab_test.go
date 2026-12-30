@@ -302,6 +302,9 @@ func TestPanelWindow(t *testing.T) {
 	if web.procs.poll.run == nil {
 		t.Fatal("no poll in the window")
 	}
+	// The main window's panel comes back at once: on Processes it would go
+	// on with the poll.
+	a.bottomTab = tabFiles
 	if !p.userClose(kind) {
 		t.Fatal("the window did not close")
 	}

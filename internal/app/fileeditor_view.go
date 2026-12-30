@@ -77,7 +77,7 @@ func (a *App) editorText(code *editor.State) {
 	a.follow(func() {
 		if fe.refocus {
 			fe.refocus = false
-			el.Focus()
+			focusNext(el)
 		}
 	})
 }

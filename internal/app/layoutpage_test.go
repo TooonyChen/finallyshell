@@ -283,7 +283,7 @@ func TestLayoutSelectEveryArrangement(t *testing.T) {
 		for _, s := range allSlots {
 			if _, ok := opt.AccessByRole(ui.RoleMenuItemRadio, slotName(s)); ok {
 				listed = append(listed, slotName(s))
-			} else if _, ok := opt.AccessByRole(ui.RoleOption, slotName(s)); ok {
+			} else if _, ok := opt.AccessByRole(ui.RoleListItem, slotName(s)); ok {
 				listed = append(listed, slotName(s))
 			}
 		}
@@ -324,7 +324,7 @@ func chooseOption(t *testing.T, tt *ui.Tester, label, option string) {
 	}
 	tt.ClickAt(pt(center(sel.Bounds)))
 	tt.Frame()
-	for _, role := range []ui.AccessRole{ui.RoleOption, ui.RoleMenuItemRadio, ui.RoleMenuItem} {
+	for _, role := range []ui.AccessRole{ui.RoleListItem, ui.RoleMenuItemRadio, ui.RoleMenuItem} {
 		if r, ok := tt.AccessByRole(role, option); ok {
 			tt.ClickAt(pt(center(r.Bounds)))
 			tt.Frame()
