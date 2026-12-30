@@ -137,7 +137,7 @@ func (a *App) tunnelsPage(ed *connEditor) {
 				}
 			}).Label(locales.TunnelStartWithSession())
 		}
-	}).Select(chosen).RowLabel(func(row int) string { return tunnelKindLabel(tunnel(row).Kind) + " " + tunnel(row).ListenAddr() }).
+	}).RowHeight(0).Select(chosen).RowLabel(func(row int) string { return tunnelKindLabel(tunnel(row).Kind) + " " + tunnel(row).ListenAddr() }).
 		OnActivate(a.onWith(te.open)).
 		Style(style.Height(220), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6)).Children(func() {
 		ui.Show(a.live(func() bool { return count() == 0 }), func() {
@@ -154,7 +154,10 @@ func (a *App) tunnelsPage(ed *connEditor) {
 		}))
 	})
 	widgets.Muted(locales.TerminalNextConnect()).Style(style.FontSize(12))
-	ui.Dialog(a.bound(&te.dialog), func(ui.Element) { a.tunnelDialog(te) })
+	ui.Dialog(a.bound(&te.dialog), func(panel ui.Element) {
+		dialogWidth(panel)
+		a.tunnelDialog(te)
+	})
 }
 
 // open shows the dialog for the tunnel in row, or a new one for -1.

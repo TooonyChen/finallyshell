@@ -179,7 +179,7 @@ func (a *App) tunnelPanel() {
 		})
 		t := ui.Table(a.live(func() []*tunnelRun { return slices.Clone(ts.runs) }), func(run *tunnelRun) *tunnelRun { return run }, tunnelStatusColumns(), func(run *tunnelRun, col int) {
 			a.tunnelCell(s, run, col, connected)
-		}).RowLabel(func(run *tunnelRun) string { return tunnelKindLabel(run.spec.Kind) + " " + run.spec.ListenAddr() }).
+		}).RowHeight(0).RowLabel(func(run *tunnelRun) string { return tunnelKindLabel(run.spec.Kind) + " " + run.spec.ListenAddr() }).
 			Style(style.Grow(1))
 		keepTable(&ts.place, t)
 	})

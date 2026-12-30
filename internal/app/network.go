@@ -403,7 +403,7 @@ func (a *App) netList(s *Session) {
 	})
 	t := ui.Table(lines, func(l netLine) string { return l.key }, netColumns(), func(l netLine, col int) {
 		ui.Text(l.cells[col]).Style(style.SingleLine(true))
-	}).Select(a.bound(&ns.key)).Sort(a.bound(&ns.sort)).
+	}).RowHeight(0).Select(a.bound(&ns.key)).Sort(a.bound(&ns.sort)).
 		RowLabel(func(l netLine) string { return l.title }).
 		CellMenu(func(m *ui.Menu, l netLine, _ int) {
 			if g, ok := ns.group(l.key); ok {
@@ -641,7 +641,7 @@ func (a *App) connView(s *Session, t *netTab) {
 				text = netBytes(x.HasBytes, x.Received)
 			}
 			ui.Text(text).Style(style.SingleLine(true)).Tooltip(text)
-		}).Select(a.bound(&t.sel)).Sort(a.bound(&t.sort)).
+		}).RowHeight(0).Select(a.bound(&t.sel)).Sort(a.bound(&t.sort)).
 			RowLabel(func(x monitor.Socket) string { return x.Remote.String() }).
 			CellMenu(func(m *ui.Menu, x monitor.Socket, _ int) {
 				t.sel = keyOf(x)

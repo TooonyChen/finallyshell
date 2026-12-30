@@ -102,7 +102,7 @@ func (a *App) keyManagerView() {
 						ui.Spacer()
 						ui.Text(keyBits(key)).Style(s.SingleLine(true))
 					}
-				}).Select(a.bound(&k.sel)).RowLabel(func(key *config.SSHKey) string { return key.Name }).
+				}).RowHeight(0).Select(a.bound(&k.sel)).RowLabel(func(key *config.SSHKey) string { return key.Name }).
 					OnActivate(a.onWith(a.openKeyDialog)).
 					Style(s.Grow(1), s.MinHeight(0), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4)).Children(func() {
 					ui.Show(func() bool { return len(keys()) == 0 }, func() {

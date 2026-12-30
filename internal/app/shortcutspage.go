@@ -76,7 +76,7 @@ func (a *App) shortcutsPageView() {
 				return s.Palette.TextMuted
 			}))
 		}
-	}).Select(chosen).RowLabel(func(id shortcutID) string { return actionOf(id).title() }).
+	}).RowHeight(0).Select(chosen).RowLabel(func(id shortcutID) string { return actionOf(id).title() }).
 		OnActivate(a.onWith(a.startCapture)).Style(s.Height(328))
 	ui.Row().Style(s.Gap(8)).Children(func() {
 		ui.Button(locales.ShortcutChange()).OnClick(a.on(func() { a.startCapture(chosen.Peek()) }))
@@ -105,7 +105,8 @@ func (a *App) startCapture(id shortcutID) {
 func (a *App) captureDialog() {
 	p := &a.shortcutsUI
 	goos := runtime.GOOS
-	ui.Dialog(a.bound(&p.capturing), func(ui.Element) {
+	ui.Dialog(a.bound(&p.capturing), func(panel ui.Element) {
+		dialogWidth(panel)
 		cp := &p.capture
 		act := actionOf(cp.id)
 		// A press beside the box, or on OK while the key is refused, leaves the

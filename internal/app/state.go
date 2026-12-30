@@ -124,7 +124,18 @@ func (a *App) dialog[T comparable](get func() T, close func(v T), view func(v T,
 			close(was)
 		}
 	})
-	ui.DialogFor(item, view)
+	ui.DialogFor(item, func(v T, panel ui.Element) {
+		dialogWidth(panel)
+		view(v, panel)
+	})
+}
+
+// dialogWidth has panel, a dialog's, be as wide as its content, which
+// says how wide it is, up to the window's width: MyGo's own bound is
+// narrower than some at the app's spacing.
+func dialogWidth(panel ui.Element) {
+	size := ui.Current().Size()
+	panel.Style(style.MaxWidth(func() float32 { return size.Get().Width - space(10) }))
 }
 
 // repaint has el paint again as the state changes, for one drawn from it.

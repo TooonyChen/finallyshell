@@ -335,7 +335,7 @@ func (a *App) procList(s *Session) {
 		case 6:
 			ui.Text(orDash(p.Path)).Style(style.SingleLine(true))
 		}
-	}).Select(a.bound(&ps.pid)).Sort(a.bound(&ps.sort)).
+	}).RowHeight(0).Select(a.bound(&ps.pid)).Sort(a.bound(&ps.sort)).
 		RowLabel(func(p monitor.Process) string { return strconv.Itoa(p.PID) + " " + p.Name }).
 		CellMenu(func(m *ui.Menu, p monitor.Process, _ int) {
 			ps.pid = p.PID
@@ -722,7 +722,7 @@ func (a *App) procEnv(t *procTab) {
 				value := func() string { return v().Value }
 				ui.Text(value).Style(style.SingleLine(true)).Tooltip(value)
 			}
-		}).Select(ui.NewSignal(-1)).RowLabel(func(i int) string { return at(env(), i).Name }).
+		}).RowHeight(0).Select(ui.NewSignal(-1)).RowLabel(func(i int) string { return at(env(), i).Name }).
 			CellMenu(func(m *ui.Menu, i, _ int) {
 				v := at(env(), i)
 				m.Item(locales.EnvCopyValue()).OnClick(func() { c.WriteClipboard(v.Value) })

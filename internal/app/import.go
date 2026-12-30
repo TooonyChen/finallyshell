@@ -443,7 +443,7 @@ func (a *App) importTable(st *importState, statuses func() []importStatus) {
 			}
 			ui.Text(notes(locales.ListSeparator)).Style(style.SingleLine(true), style.TextColor(color), style.MinWidth(0)).Tooltip(notes(func() string { return "\n" }))
 		}
-	}).Select(a.bind(func() int { return st.row + 1 }, func(i int) { st.row = i - 1 })).
+	}).RowHeight(0).Select(a.bind(func() int { return st.row + 1 }, func(i int) { st.row = i - 1 })).
 		RowLabel(func(i int) string { return entry(i).Host.Title() }).
 		// Enter, a double click or Space checks the row chosen, or unchecks it.
 		OnActivate(func(int) { toggle() }).

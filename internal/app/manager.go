@@ -640,7 +640,7 @@ func (a *App) managerTable() {
 				}
 			})
 		})
-	}).Sort(m.sort).RowLabel(func(l treeLine[managerItem]) string { return a.managerTitle(l.it) }).
+	}).RowHeight(0).Sort(m.sort).RowLabel(func(l treeLine[managerItem]) string { return a.managerTitle(l.it) }).
 		OnActivate(func(treeLine[managerItem]) { a.openChosen(m)() }).
 		CellMenu(func(menu *ui.Menu, l treeLine[managerItem], _ int) { a.managerItemMenu(m, menu, l.it) }).
 		Style(style.Grow(1), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(4))

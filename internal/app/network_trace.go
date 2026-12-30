@@ -261,7 +261,7 @@ func (a *App) traceHops(s *Session, tr *traceRun) {
 			return ""
 		})
 		ui.Text(text).Style(style.SingleLine(true)).Tooltip(text)
-	}).Select(row).
+	}).RowHeight(0).Select(row).
 		RowLabel(func(i int) string { return strconv.Itoa(hop(i).TTL) + " " + hop(i).IP }).
 		CellMenu(func(m *ui.Menu, i, _ int) {
 			ip := hop(i).IP

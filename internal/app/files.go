@@ -448,7 +448,7 @@ func (a *App) fileTable(s *Session) {
 				return
 			}
 			a.fileCell(f, e, col)
-		}).Select(cursor).SelectMany(f.chosen).Sort(a.bound(&f.sort)).Columns(f.columns).
+		}).RowHeight(0).Select(cursor).SelectMany(f.chosen).Sort(a.bound(&f.sort)).Columns(f.columns).
 			RowLabel(func(e remotefs.Entry) string { return e.Name }).
 			// Sorted again, the list shows the rows that now come first
 			// where it is scrolled, rather than following the row that was

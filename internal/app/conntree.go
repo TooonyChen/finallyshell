@@ -176,7 +176,7 @@ func leftPageSwitch(page *ui.Signal[int], labels ...func() string) ui.Element {
 	shown := style.LightDark(lightTheme.Background, darkTheme.SurfacePressed)
 	track.Children(func() {
 		for i, label := range labels {
-			parts.Segment().Style(style.MinWidth(0), style.Shrink(1), style.Padding(space(1), space(2)),
+			parts.Segment().Style(style.MinWidth(0), style.Shrink(1), style.Padding(space(1), space(1.75)),
 				style.Radius(max(radius-space(0.5), 0)), style.TextColor(style.Palette.Text),
 				style.Dynamic(func() style.Attr {
 					if i == page.Get() {
