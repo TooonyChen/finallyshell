@@ -436,7 +436,9 @@ func (a *App) buildMain() {
 	})
 	a.follow(a.retitlePanelWindows)
 	a.follow(a.dropClosedTargets)
-	ui.Show(a.live(func() bool { return a.fullScreen.on }), a.terminalArea, a.mainWindow)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).ObserveInput(a.hideSelectionBars).Children(func() {
+		ui.Show(a.live(func() bool { return a.fullScreen.on }), a.terminalArea, a.mainWindow)
+	})
 	a.dialogs()
 }
 

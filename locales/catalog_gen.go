@@ -5530,6 +5530,66 @@ func (msgs Messages) OptionCopyOnSelectNote() string {
 	return Catalog.Format(msgs.locale, "optionCopyOnSelectNote", nil)
 }
 
+// OptionSelectionToolbar says "Show a toolbar next to selected text"
+// in the language the app shows.
+func OptionSelectionToolbar() string {
+	return Catalog.Say("optionSelectionToolbar", nil)
+}
+
+// OptionSelectionToolbar says "Show a toolbar next to selected text"
+// in the language of msgs.
+func (msgs Messages) OptionSelectionToolbar() string {
+	return Catalog.Format(msgs.locale, "optionSelectionToolbar", nil)
+}
+
+// OptionSelectionToolbarNote says "Buttons to copy the text you select with the mouse, paste it into the terminal or find it."
+// in the language the app shows.
+func OptionSelectionToolbarNote() string {
+	return Catalog.Say("optionSelectionToolbarNote", nil)
+}
+
+// OptionSelectionToolbarNote says "Buttons to copy the text you select with the mouse, paste it into the terminal or find it."
+// in the language of msgs.
+func (msgs Messages) OptionSelectionToolbarNote() string {
+	return Catalog.Format(msgs.locale, "optionSelectionToolbarNote", nil)
+}
+
+// SelectionToolbar says "Selected text"
+// in the language the app shows.
+func SelectionToolbar() string {
+	return Catalog.Say("selectionToolbar", nil)
+}
+
+// SelectionToolbar says "Selected text"
+// in the language of msgs.
+func (msgs Messages) SelectionToolbar() string {
+	return Catalog.Format(msgs.locale, "selectionToolbar", nil)
+}
+
+// SelectionPaste says "Paste into terminal"
+// in the language the app shows.
+func SelectionPaste() string {
+	return Catalog.Say("selectionPaste", nil)
+}
+
+// SelectionPaste says "Paste into terminal"
+// in the language of msgs.
+func (msgs Messages) SelectionPaste() string {
+	return Catalog.Format(msgs.locale, "selectionPaste", nil)
+}
+
+// SelectionFind says "Find"
+// in the language the app shows.
+func SelectionFind() string {
+	return Catalog.Say("selectionFind", nil)
+}
+
+// SelectionFind says "Find"
+// in the language of msgs.
+func (msgs Messages) SelectionFind() string {
+	return Catalog.Format(msgs.locale, "selectionFind", nil)
+}
+
 // MouseRightClick says "Right click"
 // in the language the app shows.
 func MouseRightClick() string {

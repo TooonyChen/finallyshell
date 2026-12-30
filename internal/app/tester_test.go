@@ -105,7 +105,7 @@ func closeMenu(tt *ui.Tester) {
 // and tell it of a search, as the app's own terminals do.
 func appKeys(a *App, s *Session, opts *terminal.Options) {
 	opts.OnKey = func(mods ui.Modifiers, key ui.Key) bool { return a.terminalKey(s, mods, key) }
-	opts.OnSearch = func(terminal.SearchStatus) { a.changed() }
+	a.paneOptions(s.pane(), opts)
 }
 
 // newTester is a ui.Tester of view that closes as t ends: an open one is

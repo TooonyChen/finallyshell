@@ -55,12 +55,14 @@ var nextPaneID atomic.Int64
 
 // pane is one terminal of a session.
 type pane struct {
-	id    int64
-	term  *terminal.Terminal // retained during SSH reconnect, nil once disposed
-	conn  *paneConn          // SSH transport, which can end without freeing term
-	find  findState          // the find bar over its terminal
-	shell shellDirState      // its shell's folder and foreground program
-	title string             // the title a local terminal's program set
+	id   int64
+	term *terminal.Terminal // retained during SSH reconnect, nil once disposed
+	conn *paneConn          // SSH transport, which can end without freeing term
+	find findState          // the find bar over its terminal
+	// selection is the toolbar next to the text selected in it.
+	selection selectionBar
+	shell     shellDirState // its shell's folder and foreground program
+	title     string        // the title a local terminal's program set
 	// stop ends its shell's follower: nil while none runs.
 	stop context.CancelFunc
 	// pick is which of the connection's shells this pane's is, as its

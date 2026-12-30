@@ -131,7 +131,7 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 	// Not when the tab ended it itself, as it disconnects, closes or
 	// starts again: that terminal is gone from the pane already.
 	opts.OnKey = func(mods ui.Modifiers, key ui.Key) bool { return a.terminalKey(s, mods, key) }
-	opts.OnSearch = func(terminal.SearchStatus) { a.changed() }
+	a.paneOptions(p, &opts)
 	opts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
 	term, err = terminal.New(opts)
 	if err != nil {

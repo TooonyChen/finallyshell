@@ -86,7 +86,7 @@ var (
 	syncedSettings = []string{
 		"language", "appearance",
 		"noAutoSelectTab", "minimizeToTray", "noConfirmClose", "confirmCloseSession", "keepAliveSeconds",
-		"copyOnSelect", "rightClick", "noLinkClick", "wheelLines",
+		"copyOnSelect", "selectionToolbar", "rightClick", "noLinkClick", "wheelLines",
 		"shortcuts", "optionAsAlt",
 		"termBackspace", "termDelete", "termEncoding", "termCursorStyle",
 		"termFontFamily", "termFontSize", "termLineHeight", "termFontWeight", "termNoLigatures", "termTheme",

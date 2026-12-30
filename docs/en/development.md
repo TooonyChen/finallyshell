@@ -363,6 +363,7 @@ internal/
   widgets/           small reusable widgets: icon buttons, usage bars, line charts, form rows, side navigation with pages (nav.go)
   app/               UI and state
     app.go           App state, opening and closing sessions
+    selectionbar.go  the toolbar next to text selected in a terminal: when it shows and hides, where it goes, and its buttons
     state.go         how the views follow the state: changed, live, on, follow, and the helpers over them (bindings to settings, dialogs, lists that keep their place)
     layout.go        the main window's layout model: the movable blocks, the places each may take, moving one (swap, then the first free place), the presets, reading it from the settings and older files
     layoutview.go    the main window built from that layout: the columns, the terminal and the place under it, the least sizes, fitting the columns into a narrow window

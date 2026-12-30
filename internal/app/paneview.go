@@ -691,7 +691,13 @@ func (a *App) paneTerminal(s *Session, p *pane, onMove func(view ui.Element, x, 
 		if term == nil {
 			return
 		}
-		view := terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill))
+		// The toolbar of the text selected is placed in the view's own box.
+		var view ui.Element
+		box := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
+		box.Children(func() {
+			view = terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill))
+			a.selectionBar(p, box)
+		})
 		if p == s.panes.focus {
 			view.AutoFocus()
 		}
@@ -703,6 +709,9 @@ func (a *App) paneTerminal(s *Session, p *pane, onMove func(view ui.Element, x, 
 			if p == s.panes.focus && (s.panes.refocus || s.bar.toTerm) {
 				s.panes.refocus, s.bar.toTerm = false, false
 				view.Focus()
+			}
+			if p != s.panes.focus {
+				p.selection.hide()
 			}
 		})
 	})
