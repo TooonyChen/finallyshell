@@ -134,9 +134,7 @@ func (a *App) optionsView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		widgets.NavPages(&a.optionsNav, pages).Style(s.Grow(1), s.MinHeight(0))
 		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
-			ui.PrimaryButton(locales.Done()).OnClick(func() {
-				a.closeWindow(WindowOptions)
-			})
+			ui.PrimaryButton(locales.Done()).OnClick(a.on(func() { a.closeWindow(WindowOptions) }))
 		})
 	})
 }
@@ -146,53 +144,23 @@ func (a *App) optionsView() {
 func (a *App) generalPage() {
 	ui.Column().Style(s.Gap(8)).Children(func() {
 		ui.Text(locales.SettingsLanguage()).Style(s.FontWeight(s.Bold))
-		chosen := a.settings.Language
+		chosen := a.bind(func() string { return a.settings.Language }, a.setLanguage)
 		ui.RadioGroup(func() {
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, "", locales.FollowSystem())
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			ui.Radio(chosen, "", locales.FollowSystem())
 			for _, tag := range a.plat.Languages() {
-				// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				ui.Radio(&chosen, tag, i18n.Autonym(tag))
+				ui.Radio(chosen, tag, i18n.Autonym(tag))
 			}
 		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.SettingsLanguage())
-		if chosen != a.settings.Language {
-			a.setLanguage(chosen)
-		}
 	})
 	a.appearanceRow()
 
 	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.OptionsTabsAndWindow()).Style(s.FontWeight(s.Bold))
-		autoSelect := !a.settings.NoAutoSelectTab
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep autoSelect in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&autoSelect, locales.OptionAutoSelectTab()).Changed() {
-			a.changeSettings(func() { a.settings.NoAutoSelectTab = !autoSelect })
-		}
-		tray := a.settings.MinimizeToTray
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep tray in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&tray, locales.OptionMinimizeToTray()).Changed() {
-			a.changeSettings(func() { a.settings.MinimizeToTray = tray })
-		}
-		confirm := !a.settings.NoConfirmClose
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep confirm in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&confirm, locales.OptionConfirmClose()).Changed() {
-			a.changeSettings(func() { a.settings.NoConfirmClose = !confirm })
-		}
+		a.settingUncheck(locales.OptionAutoSelectTab(), &a.settings.NoAutoSelectTab)
+		a.settingCheck(locales.OptionMinimizeToTray(), &a.settings.MinimizeToTray)
+		a.settingUncheck(locales.OptionConfirmClose(), &a.settings.NoConfirmClose)
 		widgets.Muted(locales.OptionConfirmCloseNote()).Style(s.FontSize(12), s.PaddingStart(18))
-		confirmSession := a.settings.ConfirmCloseSession
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep confirmSession in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&confirmSession, locales.OptionConfirmCloseSession()).Changed() {
-			a.changeSettings(func() { a.settings.ConfirmCloseSession = confirmSession })
-		}
+		a.settingCheck(locales.OptionConfirmCloseSession(), &a.settings.ConfirmCloseSession)
 		widgets.Muted(locales.OptionConfirmCloseSessionNote()).Style(s.FontSize(12), s.PaddingStart(18))
 	})
 
@@ -200,13 +168,9 @@ func (a *App) generalPage() {
 		ui.Text(locales.OptionsConnections()).Style(s.FontWeight(s.Bold))
 		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Text(locales.OptionKeepAliveBefore())
-			secs := float64(a.settings.KeepAliveInterval())
-			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep secs in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&secs, 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel()).Changed() {
+			ui.NumberInput(a.bind(func() float64 { return float64(a.settings.KeepAliveInterval()) }, func(secs float64) {
 				a.changeSettings(func() { a.settings.SetKeepAliveInterval(int(secs)) })
-			}
+			}), 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel())
 			ui.Text(locales.OptionKeepAliveAfter())
 		})
 		widgets.Muted(locales.OptionKeepAliveNote()).Style(s.FontSize(12))
@@ -226,32 +190,18 @@ func (a *App) changeSettings(fn func()) {
 
 func (a *App) fileManagerPage() {
 	ui.Text(locales.FilePathBarStyle()).Style(s.FontWeight(s.Bold))
-	breadcrumbs := a.settings.FilePathBreadcrumbs
-	ui.RadioGroup(func() {
-		// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep breadcrumbs in a *ui.Signal and pass it
-		ui.Radio(&breadcrumbs, false, locales.FilePathBarInput())
-		// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep breadcrumbs in a *ui.Signal and pass it
-		ui.Radio(&breadcrumbs, true, locales.FilePathBarBreadcrumbs())
-	}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.FilePathBarStyle())
-	if breadcrumbs != a.settings.FilePathBreadcrumbs {
+	breadcrumbs := a.bind(func() bool { return a.settings.FilePathBreadcrumbs }, func(on bool) {
 		a.changeSettings(func() {
-			a.settings.FilePathBreadcrumbs = breadcrumbs
+			a.settings.FilePathBreadcrumbs = on
 			a.resetFilePathEdits()
 		})
-	}
-	enabled := a.settings.SFTPQuickDelete
-	// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep enabled in a *ui.Signal and pass it
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if ui.Checkbox(&enabled, locales.OptionSftpQuickDelete()).Changed() {
-		a.changeSettings(func() { a.settings.SFTPQuickDelete = enabled })
-	}
+	})
+	ui.RadioGroup(func() {
+		ui.Radio(breadcrumbs, false, locales.FilePathBarInput())
+		ui.Radio(breadcrumbs, true, locales.FilePathBarBreadcrumbs())
+	}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.FilePathBarStyle())
+	a.settingCheck(locales.OptionSftpQuickDelete(), &a.settings.SFTPQuickDelete)
 	widgets.Muted(locales.OptionSftpQuickDeleteNote()).Style(s.FontSize(12), s.PaddingStart(18))
-	confirm := !a.settings.NoConfirmSFTPQuickDelete
-	// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep confirm in a *ui.Signal and pass it
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if ui.Checkbox(&confirm, locales.OptionConfirmSftpQuickDelete()).Disabled(!a.settings.SFTPQuickDelete).Changed() {
-		a.changeSettings(func() { a.settings.NoConfirmSFTPQuickDelete = !confirm })
-	}
+	a.settingUncheck(locales.OptionConfirmSftpQuickDelete(), &a.settings.NoConfirmSFTPQuickDelete).
+		Disabled(a.live(func() bool { return !a.settings.SFTPQuickDelete }))
 }

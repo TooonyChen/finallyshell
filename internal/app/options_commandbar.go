@@ -15,25 +15,18 @@ import (
 // of its popups, reading the server's history, and clearing the history
 // the app keeps. Each switch applies at once, to every session.
 func (a *App) commandBarPage() {
-	on := a.commandBarOn()
+	off := func() bool { return !a.commandBarOn() }
 	ui.Column().Style(style.Gap(8)).Children(func() {
-		show := on
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep show in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&show, locales.OptionShowCommandBar()).Changed() {
-			a.changeSettings(func() { a.settings.NoCommandBar = !show })
-		}
+		a.settingUncheck(locales.OptionShowCommandBar(), &a.settings.NoCommandBar)
 		widgets.Muted(locales.OptionShowCommandBarNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
 	// The keys, here rather than in the bar, which shows "Command" alone.
 	ui.Column().Style(style.Gap(6), style.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.CmdBarKeys()).Style(style.FontWeight(style.Bold))
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, k := range a.commandBarKeys(runtime.GOOS) {
+		for i, k := range a.commandBarKeys(runtime.GOOS) {
 			ui.Row().Style(style.Gap(12)).Children(func() {
-				ui.Text(k.keys).Style(style.Width(110), style.NoShrink(true))
+				ui.Text(a.live(func() string { return a.commandBarKeys(runtime.GOOS)[i].keys })).Style(style.Width(110), style.NoShrink(true))
 				widgets.Muted(k.does).Style(style.Grow(1), style.MinWidth(0))
 			})
 		}
@@ -41,7 +34,6 @@ func (a *App) commandBarPage() {
 
 	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.CmdBarPopups()).Style(style.FontWeight(style.Bold))
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, sw := range []struct {
 			label, note string
 			off         *bool
@@ -50,30 +42,17 @@ func (a *App) commandBarPage() {
 			{locales.OptionCmdBarHistory(), locales.OptionCmdBarHistoryNote(), &a.settings.NoCommandBarHistory},
 			{locales.OptionCmdBarCommands(), locales.OptionCmdBarCommandsNote(), &a.settings.NoCommandBarCommands},
 		} {
-			checked := !*sw.off
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep checked in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Checkbox(&checked, sw.label).Disabled(!on).Changed() {
-				a.changeSettings(func() { *sw.off = !checked })
-			}
+			a.settingUncheck(sw.label, sw.off).Disabled(a.live(off))
 			widgets.Muted(sw.note).Style(style.FontSize(12), style.PaddingStart(18))
 		}
 	})
 
 	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.CmdBarHistory()).Style(style.FontWeight(style.Bold))
-		server := !a.settings.NoServerHistory
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep server in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&server, locales.OptionServerHistory()).Disabled(!on || a.settings.NoCommandBarHistory).Changed() {
-			a.changeSettings(func() { a.settings.NoServerHistory = !server })
-		}
+		a.settingUncheck(locales.OptionServerHistory(), &a.settings.NoServerHistory).Disabled(a.live(func() bool { return off() || a.settings.NoCommandBarHistory }))
 		widgets.Muted(locales.OptionServerHistoryNote()).Style(style.FontSize(12), style.PaddingStart(18))
 		ui.Row().Style(style.Padding(4, 0, 0, 0)).Children(func() {
-			ui.Button(locales.ClearAllHistory()).OnClick(func() {
-				a.askClearAllHistory()
-			})
+			ui.Button(locales.ClearAllHistory()).OnClick(a.askClearAllHistory)
 		})
 		widgets.Muted(locales.ClearAllHistoryNote()).Style(style.FontSize(12))
 	})

@@ -14,19 +14,13 @@ import (
 func (a *App) appearanceRow() {
 	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.OptionsAppearance()).Style(s.FontWeight(s.Bold))
-		chosen := a.settings.Appearance.Normal()
+		chosen := a.bind(func() config.Appearance { return a.settings.Appearance.Normal() }, a.setAppearance)
 		ui.RadioGroup(func() {
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, config.AppearanceSystem, locales.AppearanceSystem())
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, config.AppearanceLight, locales.AppearanceLight())
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, config.AppearanceDark, locales.AppearanceDark())
+			ui.Radio(chosen, config.AppearanceSystem, locales.AppearanceSystem())
+			ui.Radio(chosen, config.AppearanceLight, locales.AppearanceLight())
+			ui.Radio(chosen, config.AppearanceDark, locales.AppearanceDark())
 		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionsAppearance())
 		widgets.Muted(locales.AppearanceNote()).Style(s.FontSize(12))
-		if chosen != a.settings.Appearance.Normal() {
-			a.setAppearance(chosen)
-		}
 	})
 }
 

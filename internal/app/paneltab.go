@@ -117,7 +117,7 @@ func (a *App) openPanelWindow(s *Session, tab int) {
 		return
 	}
 	// Closed, as a new tab is: quitting ends nothing.
-	p := &Session{ID: nextSessionID.Add(1), status: statusClosed, start: startState{row: -1}, panelOf: s, panelTab: tab}
+	p := &Session{ID: nextSessionID.Add(1), status: statusClosed, start: newStartState(), panelOf: s, panelTab: tab}
 	cur := a.current()
 	a.sessions = slices.Insert(slices.Clone(a.sessions), i+1, p)
 	a.active = slices.Index(a.sessions, cur)

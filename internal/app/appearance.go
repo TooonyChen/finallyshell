@@ -46,7 +46,6 @@ type appearance struct {
 	themes   map[string]*terminal.Theme // the themes the color page showed
 
 	themeQuery     string
-	themeList      ui.ListState
 	themeScrolled  bool // the list scrolled to the theme chosen
 	themeDark      bool // the color page edits the dark appearance's scheme
 	themeTargetSet bool // the initial editing target took the window's appearance

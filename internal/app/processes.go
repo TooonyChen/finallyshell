@@ -92,7 +92,6 @@ func (a *App) procAPI() processAPI {
 	return a.processes.api
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // procState is a session's Processes tab: the list, its filter, sort
 // and choice, and the processes opened in tabs below it.
 type procState struct {
@@ -102,9 +101,7 @@ type procState struct {
 	err    error // why the last read failed
 
 	filter string
-	table  ui.ListState
 	sort   ui.SortOrder
-	row    int
 	pid    int // the process chosen, which a refresh keeps; 0 for none
 
 	// The rows shown, the list filtered and sorted, and what they were
@@ -118,7 +115,6 @@ type procState struct {
 	tab  int
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // procTab is a process opened below the list.
 type procTab struct {
 	pid   int
@@ -130,9 +126,6 @@ type procTab struct {
 	err     error
 	gen     int
 	cancel  context.CancelFunc
-
-	env    ui.ListState
-	envRow int
 }
 
 func (t *procTab) title() string { return strconv.Itoa(t.pid) + "-" + t.name }
@@ -145,7 +138,7 @@ func (a *App) openProcesses() { a.openBottomTab(tabProcesses) }
 func (a *App) pollProcesses(s *Session) {
 	ps := &s.procs
 	api := a.procAPI()
-	polling := a.keepPolling(&ps.poll, s, procRefresh, func() pollRead {
+	a.keepPolling(&ps.poll, s, procRefresh, func() pollRead {
 		var lister monitor.ProcessLister
 		return func(ctx context.Context, client *ssh.Client) func() {
 			list, err := api.list(ctx, client, &lister)
@@ -156,13 +149,15 @@ func (a *App) pollProcesses(s *Session) {
 				}
 			}
 		}
+	}, nil)
+	a.follow(func() {
+		if ps.loaded && s.status == statusConnecting {
+			ps.loaded = false
+			a.changed()
+		}
 	})
-	if !polling && s.status == statusConnecting {
-		ps.loaded = false
-	}
 }
 
-// procColumns are the list's columns; their IDs are the sort's.
 func procColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pid", Title: locales.ColPID(), Width: 72, Align: style.End, Sortable: true},
@@ -243,49 +238,67 @@ func (a *App) processPanel() {
 	}
 	ps := &s.procs
 	a.pollProcesses(s)
-	ui.Column().Key(s.ID).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		if s.status != statusConnected {
-			a.statusBanner(s)
-		}
+	ps.shown() // for the order it sorts in at first
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.Show(a.live(func() bool { return s.status != statusConnected }), func() { a.statusBanner(s) })
 		a.procToolbar(s)
-		if len(ps.tabs) == 0 {
-			a.procList(s)
-			return
-		}
-		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.processes.listPct in a *ui.Signal and pass it
-		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.SplitVerticalPercent(&a.processes.listPct, func() { a.procList(s) }, func() { a.procDetails(s) }).
-			SplitReset(defaultProcListPct).Style(style.Grow(1))
-		a.splitMoved(split, &a.processes.listPct, procListLimits)
+		// The list has all the room while no process is open: the pane
+		// that goes is the details', which the size is of here.
+		details := a.live(func() bool { return len(ps.tabs) > 0 })
+		a.split(divider{
+			shown:  func() float32 { return 100 - a.processes.listPct },
+			set:    func(v float32) { a.processes.listPct = 100 - v },
+			reset:  100 - defaultProcListPct,
+			limits: func() splitLimits { return procListLimits },
+			end:    true,
+		}, func() { a.procList(s) }, func() {
+			ui.Show(details, func() { a.procDetails(s) })
+		}).Collapsed(func() bool { return !details() }).Style(style.Grow(1))
 	})
 }
 
 func (a *App) procToolbar(s *Session) {
 	ps := &s.procs
 	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep ps.filter in a *ui.Signal and pass it
-		ui.SearchField(&ps.filter).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case !execAllowed(s.Host):
-			widgets.Muted(locales.MonitorOff())
-		case errors.Is(ps.err, monitor.ErrNotLinux):
-			widgets.Muted(locales.ProcOnlyLinux())
-		case ps.err != nil:
-			msg := locales.ProcListFailed(describeProcError(ps.err))
-			ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
-		case s.status == statusConnected && !ps.loaded:
-			ui.Spinner().Label(locales.ProcReading())
-			// One line, cut short in a narrow column.
-			widgets.Muted(locales.ProcReading()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-		case ps.loaded:
-			n, shown := len(ps.list), len(ps.shown())
-			text := locales.ProcCount(n)
-			if shown != n {
-				text = locales.ProcCountFiltered(shown, n)
-			}
-			widgets.Muted(text).Style(style.SingleLine(true), style.NoShrink(true))
+		ui.SearchField(a.bound(&ps.filter)).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
+		type note struct {
+			text            string
+			failed, reading bool
+			count           bool
 		}
+		ui.DynamicOn(a.live(func() note {
+			switch {
+			case !execAllowed(s.Host):
+				return note{text: locales.MonitorOff()}
+			case errors.Is(ps.err, monitor.ErrNotLinux):
+				return note{text: locales.ProcOnlyLinux()}
+			case ps.err != nil:
+				return note{text: locales.ProcListFailed(describeProcError(ps.err)), failed: true}
+			case s.status == statusConnected && !ps.loaded:
+				return note{text: locales.ProcReading(), reading: true}
+			case ps.loaded:
+				n, shown := len(ps.list), len(ps.shown())
+				if shown != n {
+					return note{text: locales.ProcCountFiltered(shown, n), count: true}
+				}
+				return note{text: locales.ProcCount(n), count: true}
+			}
+			return note{}
+		}), func(n note) {
+			switch {
+			case n.text == "":
+			case n.failed:
+				ui.Text(n.text).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(n.text)
+			case n.reading:
+				ui.Spinner().Label(n.text)
+				// One line, cut short in a narrow column.
+				widgets.Muted(n.text).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			case n.count:
+				widgets.Muted(n.text).Style(style.SingleLine(true), style.NoShrink(true))
+			default:
+				widgets.Muted(n.text)
+			}
+		})
 		ui.Spacer()
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			ps.poll.pollNow()
@@ -295,27 +308,13 @@ func (a *App) procToolbar(s *Session) {
 
 func (a *App) procList(s *Session) {
 	ps := &s.procs
-	view := ps.shown()
-	if errors.Is(ps.err, monitor.ErrNotLinux) {
-		view = nil
-	}
-	// The choice follows its process as the rows move.
-	ps.row = slices.IndexFunc(view, func(p monitor.Process) bool { return p.PID == ps.pid })
-	ps.table.Selected = &ps.row
-	ps.table.Sort = &ps.sort
-	ps.table.KeepOffset = true
-	ps.table.Key = func(i int) any { return view[i].PID }
-	ps.table.Label = func(i int) string { return strconv.Itoa(view[i].PID) + " " + view[i].Name }
-	ps.table.CellMenu = func(m *ui.Menu, row, col int) {
-		if row >= 0 && row < len(view) {
-			ps.pid = view[row].PID
-			a.procMenu(m, s, view[row])
+	view := a.live(func() []monitor.Process {
+		if errors.Is(ps.err, monitor.ErrNotLinux) {
+			return nil
 		}
-	}
-	connected := s.status == statusConnected
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	t := ui.Table(&ps.table, procColumns(), len(view), func(row, col int) {
-		p := view[row]
+		return ps.shown()
+	})
+	t := ui.Table(view, func(p monitor.Process) int { return p.PID }, procColumns(), func(p monitor.Process, col int) {
 		switch col {
 		case 0:
 			ui.Text(strconv.Itoa(p.PID)).Style(style.SingleLine(true))
@@ -324,7 +323,7 @@ func (a *App) procList(s *Session) {
 		case 2:
 			ui.Text(formatSize(int64(p.RSS))).Style(style.SingleLine(true))
 		case 3:
-			ui.Textf("%.1f", p.CPU).Style(style.SingleLine(true))
+			ui.Text(fmt.Sprintf("%.1f", p.CPU)).Style(style.SingleLine(true))
 		case 4:
 			ui.Text(p.Name).Style(style.SingleLine(true))
 		case 5:
@@ -332,18 +331,21 @@ func (a *App) procList(s *Session) {
 		case 6:
 			ui.Text(orDash(p.Path)).Style(style.SingleLine(true))
 		}
-	}).Style(style.Grow(1)).Label(locales.TabProcesses())
-	if !connected {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		t.Style(ui.LiveOpacity(0.5)) // the last list, from before the connection ended
-	}
-	if ps.row >= 0 && ps.row < len(view) {
-		ps.pid = view[ps.row].PID
-	}
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if t.Submitted() && ps.row >= 0 && ps.row < len(view) {
-		a.openProcTab(s, view[ps.row])
-	}
+	}).Select(a.bound(&ps.pid)).Sort(a.bound(&ps.sort)).
+		RowLabel(func(p monitor.Process) string { return strconv.Itoa(p.PID) + " " + p.Name }).
+		CellMenu(func(m *ui.Menu, p monitor.Process, _ int) {
+			ps.pid = p.PID
+			a.changed()
+			a.procMenu(m, s, p)
+		}).
+		OnActivate(a.onWith(func(p monitor.Process) { a.openProcTab(s, p) })).
+		Label(locales.TabProcesses()).Style(style.Grow(1), style.Opacity(a.live(func() float32 {
+		if s.status != statusConnected {
+			return 0.5 // the last list, from before the connection ended
+		}
+		return 1
+	})))
+	t.Rows.KeepOffset(true)
 }
 
 func orDash(s string) string {
@@ -364,23 +366,14 @@ func (a *App) procMenu(m *ui.Menu, s *Session, p monitor.Process) {
 		c.WriteClipboard(p.Args)
 	})
 	m.Separator()
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if m.Item(locales.ProcOpenDetails()).Disabled(!connected).Chosen() && connected {
-		a.openProcTab(s, p)
-	}
+	m.Item(locales.ProcOpenDetails()).Disabled(!connected).OnClick(a.on(func() { a.openProcTab(s, p) }))
 	m.Separator()
 	m.Submenu(locales.ProcSendSignal(), func(m *ui.Menu) {
 		for _, sig := range monitor.Signals {
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item("SIG"+sig).ID(sig).Subtitle(signalText(sig)).Disabled(!connected).Chosen() && connected {
-				a.askSignal(s, p, sig, false)
-			}
+			m.Item("SIG" + sig).ID(sig).Subtitle(signalText(sig)).Disabled(!connected).OnClick(a.on(func() { a.askSignal(s, p, sig, false) }))
 		}
 	})
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if m.Item(locales.ProcKill()).Danger().Disabled(!connected).Chosen() && connected {
-		a.askSignal(s, p, "TERM", true)
-	}
+	m.Item(locales.ProcKill()).Danger().Disabled(!connected).OnClick(a.on(func() { a.askSignal(s, p, "TERM", true) }))
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
 		s.procs.poll.pollNow()
@@ -429,7 +422,7 @@ func (a *App) openProcTab(s *Session, p monitor.Process) {
 		ps.tab = i
 		return
 	}
-	t := &procTab{pid: p.PID, name: p.Name, start: p.Start, envRow: -1}
+	t := &procTab{pid: p.PID, name: p.Name, start: p.Start}
 	ps.tabs = append(ps.tabs, t)
 	ps.tab = len(ps.tabs) - 1
 	a.readProcTab(s, t)
@@ -493,109 +486,89 @@ func (a *App) closeProcTab(s *Session, i int) {
 // the one chosen.
 func (a *App) procDetails(s *Session) {
 	ps := &s.procs
-	ps.tab = min(max(ps.tab, 0), len(ps.tabs)-1)
-	closed := -1
+	chosen := a.live(func() *procTab { return at(ps.tabs, min(max(ps.tab, 0), len(ps.tabs)-1)) })
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep ps.tab in a *ui.Signal and pass it
-			tabs := ui.TabsBase(&ps.tab)
-			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				for i, t := range ps.tabs {
-					// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-					// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
-					tab := tabs.Tab().Row().Gap(6).AlignItems(style.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
-					selected := i == ps.tab
-					if selected {
-						tab.Background(style.Palette.Background)
-					}
-					hovered := tab.Hovered()
+			tabs := ui.TabsBase(a.bound(&ps.tab))
+			tabs.List.Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
+				ui.For(a.live(func() []*procTab { return slices.Clone(ps.tabs) }), func(t *procTab) *procTab { return t }, func(t *procTab) {
+					title := a.live(t.title)
+					tab := tabs.Tab().Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(5, 6, 4, 10),
+						style.MinWidth(0), style.Shrink(1), style.BorderWidth(0, 1, 0, 0), style.BorderColor(colors.line), style.Checked(style.Background(style.Palette.Background))).Tooltip(title).Group()
+					selected := func() bool { return chosen() == t }
 					tab.Children(func() {
-						if selected {
+						ui.Show(selected, func() {
 							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(style.Palette.Accent))
-						}
-						name := ui.Text(t.title()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5))
-						if !selected {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							name.TextColor(style.Palette.TextMuted)
-						}
-						if procTabClose(hovered || selected) {
-							closed = i
-						}
+						})
+						ui.Text(title).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5), style.TextColor(func() style.Color {
+							if selected() {
+								return style.Palette.Text
+							}
+							return style.Palette.TextMuted
+						}))
+						procTabClose(selected).OnClick(a.on(func() { a.closeProcTab(s, slices.Index(ps.tabs, t)) }))
 					})
+				})
+			})
+			ui.DynamicOn(chosen, func(t *procTab) {
+				if t != nil {
+					a.procTabTools(s, t)
 				}
 			})
-			if t := ps.tabs[ps.tab]; t != nil {
-				a.procTabTools(s, t)
+		})
+		ui.DynamicOn(chosen, func(t *procTab) {
+			if t != nil {
+				a.procTabView(s, t)
 			}
 		})
-		if t := ps.tabs[ps.tab]; t != nil {
-			a.procTabView(s, t)
-		}
 	})
-	if closed >= 0 {
-		a.closeProcTab(s, closed)
-	}
 }
 
 // procTabClose is the × of a process's tab, shown while the pointer is
-// over the tab or it is chosen; it tells whether it was clicked.
-func procTabClose(show bool) bool {
+// over the tab, or the tab is chosen.
+func procTabClose(chosen func() bool) ui.Element {
 	label := locales.Close()
-	b := ui.Box().Key("close").Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true)).Role(ui.RoleButton).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	over := b.Hovered()
-	if over {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Text.Alpha(0.08))
-	}
-	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if show || over {
-			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-		}
+	return ui.Box().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Hover(style.Background(style.Palette.Text.Alpha(0.08)))).
+		Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+		ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Opacity(func() float32 {
+			if chosen() {
+				return 1
+			}
+			return 0
+		}), style.GroupHover(style.Opacity(1)))
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return b.Clicked()
 }
 
 func (a *App) procTabView(s *Session, t *procTab) {
-	connected := s.status == statusConnected
-	ui.Column().Key(t).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case t.loading && t.d.PID == 0:
-			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10)).Children(func() {
-				ui.Spinner().Label(locales.ReadingServerInfo())
-				widgets.Muted(locales.ReadingServerInfo())
-			})
-			return
-		case t.err != nil && t.d.PID == 0:
-			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
-				ui.Text(procDetailsError(t)).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0))
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if connected && ui.Button(locales.Retry()).Clicked() {
-					a.readProcTab(s, t)
-				}
-			})
-			return
-		}
-		// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep a.processes.fieldsPct in a *ui.Signal and pass it
-		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.SplitPercent(&a.processes.fieldsPct, func() { a.procFields(t) }, func() { a.procEnv(t) }).
-			SplitReset(defaultProcFieldsPct).Style(style.Grow(1))
-		a.splitMoved(split, &a.processes.fieldsPct, procFieldsLimits)
+	type look struct{ loading, failed bool }
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.DynamicOn(a.live(func() look {
+			none := t.d.PID == 0
+			return look{none && t.loading, none && t.err != nil}
+		}), func(l look) {
+			switch {
+			case l.loading:
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10)).Children(func() {
+					ui.Spinner().Label(locales.ReadingServerInfo())
+					widgets.Muted(locales.ReadingServerInfo())
+				})
+				return
+			case l.failed:
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
+					ui.Text(a.live(func() string { return procDetailsError(t) })).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0))
+					ui.Show(a.live(func() bool { return s.status == statusConnected }), func() {
+						ui.Button(locales.Retry()).OnClick(a.on(func() { a.readProcTab(s, t) }))
+					})
+				})
+				return
+			}
+			a.split(divider{
+				shown:  func() float32 { return a.processes.fieldsPct },
+				set:    func(v float32) { a.processes.fieldsPct = v },
+				reset:  defaultProcFieldsPct,
+				limits: func() splitLimits { return procFieldsLimits },
+			}, func() { a.procFields(t) }, func() { a.procEnv(t) }).Style(style.Grow(1))
+		})
 	})
 }
 
@@ -628,41 +601,57 @@ func procFields(t *procTab) []procField {
 // of the tab strip: copying its details, and reading them again.
 func (a *App) procTabTools(s *Session, t *procTab) {
 	c := ui.Current()
-	ui.Row().Key(t).Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 4, 0, 4), style.NoShrink(true)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if t.loading {
-			ui.Spinner().Label(locales.ReadingServerInfo())
-		} else if t.err != nil && t.d.PID != 0 {
-			// Read before: the details stay, with why they are not new.
-			msg := procDetailsError(t)
-			ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.FontSize(12), style.SingleLine(true), style.MaxWidth(320)).Tooltip(msg)
+	ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 4, 0, 4), style.NoShrink(true)).Children(func() {
+		type look struct {
+			loading bool
+			err     string
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("copy", locales.Copy()).Clicked() && t.d.PID != 0 {
-			c.WriteClipboard(procDetailsSummary(t))
-		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() && s.status == statusConnected {
-			a.readProcTab(s, t)
-		}
+		ui.DynamicOn(a.live(func() look {
+			switch {
+			case t.loading:
+				return look{loading: true}
+			case t.err != nil && t.d.PID != 0:
+				// Read before: the details stay, with why they are not new.
+				return look{err: procDetailsError(t)}
+			}
+			return look{}
+		}), func(l look) {
+			switch {
+			case l.loading:
+				ui.Spinner().Label(locales.ReadingServerInfo())
+			case l.err != "":
+				ui.Text(l.err).Style(style.TextColor(style.Palette.Danger), style.FontSize(12), style.SingleLine(true), style.MaxWidth(320)).Tooltip(l.err)
+			}
+		})
+		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
+			if t.d.PID != 0 {
+				c.WriteClipboard(procDetailsSummary(t))
+			}
+		})
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(a.on(func() {
+			if s.status == statusConnected {
+				a.readProcTab(s, t)
+			}
+		}))
 	})
 }
 
 func (a *App) procFields(t *procTab) {
 	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Padding(8, 10, 8, 10), style.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for i, f := range procFields(t) {
-				ui.Row().Key(i).Style(style.Gap(10), style.Align(style.Start)).Children(func() {
-					widgets.Muted(f.label).Style(style.Width(120), style.NoShrink(true))
+			fields := func() []procField { return procFields(t) }
+			a.rows(func() int { return len(fields()) }, func(i int) {
+				f := a.live(func() procField { return at(fields(), i) })
+				ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
+					widgets.Muted(func() string { return f().label }).Style(style.Width(120), style.NoShrink(true))
 					ui.Row().Style(style.Gap(8), style.Grow(1), style.MinWidth(0), style.Wrap(true)).Children(func() {
-						ui.Text(f.value).Selectable()
-						if f.denied {
+						ui.Text(func() string { return f().value }).Selectable()
+						ui.Show(func() bool { return f().denied }, func() {
 							widgets.Muted(locales.ProcNeedsRoot()).Style(style.FontSize(11.5))
-						}
+						})
 					})
 				})
-			}
+			})
 		})
 	})
 }
@@ -692,49 +681,40 @@ func envColumns() []ui.TableColumn {
 
 func (a *App) procEnv(t *procTab) {
 	c := ui.Current()
-	env := t.d.Env
+	env := func() []monitor.EnvVar { return t.d.Env }
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Padding(4, 8, 4, 10), style.Gap(6), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.ProcEnvironment()).Style(style.FontWeight(style.Bold))
-			if t.d.EnvDenied {
-				widgets.Muted("- " + locales.ProcNeedsRoot())
-			} else {
-				widgets.Muted(strconv.Itoa(len(env)))
-			}
+			widgets.Muted(a.live(func() string {
+				if t.d.EnvDenied {
+					return "- " + locales.ProcNeedsRoot()
+				}
+				return strconv.Itoa(len(env()))
+			}))
 			ui.Spacer()
-			cp := widgets.IconButton("copy", locales.EnvCopyAll())
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if cp.Clicked() && len(env) > 0 {
-				c.WriteClipboard(envText(env))
-			}
+			widgets.IconButton("copy", locales.EnvCopyAll()).OnClick(func() {
+				if len(env()) > 0 {
+					c.WriteClipboard(envText(env()))
+				}
+			})
 		})
-		t.env.Selected = &t.envRow
-		t.env.Label = func(i int) string { return env[i].Name }
-		t.env.CellMenu = func(m *ui.Menu, row, col int) {
-			if row < 0 || row >= len(env) {
-				return
-			}
-			v := env[row]
-			m.Item(locales.EnvCopyValue()).OnClick(func() {
-				c.WriteClipboard(v.Value)
-			})
-			m.Item(locales.EnvCopyPair()).OnClick(func() {
-				c.WriteClipboard(v.Name + "=" + v.Value)
-			})
-			m.Separator()
-			m.Item(locales.EnvCopyAll()).OnClick(func() {
-				c.WriteClipboard(envText(env))
-			})
-		}
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		ui.Table(&t.env, envColumns(), len(env), func(row, col int) {
-			v := env[row]
+		// By place: a name may be there twice.
+		ui.Table(a.live(func() []int { return places(len(env())) }), func(i int) int { return i }, envColumns(), func(i, col int) {
+			v := a.live(func() monitor.EnvVar { return at(env(), i) })
 			if col == 0 {
-				ui.Text(v.Name).Style(style.SingleLine(true))
+				ui.Text(func() string { return v().Name }).Style(style.SingleLine(true))
 			} else {
-				ui.Text(v.Value).Style(style.SingleLine(true)).Tooltip(v.Value)
+				value := func() string { return v().Value }
+				ui.Text(value).Style(style.SingleLine(true)).Tooltip(value)
 			}
-		}).Style(style.Grow(1)).Label(locales.ProcEnvironment())
+		}).Select(ui.NewSignal(-1)).RowLabel(func(i int) string { return at(env(), i).Name }).
+			CellMenu(func(m *ui.Menu, i, _ int) {
+				v := at(env(), i)
+				m.Item(locales.EnvCopyValue()).OnClick(func() { c.WriteClipboard(v.Value) })
+				m.Item(locales.EnvCopyPair()).OnClick(func() { c.WriteClipboard(v.Name + "=" + v.Value) })
+				m.Separator()
+				m.Item(locales.EnvCopyAll()).OnClick(func() { c.WriteClipboard(envText(env())) })
+			}).Label(locales.ProcEnvironment()).Style(style.Grow(1))
 	})
 }
 
@@ -857,65 +837,66 @@ func signalErrorText(err error) string {
 // signalDialogs draws the signal dialog while it is open, as a modal of
 // the main window: dialogs calls it.
 func (a *App) signalDialogs() {
-	d := a.processes.dlg
-	if d == nil || !a.dialogHere(d.s) && a.isOpen(d.s) {
-		return
-	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.signalDialogView(d) })
-	// Closed, or its session is gone.
-	if !open || d.s.status != statusConnected || !a.isOpen(d.s) {
-		if a.processes.dlg == d {
+	// Its session is gone.
+	a.follow(func() {
+		if d := a.processes.dlg; d != nil && (d.s.status != statusConnected || !a.isOpen(d.s)) {
 			a.closeSignalDialog()
+			a.changed()
 		}
-	}
+	})
+	a.dialog(func() *signalDialog {
+		if d := a.processes.dlg; d != nil && a.dialogHere(d.s) {
+			return d
+		}
+		return nil
+	}, func(*signalDialog) { a.closeSignalDialog() }, a.signalDialogView)
 }
 
-func (a *App) signalDialogView(d *signalDialog) {
+func (a *App) signalDialogView(d *signalDialog, _ ui.Element) {
+	type look struct {
+		title, body, ok, err string
+		gone                 bool
+	}
 	ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
-		var title, body, ok string
-		switch {
-		case d.gone:
-			title, body = d.name+" ("+strconv.Itoa(d.pid)+")", locales.ProcAlreadyEnded()
-		case d.still:
-			title, body, ok = locales.KillStillTitle(d.name, strconv.Itoa(d.pid)), locales.KillStillBody(), locales.ForceKill()
-		case d.kill:
-			title, body, ok = locales.KillTitle(d.name, strconv.Itoa(d.pid)), locales.KillBody(int(killWait/time.Second)), locales.ProcKillButton()
-		default:
-			title, body, ok = locales.SignalTitle("SIG"+d.sig, d.name, strconv.Itoa(d.pid)), signalText(d.sig), locales.SignalSend()
-		}
-		ui.Text(title).Style(style.FontSize(16), style.FontWeight(style.Bold))
-		ui.Text(body)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if d.err != nil && !d.gone {
-			ui.Text(signalErrorText(d.err)).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
-		}
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if d.busy {
-				ui.Spinner()
-				if d.waiting {
-					widgets.Muted(locales.KillWaiting())
+		ui.DynamicOn(a.live(func() look {
+			var l look
+			pid := strconv.Itoa(d.pid)
+			switch {
+			case d.gone:
+				return look{title: d.name + " (" + pid + ")", body: locales.ProcAlreadyEnded(), gone: true}
+			case d.still:
+				l = look{title: locales.KillStillTitle(d.name, pid), body: locales.KillStillBody(), ok: locales.ForceKill()}
+			case d.kill:
+				l = look{title: locales.KillTitle(d.name, pid), body: locales.KillBody(int(killWait / time.Second)), ok: locales.ProcKillButton()}
+			default:
+				l = look{title: locales.SignalTitle("SIG"+d.sig, d.name, pid), body: signalText(d.sig), ok: locales.SignalSend()}
+			}
+			if d.err != nil {
+				l.err = signalErrorText(d.err)
+			}
+			return l
+		}), func(l look) {
+			ui.Text(l.title).Style(style.FontSize(16), style.FontWeight(style.Bold))
+			ui.Text(l.body)
+			if l.err != "" {
+				ui.Text(l.err).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
+			}
+			busy := a.live(func() bool { return d.busy })
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Show(busy, func() { ui.Spinner() })
+				ui.Show(a.live(func() bool { return d.busy && d.waiting }), func() { widgets.Muted(locales.KillWaiting()) })
+				ui.Spacer()
+				if l.gone {
+					ui.PrimaryButton(locales.Close()).OnClick(a.on(a.closeSignalDialog))
+					return
 				}
-			}
-			ui.Spacer()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if d.gone {
-				ui.PrimaryButton(locales.Close()).OnClick(func() {
-					a.closeSignalDialog()
-				})
-				return
-			}
-			ui.Button(locales.Cancel()).OnClick(func() {
-				a.closeSignalDialog()
+				ui.Button(locales.Cancel()).OnClick(a.on(a.closeSignalDialog))
+				ui.PrimaryButton(l.ok).Disabled(busy).OnClick(a.on(func() {
+					if a.processes.dlg == d {
+						a.sendSignal(d)
+					}
+				}))
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.PrimaryButton(ok).Disabled(d.busy).Clicked() && a.processes.dlg == d {
-				a.sendSignal(d)
-			}
 		})
 	})
 }

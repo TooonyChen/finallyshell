@@ -41,44 +41,35 @@ var cursorStyleChoices = []choice[config.CursorStyle]{
 	{config.CursorUnderline, locales.CursorStyleUnderline},
 }
 
-// choiceSelect is a select of choices showing *value, named name for
-// screen readers, and reports whether the user changed *value. With def,
-// the first choice is "Default: <def>", which stands for the zero value:
-// a host's choice to follow the settings. A value not among the choices,
-// as a newer version may have written, shows the first.
-func choiceSelect[K ~string](name string, value *K, choices []choice[K], def *K) bool {
-	labels := make([]string, 0, len(choices)+1)
+// choiceSelect is a select of choices showing what get says, named name
+// for screen readers; set takes the user's choice. With def, the first
+// choice is "Default: <def>", which stands for the zero value: a host's
+// choice to follow the settings. A value not among the choices, as a newer
+// version may have written, shows the first.
+func (a *App) choiceSelect[K ~string](name string, get func() K, set func(K), choices []choice[K], def func() K) ui.Element {
 	values := make([]K, 0, len(choices)+1)
 	if def != nil {
-		for _, ch := range choices {
-			if ch.value == *def {
-				labels = append(labels, locales.KeySeqDefault(ch.label()))
-				values = append(values, "")
-			}
-		}
+		values = append(values, "")
 	}
 	for _, ch := range choices {
-		labels = append(labels, ch.label())
 		values = append(values, ch.value)
 	}
-	chosen := labels[0]
-	for i, v := range values {
-		if v == *value {
-			chosen = labels[i]
+	label := func(v K) string {
+		if v == "" && def != nil {
+			for _, ch := range choices {
+				if ch.value == def() {
+					return locales.KeySeqDefault(ch.label())
+				}
+			}
 		}
-	}
-	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !ui.Select(&chosen, labels).Style(s.Width(240)).Label(name).Changed() {
-		return false
-	}
-	for i, l := range labels {
-		if l == chosen {
-			*value = values[i]
+		for _, ch := range choices {
+			if ch.value == v {
+				return ch.label()
+			}
 		}
+		return ""
 	}
-	return true
+	return a.pick(values, label, get, set).Style(s.Width(240)).Label(name)
 }
 
 // terminalDefaultsPage is the Terminal page of the options: the encoding
@@ -87,42 +78,32 @@ func choiceSelect[K ~string](name string, value *K, choices []choice[K], def *K)
 func (a *App) terminalDefaultsPage() {
 	ui.Form(func() {
 		ui.Field(locales.FieldEncoding(), func() {
-			e := a.settings.TermEncodingName()
-			if choiceSelect(locales.FieldEncoding(), &e, encodingChoices, nil) {
-				if e == config.EncodingUTF8 {
-					e = "" // the default, written as nothing
-				}
-				a.changeSettings(func() { a.settings.TermEncoding = e })
-			}
+			a.choiceSelect(locales.FieldEncoding(), func() config.Encoding { return a.settings.TermEncodingName() }, func(e config.Encoding) {
+				// The default is written as nothing.
+				a.changeSettings(func() { a.settings.TermEncoding = orZero(e, config.EncodingUTF8) })
+			}, encodingChoices, nil)
 		}).Description(locales.EncodingHint())
 		ui.Field(locales.FieldBackspace(), func() {
-			bs := a.settings.TermBackspaceKey()
-			if choiceSelect(locales.FieldBackspace(), &bs, backspaceChoices, nil) {
-				if bs == config.BackspaceDEL {
-					bs = ""
-				}
-				a.changeSettings(func() { a.settings.TermBackspace = bs })
-			}
+			a.choiceSelect(locales.FieldBackspace(), func() config.BackspaceKey { return a.settings.TermBackspaceKey() }, func(bs config.BackspaceKey) {
+				a.changeSettings(func() { a.settings.TermBackspace = orZero(bs, config.BackspaceDEL) })
+			}, backspaceChoices, nil)
 		})
 		ui.Field(locales.FieldDelete(), func() {
-			del := a.settings.TermDeleteKey()
-			if choiceSelect(locales.FieldDelete(), &del, deleteChoices, nil) {
-				if del == config.DeleteVT220 {
-					del = ""
-				}
-				a.changeSettings(func() { a.settings.TermDelete = del })
-			}
+			a.choiceSelect(locales.FieldDelete(), func() config.DeleteKey { return a.settings.TermDeleteKey() }, func(del config.DeleteKey) {
+				a.changeSettings(func() { a.settings.TermDelete = orZero(del, config.DeleteVT220) })
+			}, deleteChoices, nil)
 		})
 		ui.Field(locales.FieldCursorStyle(), func() {
-			style := a.settings.TermCursorStyle.Normal()
-			if choiceSelect(locales.FieldCursorStyle(), &style, cursorStyleChoices, nil) {
+			a.choiceSelect(locales.FieldCursorStyle(), func() config.CursorStyle { return a.settings.TermCursorStyle.Normal() }, func(style config.CursorStyle) {
 				a.changeSettings(func() { a.settings.TermCursorStyle = orZero(style, config.CursorBlock) })
-			}
+			}, cursorStyleChoices, nil)
 		}).Description(locales.CursorStyleHint())
 	})
-	defaults := a.settings.TermEncodingName() == config.EncodingUTF8 &&
-		a.settings.TermBackspaceKey() == config.BackspaceDEL && a.settings.TermDeleteKey() == config.DeleteVT220 &&
-		a.settings.TermCursorStyle == ""
+	defaults := func() bool {
+		return a.settings.TermEncodingName() == config.EncodingUTF8 &&
+			a.settings.TermBackspaceKey() == config.BackspaceDEL && a.settings.TermDeleteKey() == config.DeleteVT220 &&
+			a.settings.TermCursorStyle == ""
+	}
 	a.lookFooter(locales.KeySequencesNote(), func() {
 		a.settings.TermEncoding, a.settings.TermBackspace, a.settings.TermDelete = "", "", ""
 		a.settings.TermCursorStyle = ""

@@ -354,7 +354,7 @@ func New(plat Platform) *App {
 		passwords:       map[string]string{},
 		windows:         map[WindowKind]bool{},
 		panels:          map[*Session]*App{},
-		manager:         managerState{row: -1, win: WindowManager},
+		manager:         newManagerState(WindowManager),
 		layout:          defaultArrangement,
 		sideWidth:       defaultSideWidth,
 		monitorPct:      defaultMonitorPct,
@@ -373,6 +373,8 @@ func New(plat Platform) *App {
 		newRemote:     syncRemote,
 	}}
 	a.wins = []*mainWin{a.mainWin}
+	a.manager.link(a)
+	a.connTree.link(a)
 	a.hosts, _ = config.LoadHosts()
 	a.keys, _ = config.LoadKeys()
 	a.settings = config.LoadSettings()

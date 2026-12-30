@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"finallyshell/internal/config"
@@ -13,12 +14,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // tunnelState is a session's tunnels, as the "Tunnels" tab shows them:
 // those of its host when it last connected.
 type tunnelState struct {
-	runs  []*tunnelRun
-	table ui.ListState
+	runs []*tunnelRun
 }
 
 // tunnelRun is one of a session's tunnels. The tunnel itself counts its
@@ -163,93 +162,99 @@ func (a *App) tunnelPanel() {
 		return
 	}
 	ts := &s.tunnels
-	connected := s.status == statusConnected && s.client != nil
-	ui.Column().Key(s.ID).Style(style.Grow(1)).Children(func() {
+	connected := func() bool { return s.status == statusConnected && s.client != nil }
+	ui.Column().Style(style.Grow(1)).Children(func() {
 		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			switch {
-			case !connected:
-				widgets.Muted(locales.TunnelsOffline()).Style(style.Grow(1))
-			case len(ts.runs) == 0:
-				widgets.Muted(locales.TunnelsNone()).Style(style.Grow(1))
-			default:
-				ui.Spacer()
-			}
-			ui.Button(locales.TunnelsConfigure()).OnClick(func() {
-				a.editTunnels(s.Host)
-			})
+			widgets.Muted(a.live(func() string {
+				switch {
+				case !connected():
+					return locales.TunnelsOffline()
+				case len(ts.runs) == 0:
+					return locales.TunnelsNone()
+				}
+				return ""
+			})).Style(style.Grow(1))
+			ui.Button(locales.TunnelsConfigure()).OnClick(a.on(func() { a.editTunnels(s.Host) }))
 		})
-		runs := ts.runs
-		ts.table.Key = func(i int) any { return runs[i] }
-		ts.table.Label = func(i int) string { return tunnelKindLabel(runs[i].spec.Kind) + " " + runs[i].spec.ListenAddr() }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		ui.Table(&ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
-			a.tunnelCell(s, runs[row], col, connected)
-		}).Style(style.Grow(1))
+		ui.Table(a.live(func() []*tunnelRun { return slices.Clone(ts.runs) }), func(run *tunnelRun) *tunnelRun { return run }, tunnelStatusColumns(), func(run *tunnelRun, col int) {
+			a.tunnelCell(s, run, col, connected)
+		}).RowLabel(func(run *tunnelRun) string { return tunnelKindLabel(run.spec.Kind) + " " + run.spec.ListenAddr() }).
+			Style(style.Grow(1))
 	})
 }
 
-func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected bool) {
+func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected func() bool) {
 	t := &run.spec
+	// stat is what of returns of the tunnel's stats, "" while it does not
+	// listen.
+	stat := func(of func(st sshx.TunnelStats) string) func() string {
+		return a.live(func() string {
+			if run.fwd == nil {
+				return ""
+			}
+			return of(run.fwd.Stats())
+		})
+	}
 	switch col {
 	case 0:
 		ui.Text(tunnelKindLabel(t.Kind)).Style(style.SingleLine(true))
 	case 1:
-		addr := t.ListenAddr()
-		if run.fwd != nil {
-			addr = run.fwd.Addr().String()
-		}
-		ui.Text(addr).Style(style.SingleLine(true))
+		ui.Text(a.live(func() string {
+			if run.fwd != nil {
+				return run.fwd.Addr().String()
+			}
+			return t.ListenAddr()
+		})).Style(style.SingleLine(true))
 	case 2:
 		ui.Text(tunnelTarget(t)).Style(style.SingleLine(true))
 	case 3:
-		ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
-			color, text := style.Palette.TextMuted, locales.TunnelStopped()
+		type status struct {
+			color  style.Color
+			text   string
+			failed bool
+		}
+		st := a.live(func() status {
 			switch {
 			case run.starting:
-				color, text = style.Palette.Warning, locales.TunnelStarting()
+				return status{style.Palette.Warning, locales.TunnelStarting(), false}
 			case run.fwd != nil:
-				color, text = style.Palette.Success, locales.TunnelListening()
+				return status{style.Palette.Success, locales.TunnelListening(), false}
 			case run.err != nil:
-				color, text = style.Palette.Danger, describeTunnelError(run.err)
+				return status{style.Palette.Danger, describeTunnelError(run.err), true}
 			}
+			return status{style.Palette.TextMuted, locales.TunnelStopped(), false}
+		})
+		ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				widgets.StatusDot(color)
-				st := ui.Text(text).Style(style.MaxLines(2), style.Shrink(1), style.MinWidth(0)).Tooltip(text)
-				if run.err != nil && !run.starting {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					st.TextColor(style.Palette.Danger)
-				}
+				widgets.StatusDot(func() style.Color { return st().color })
+				text := func() string { return st().text }
+				ui.Text(text).Style(style.MaxLines(2), style.Shrink(1), style.MinWidth(0), style.TextColor(func() style.Color {
+					if st().failed {
+						return style.Palette.Danger
+					}
+					return style.Color{}
+				})).Tooltip(text)
 			})
-			if run.fwd != nil {
+			failed := stat(func(sshx.TunnelStats) string {
 				if err := run.fwd.DialErr(); err != nil {
-					msg := locales.TunnelDialFailed(err.Error())
-					widgets.Muted(msg).Style(style.FontSize(11.5), style.SingleLine(true)).Tooltip(msg)
+					return locales.TunnelDialFailed(err.Error())
 				}
-			}
+				return ""
+			})
+			ui.Show(func() bool { return failed() != "" }, func() {
+				widgets.Muted(failed).Style(style.FontSize(11.5), style.SingleLine(true)).Tooltip(failed)
+			})
 		})
 	case 4:
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if run.fwd != nil {
-			st := run.fwd.Stats()
-			ui.Text(locales.TunnelConnectionsCount(int(st.Active), int(st.Total))).Style(style.SingleLine(true))
-		}
+		ui.Text(stat(func(st sshx.TunnelStats) string { return locales.TunnelConnectionsCount(int(st.Active), int(st.Total)) })).Style(style.SingleLine(true))
 	case 5:
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if run.fwd != nil {
-			st := run.fwd.Stats()
-			ui.Text(locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down))).Style(style.SingleLine(true))
-		}
+		ui.Text(stat(func(st sshx.TunnelStats) string { return locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down)) })).Style(style.SingleLine(true))
 	case 6:
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if run.fwd != nil || run.starting {
-			ui.Button(locales.TunnelStop()).OnClick(func() {
-				run.stop()
-			})
-		} else if ui.Button(locales.TunnelStart()).Disabled(!connected).Clicked() && connected {
-			a.startTunnel(s, run)
-		}
+		ui.Show(a.live(func() bool { return run.fwd != nil || run.starting }), func() {
+			ui.Button(locales.TunnelStop()).OnClick(a.on(run.stop))
+		}, func() {
+			ui.Button(locales.TunnelStart()).Disabled(a.live(func() bool { return !connected() })).OnClick(a.on(func() { a.startTunnel(s, run) }))
+		})
 	}
 }
 
@@ -259,6 +264,6 @@ func (a *App) editTunnels(h *config.Host) {
 	opening := !a.windowOpen(WindowEditor)
 	a.editConnection(h)
 	if opening && a.editor != nil {
-		a.editor.nav.Page = editorTunnels
+		a.editor.nav.Page.Set(editorTunnels)
 	}
 }

@@ -98,7 +98,7 @@ func (e *stepError) Error() string { return e.step + ": " + e.err.Error() }
 func (e *stepError) Unwrap() error { return e.err }
 
 func newSession(h *config.Host) *Session {
-	s := &Session{ID: nextSessionID.Add(1), Host: h, start: startState{row: -1}}
+	s := &Session{ID: nextSessionID.Add(1), Host: h, start: newStartState()}
 	s.files.init()
 	return s
 }

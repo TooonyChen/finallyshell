@@ -1,6 +1,10 @@
 package app
 
 import (
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -134,13 +138,16 @@ func (a *App) outside(fn func()) {
 // there are that many: what it shows of the item at its place it binds,
 // with at.
 func (a *App) rows(n func() int, row func(i int)) {
-	ui.For(a.live(func() []int {
-		places := make([]int, n())
-		for i := range places {
-			places[i] = i
-		}
-		return places
-	}), func(i int) int { return i }, row)
+	ui.For(a.live(func() []int { return places(n()) }), func(i int) int { return i }, row)
+}
+
+// places are the places of n items, 0 to n-1.
+func places(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	return out
 }
 
 // at is items[i], or none past the end, as for the rows about to go once
@@ -150,4 +157,75 @@ func at[T any](items []T, i int) T {
 		return items[i]
 	}
 	return *new(T)
+}
+
+// dragFade has el show faintly where it was while it is dragged, and with
+// the opacity rest otherwise. Its copy under the pointer stays whole.
+func dragFade(el ui.Element, rest func() float32) {
+	dragged := ui.NewSignal(false)
+	el.OnDragging(dragged.Set).DragLook(style.Opacity(1)).Style(style.Opacity(func() float32 {
+		if dragged.Get() {
+			return 0.4
+		}
+		return rest()
+	}))
+}
+
+// whole is the opacity of what is not faded.
+func whole() float32 { return 1 }
+
+// check is a check box, named label, that shows what get says and sets
+// it with set.
+func (a *App) check(label string, get func() bool, set func(on bool)) ui.Element {
+	return ui.Checkbox(a.bind(get, set), label)
+}
+
+// settingCheck is check on a field of the settings, which saves them.
+func (a *App) settingCheck(label string, on *bool) ui.Element {
+	return ui.Checkbox(a.setting(on), label)
+}
+
+// settingUncheck is settingCheck on a field that says the opposite of the
+// check box, as those whose default is on.
+func (a *App) settingUncheck(label string, off *bool) ui.Element {
+	return a.check(label, func() bool { return !*off }, func(on bool) {
+		a.changeSettings(func() { *off = !on })
+	})
+}
+
+// pick is a drop-down of values, each shown by its name: the one get
+// says, or the first when that is none of them. set takes a choice.
+func (a *App) pick[T comparable](values []T, name func(T) string, get func() T, set func(T)) ui.Element {
+	labels := func() []string {
+		out := make([]string, len(values))
+		for i, v := range values {
+			out[i] = name(v)
+		}
+		return out
+	}
+	return ui.Select(a.bind(func() string {
+		return name(values[max(slices.Index(values, get()), 0)])
+	}, func(label string) {
+		if i := slices.Index(labels(), label); i >= 0 {
+			set(values[i])
+		}
+	}), a.live(labels))
+}
+
+// trimmed is bind for a text the state keeps without the blanks around
+// it, which stay in the field as it is typed in.
+func (a *App) trimmed(get func() string, set func(v string)) *ui.Signal[string] {
+	sig := ui.NewSignal(get())
+	ui.Watch(a.live(get), func(v, _ string) {
+		if v != strings.TrimSpace(sig.Peek()) {
+			sig.Set(v)
+		}
+	})
+	ui.Watch(sig.Get, func(v, _ string) {
+		if v = strings.TrimSpace(v); v != get() {
+			set(v)
+			a.changed()
+		}
+	})
+	return sig
 }

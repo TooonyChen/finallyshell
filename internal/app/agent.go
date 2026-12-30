@@ -53,40 +53,47 @@ func (ck *agentCheck) reset() { *ck = agentCheck{seq: ck.seq + 1} }
 
 // agentCheckView shows what ck found, under its Check button: nothing
 // before a check.
-func agentCheckView(ck *agentCheck) {
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	switch {
-	case ck.running:
-		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Spinner().Label(locales.AgentChecking())
-			widgets.Muted(locales.AgentChecking())
-		})
-	case !ck.done:
-	case ck.err != nil:
-		ui.Text(describeError(ck.err)).Style(s.TextColor(s.Palette.Danger)).Selectable()
-	case len(ck.keys) == 0:
-		ui.Text(locales.ErrAgentNoKeys(ck.addr)).Style(s.TextColor(s.Palette.Danger)).Selectable()
-	default:
-		ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
-			msg := locales.AgentConnectedAt(len(ck.keys), ck.addr)
-			if name := agentName(ck.addr); name != "" {
-				msg = locales.AgentConnectedNamed(len(ck.keys), name)
-			}
-			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-				ui.Text("✓").Style(s.TextColor(s.Palette.Success))
-				ui.Text(msg).Style(s.TextColor(s.Palette.Success), s.Grow(1), s.MinWidth(0))
-			})
-			for i, k := range ck.keys {
-				ui.Row().Key(i).Style(s.Gap(10), s.Align(s.Baseline)).Children(func() {
-					ui.Text(k.Type).Style(s.Font("monospace"), s.SingleLine(true), s.NoShrink(true))
-					ui.Text(shortFingerprint(k.Fingerprint)).Style(s.Font("monospace"), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true)).
-						Tooltip(k.Fingerprint)
-					ui.Text(k.Comment).Style(s.Font("monospace"), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-				})
-			}
-			widgets.Muted(locales.AgentTriedInTurn()).Style(s.FontSize(12))
-		})
+func (a *App) agentCheckView(ck *agentCheck) {
+	type look struct {
+		running, done bool
+		err           error
+		addr          string
+		keys          int
 	}
+	ui.DynamicOn(a.live(func() look { return look{ck.running, ck.done, ck.err, ck.addr, len(ck.keys)} }), func(look) {
+		switch {
+		case ck.running:
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Spinner().Label(locales.AgentChecking())
+				widgets.Muted(locales.AgentChecking())
+			})
+		case !ck.done:
+		case ck.err != nil:
+			ui.Text(describeError(ck.err)).Style(s.TextColor(s.Palette.Danger)).Selectable()
+		case len(ck.keys) == 0:
+			ui.Text(locales.ErrAgentNoKeys(ck.addr)).Style(s.TextColor(s.Palette.Danger)).Selectable()
+		default:
+			ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				msg := locales.AgentConnectedAt(len(ck.keys), ck.addr)
+				if name := agentName(ck.addr); name != "" {
+					msg = locales.AgentConnectedNamed(len(ck.keys), name)
+				}
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text("✓").Style(s.TextColor(s.Palette.Success))
+					ui.Text(msg).Style(s.TextColor(s.Palette.Success), s.Grow(1), s.MinWidth(0))
+				})
+				for _, k := range ck.keys {
+					ui.Row().Style(s.Gap(10), s.Align(s.Baseline)).Children(func() {
+						ui.Text(k.Type).Style(s.Font("monospace"), s.SingleLine(true), s.NoShrink(true))
+						ui.Text(shortFingerprint(k.Fingerprint)).Style(s.Font("monospace"), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true)).
+							Tooltip(k.Fingerprint)
+						ui.Text(k.Comment).Style(s.Font("monospace"), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+					})
+				}
+				widgets.Muted(locales.AgentTriedInTurn()).Style(s.FontSize(12))
+			})
+		}
+	})
 }
 
 // shortFingerprint shortens SHA256:<43 characters> to its first and last
@@ -153,7 +160,7 @@ func isAgentError(err error) bool {
 // openAgentSettings opens the options on the General page, where the
 // agent's address is.
 func (a *App) openAgentSettings() {
-	a.optionsNav.Page = pageGeneral
+	a.optionsNav.Page.Set(pageGeneral)
 	a.openOptions()
 }
 
@@ -164,23 +171,19 @@ func (a *App) agentOption() {
 	ui.Form(func() {
 		ui.Field(locales.OptionSSHAgent(), func() {
 			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
-				v := a.settings.SSHAgent
 				def := "$SSH_AUTH_SOCK"
 				if runtime.GOOS == "windows" {
 					def = sshx.DefaultAgentAddr()
 				}
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.TextInput(&v).Placeholder(locales.OptionSSHAgentDefault(def)).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(120)).Label(locales.OptionSSHAgent()).Changed() {
+				ui.TextInput(a.bind(func() string { return a.settings.SSHAgent }, func(v string) {
 					a.agentOptionCheck.reset()
 					a.changeSettings(func() { a.settings.SSHAgent = v })
-				}
-				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(a.agentOptionCheck.running).OnClick(func() {
+				})).Placeholder(locales.OptionSSHAgentDefault(def)).Label(locales.OptionSSHAgent()).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(120))
+				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(a.live(func() bool { return a.agentOptionCheck.running })).OnClick(a.on(func() {
 					a.checkAgent(&a.agentOptionCheck)
-				})
+				}))
 			})
-			agentCheckView(&a.agentOptionCheck)
+			a.agentCheckView(&a.agentOptionCheck)
 			widgets.Muted(locales.OptionSSHAgentNote()).Style(s.FontSize(12))
 			knownAgentsTable()
 			widgets.Muted(locales.OptionThisComputerOnly()).Style(s.FontSize(12))
@@ -195,13 +198,12 @@ func knownAgentsTable() {
 			widgets.Muted(locales.AgentTableApp()).Style(s.FontSize(12), s.Width(96), s.NoShrink(true))
 			widgets.Muted(locales.AgentTableAddress()).Style(s.FontSize(12), s.Grow(1))
 		})
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i, k := range knownAgents {
+		for _, k := range knownAgents {
 			addr := k.addr
 			if k.app == "Windows" {
 				addr = locales.AgentWindowsAddr(addr)
 			}
-			ui.Column().Key(i).Children(func() {
+			ui.Column().Children(func() {
 				ui.Divider()
 				ui.Row().Style(s.Gap(10), s.Padding(5, 10)).Children(func() {
 					ui.Text(k.app).Style(s.Font("monospace"), s.FontSize(12), s.Width(96), s.NoShrink(true))

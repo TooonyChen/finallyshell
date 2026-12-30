@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"finallyshell/internal/config"
@@ -129,76 +130,64 @@ func (a *App) quickEditorView() {
 		return
 	}
 	store := a.quick()
-	submit := false
-	var problem string
-	if ed.checked {
-		problem = ed.problem()
-	}
+	save := a.on(func() {
+		if a.quickUI.ed == ed {
+			a.saveQuickEditor()
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(18, 20, 8, 20)).Children(func() {
 			ui.Form(func() {
 				ui.Field(locales.FieldName(), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-					in := ui.TextInput(&ed.name).Placeholder(locales.QuickNamePlaceholder()).Style(s.Width(s.Fill))
+					in := ui.TextInput(a.bound(&ed.name)).Placeholder(locales.QuickNamePlaceholder()).OnSubmit(save).Style(s.Width(s.Fill))
 					if ed.id == "" {
 						in.AutoFocus()
 					}
-					// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-					submit = in.Submitted()
 				})
 				ui.Field(locales.QuickFieldGroup(), func() {
-					ids, labels := quickGroupChoices(store)
-					chosen := labels[0]
-					for i, id := range ids {
-						if id == ed.group {
-							chosen = labels[i]
+					ui.Select(a.bind(func() string {
+						ids, labels := quickGroupChoices(store)
+						return labels[max(slices.Index(ids, ed.group), 0)]
+					}, func(label string) {
+						ids, labels := quickGroupChoices(store)
+						if i := slices.Index(labels, label); i >= 0 {
+							ed.group = ids[i]
 						}
-					}
-					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if ui.Select(&chosen, labels).Style(s.Width(s.Fill)).Changed() {
-						for i, l := range labels {
-							if l == chosen {
-								ed.group = ids[i]
-							}
-						}
-					}
+					}), a.live(func() []string {
+						_, labels := quickGroupChoices(store)
+						return labels
+					})).Style(s.Width(s.Fill))
 				})
 				ui.Field(locales.QuickFieldCommand(), func() {
-					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.text in a *ui.Signal and pass it
-					area := ui.TextArea(&ed.text).Lines(5, 9).Style(s.Font("monospace"), s.Width(s.Fill))
+					area := ui.TextArea(a.bound(&ed.text)).Lines(5, 9).Style(s.Font("monospace"), s.Width(s.Fill))
 					if ed.id != "" {
 						area.AutoFocus()
 					}
-				}).Error(problem)
-				hint := locales.QuickEnterOn()
-				if !ed.enter {
-					hint = locales.QuickEnterOff()
-				}
+				}).Error(a.live(func() string {
+					if ed.checked {
+						return ed.problem()
+					}
+					return ""
+				}))
 				ui.Field("", func() {
-					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.enter in a *ui.Signal and pass it
-					ui.Checkbox(&ed.enter, locales.QuickEnter())
-				}).Description(hint)
+					ui.Checkbox(a.bound(&ed.enter), locales.QuickEnter())
+				}).Description(a.live(func() string {
+					if ed.enter {
+						return locales.QuickEnterOn()
+					}
+					return locales.QuickEnterOff()
+				}))
 			})
 		})
 		ui.Row().Style(s.Gap(8), s.Padding(10, 20, 16, 20), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ed.saveErr != nil {
-				ui.Text(locales.ErrSaveFailed(ed.saveErr.Error())).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
-			} else {
-				ui.Spacer()
-			}
-			ui.Button(locales.Cancel()).OnClick(func() {
-				a.closeWindow(WindowQuickCommand)
-			})
-			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			ui.PrimaryButton(locales.Save()).OnClick(func() {
-				submit = true
-			})
+			ui.Text(a.live(func() string {
+				if ed.saveErr == nil {
+					return ""
+				}
+				return locales.ErrSaveFailed(ed.saveErr.Error())
+			})).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.closeWindow(WindowQuickCommand) }))
+			ui.PrimaryButton(locales.Save()).OnClick(save)
 		})
 	})
-	if submit && a.quickUI.ed == ed {
-		a.saveQuickEditor()
-	}
 }

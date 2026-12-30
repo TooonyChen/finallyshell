@@ -29,8 +29,8 @@ import (
 func newMainWin() *mainWin {
 	return &mainWin{
 		active:   -1,
-		connTree: managerState{row: -1, win: WindowMain},
-		start:    startState{row: -1},
+		connTree: newManagerState(WindowMain),
+		start:    newStartState(),
 	}
 }
 
@@ -140,6 +140,7 @@ func (a *App) openMainWindowAt(from *mainWin, at *ui.Point) *mainWin {
 	w := newMainWin()
 	w.kind = mainKind(a.winCount)
 	w.connTree.win = w.kind
+	w.connTree.link(a)
 	w.bottomHidden = from.bottomHidden
 	a.in(w, func() {
 		a.restoreLeftPanel()

@@ -25,8 +25,7 @@ const managerToolbarMargin = 1.15
 
 // themeTextWidth is how wide s is in the theme's font.
 func themeTextWidth(s string) float32 {
-	w, _ := ui.ShapeText(s, style.Of(style.Font(theme.Font), style.FontSize(theme.FontSize)), 0).Size()
-	return w
+	return ui.ShapeText(s, style.Of(style.Font(lightTheme.Font), style.FontSize(lightTheme.FontSize)), 0).Width
 }
 
 // managerToolbarNeed is the room the toolbar's buttons take, with the
@@ -43,7 +42,7 @@ func managerToolbarNeed() float32 {
 }
 
 // managerSideWidths are the widths of the folder filter and the search
-// field in a toolbar row rowW wide, the previous frame's: what is left
+// field in a toolbar row rowW wide: what is left
 // beside the buttons and "Show deleted", the search field giving way
 // first. A row not laid out yet (0) gets the most.
 func managerSideWidths(rowW float32) (filter, search float32) {
@@ -51,7 +50,7 @@ func managerSideWidths(rowW float32) (filter, search float32) {
 		return managerFilterMax, managerSearchMax
 	}
 	box := themeTextWidth(locales.ShowDeleted()) + space(2) + 18 // the box and its gap
-	spare := rowW - 2*10 - 3*10 - managerToolbarNeed() - box           // padding and gaps of the row
+	spare := rowW - 2*10 - 3*10 - managerToolbarNeed() - box     // padding and gaps of the row
 	search = min(max(spare-managerFilterMax, managerSearchMin), managerSearchMax)
 	filter = min(max(spare-search, managerFilterMin), managerFilterMax)
 	return filter, search

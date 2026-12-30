@@ -102,36 +102,22 @@ func (a *App) changeTerminalSettings(fn func()) {
 func (a *App) mousePage() {
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		ui.Text(locales.MouseSelection()).Style(style.FontWeight(style.Bold))
-		on := a.settings.CopyOnSelect
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&on, locales.OptionCopyOnSelect()).Changed() {
+		a.check(locales.OptionCopyOnSelect(), func() bool { return a.settings.CopyOnSelect }, func(on bool) {
 			a.changeTerminalSettings(func() { a.settings.CopyOnSelect = on })
-		}
+		})
 		widgets.Muted(locales.OptionCopyOnSelectNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
 	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.MouseRightClick()).Style(style.FontWeight(style.Bold))
-		labels := make([]string, len(rightClicks))
-		chosen := rightClicks[0].label()
+		values := make([]config.RightClick, len(rightClicks))
+		names := map[config.RightClick]func() string{}
 		for i, rc := range rightClicks {
-			labels[i] = rc.label()
-			if rc.value == a.settings.RightClick {
-				chosen = labels[i]
-			}
+			values[i], names[rc.value] = rc.value, rc.label
 		}
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Select(&chosen, labels).Style(style.Width(320)).Label(locales.MouseRightClick()).Changed() {
-			for i, rc := range rightClicks {
-				if labels[i] == chosen {
-					a.changeTerminalSettings(func() { a.settings.RightClick = rc.value })
-				}
-			}
-		}
+		a.pick(values, func(v config.RightClick) string { return names[v]() }, func() config.RightClick { return a.settings.RightClick }, func(v config.RightClick) {
+			a.changeTerminalSettings(func() { a.settings.RightClick = v })
+		}).Style(style.Width(320)).Label(locales.MouseRightClick())
 		widgets.Muted(locales.MouseNextConnect()).Style(style.FontSize(12))
 	})
 
@@ -141,13 +127,9 @@ func (a *App) mousePage() {
 		if mouseGOOS == "darwin" {
 			key = "Cmd"
 		}
-		on := !a.settings.NoLinkClick
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&on, locales.OptionOpenLinks(key)).Changed() {
+		a.check(locales.OptionOpenLinks(key), func() bool { return !a.settings.NoLinkClick }, func(on bool) {
 			a.changeTerminalSettings(func() { a.settings.NoLinkClick = !on })
-		}
+		})
 		widgets.Muted(locales.OptionOpenLinksNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
@@ -155,18 +137,10 @@ func (a *App) mousePage() {
 		ui.Text(locales.MouseScrolling()).Style(style.FontWeight(style.Bold))
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.OptionWheelLines())
-			lines := float64(wheelLines(a.settings))
-			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep lines in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&lines, 1, maxWheelLines, 1).Style(style.Width(90)).Label(locales.OptionWheelLines()).Changed() {
-				a.changeTerminalSettings(func() {
-					a.settings.WheelLines = int(lines)
-					if a.settings.WheelLines == defaultWheelLines {
-						a.settings.WheelLines = 0 // the default, written as nothing
-					}
-				})
-			}
+			ui.NumberInput(a.bind(func() float64 { return float64(wheelLines(a.settings)) }, func(lines float64) {
+				// The default is written as nothing.
+				a.changeTerminalSettings(func() { a.settings.WheelLines = orZero(int(lines), defaultWheelLines) })
+			}), 1, maxWheelLines, 1).Style(style.Width(90)).Label(locales.OptionWheelLines())
 		})
 		if mouseGOOS == "windows" {
 			widgets.Muted(locales.OptionWheelLinesWindows()).Style(style.FontSize(12))

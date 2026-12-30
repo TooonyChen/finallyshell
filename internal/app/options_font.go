@@ -1,7 +1,8 @@
 package app
 
 import (
-	"strings"
+	"reflect"
+	"slices"
 
 	"finallyshell/internal/config"
 	"finallyshell/internal/widgets"
@@ -27,70 +28,62 @@ var fontWeights = []struct {
 // fontPage is the Font page: the terminal's font family, size, line
 // height, weight and ligatures, over a preview.
 func (a *App) fontPage() {
-	s := a.settings
+	number := func(get func() float32, set func(v float32), lo, hi, step float64) {
+		ui.NumberInput(a.bind(func() float64 { return float64(get()) }, func(v float64) {
+			a.changeTerminalSettings(func() { set(float32(v)) })
+		}), lo, hi, step).Style(style.Width(120))
+	}
 	ui.Form(func() {
 		ui.Field(locales.FontFamily(), func() {
-			family := s.TermFontFamily
-			// TODO(mygo 1.0): ui.Autocomplete takes a signal in 1.0, not a pointer: keep family in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Autocomplete(&family, a.monoFamilies()).Placeholder(locales.FontFamilyPlaceholder()).Style(style.Width(300)).Changed() {
-				a.changeTerminalSettings(func() { a.settings.TermFontFamily = strings.TrimSpace(family) })
-			}
+			ui.Autocomplete(a.trimmed(func() string { return a.settings.TermFontFamily }, func(v string) {
+				a.changeTerminalSettings(func() { a.settings.TermFontFamily = v })
+			}), a.live(a.monoFamilies)).Placeholder(locales.FontFamilyPlaceholder()).Style(style.Width(300))
 		}).Description(locales.FontFamilyHint())
 		ui.Field(locales.FontSize(), func() {
-			size := float64(a.termFont.Size)
-			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep size in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&size, 6, 48, 0.5).Style(style.Width(120)).Changed() {
-				a.changeTerminalSettings(func() { a.settings.TermFontSize = orZero(float32(size), config.DefaultTermFontSize) })
-			}
+			number(func() float32 { return a.termFont.Size }, func(v float32) { a.settings.TermFontSize = orZero(v, config.DefaultTermFontSize) }, 6, 48, 0.5)
 		})
 		ui.Field(locales.FontLineHeight(), func() {
-			lh := float64(orDefault(s.TermLineHeight, 1))
-			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep lh in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&lh, 0.8, 2, 0.05).Style(style.Width(120)).Changed() {
-				a.changeTerminalSettings(func() { a.settings.TermLineHeight = orZero(float32(lh), 1) })
-			}
+			number(func() float32 { return orDefault(a.settings.TermLineHeight, 1) }, func(v float32) { a.settings.TermLineHeight = orZero(v, 1) }, 0.8, 2, 0.05)
 		}).Description(locales.FontLineHeightHint())
 		ui.Field(locales.FontWeight(), func() {
-			names := make([]string, len(fontWeights))
-			chosen := locales.FontWeightRegular()
+			weights := make([]int, len(fontWeights))
 			for i, w := range fontWeights {
-				names[i] = w.name()
-				if w.weight == orDefault(s.TermFontWeight, 400) {
-					chosen = names[i]
-				}
+				weights[i] = w.weight
 			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&chosen, names).Style(style.Width(160)).Changed() {
-				for _, w := range fontWeights {
-					if w.name() == chosen {
-						a.changeTerminalSettings(func() { a.settings.TermFontWeight = orZero(w.weight, 400) })
-					}
+			a.pick(weights, fontWeightName, func() int {
+				// A weight that is not on offer shows as Regular.
+				if w := orDefault(a.settings.TermFontWeight, 400); slices.Contains(weights, w) {
+					return w
 				}
-			}
+				return 400
+			}, func(w int) {
+				a.changeTerminalSettings(func() { a.settings.TermFontWeight = orZero(w, 400) })
+			}).Style(style.Width(160))
 		}).Description(locales.FontWeightHint())
 		ui.Field("", func() {
-			ligatures := !s.TermNoLigatures
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ligatures in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Checkbox(&ligatures, locales.FontLigatures()).Changed() {
-				a.changeTerminalSettings(func() { a.settings.TermNoLigatures = !ligatures })
-			}
+			a.check(locales.FontLigatures(), func() bool { return !a.settings.TermNoLigatures }, func(on bool) {
+				a.changeTerminalSettings(func() { a.settings.TermNoLigatures = !on })
+			})
 		}).Description(locales.FontLigaturesHint())
 	})
 	a.lookPreview(false)
 	a.lookFooter(locales.LookAppliesNow(), func() {
 		a.settings.TermFontFamily, a.settings.TermFontSize, a.settings.TermLineHeight = "", 0, 0
 		a.settings.TermFontWeight, a.settings.TermNoLigatures = 0, false
-	}, s.TermFontFamily == "" && s.TermFontSize == 0 && s.TermLineHeight == 0 && s.TermFontWeight == 0 && !s.TermNoLigatures)
+	}, func() bool {
+		s := a.settings
+		return s.TermFontFamily == "" && s.TermFontSize == 0 && s.TermLineHeight == 0 && s.TermFontWeight == 0 && !s.TermNoLigatures
+	})
+}
+
+// fontWeightName is the name of a weight of fontWeights.
+func fontWeightName(weight int) string {
+	for _, w := range fontWeights {
+		if w.weight == weight {
+			return w.name()
+		}
+	}
+	return ""
 }
 
 // orDefault is v, or def when v is zero.
@@ -115,12 +108,10 @@ func orZero[T comparable](v, def T) T {
 // lookFooter is the end of a page of the terminal's look: a note, and a
 // button restoring the page's defaults with reset, disabled when they
 // are the defaults already.
-func (a *App) lookFooter(note string, reset func(), defaults bool) {
+func (a *App) lookFooter(note string, reset func(), defaults func() bool) {
 	ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Padding(4, 0, 0, 0)).Children(func() {
 		widgets.Muted(note).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
-		ui.Button(locales.LookRestoreDefaults()).Disabled(defaults).OnClick(func() {
-			a.changeTerminalSettings(reset)
-		})
+		ui.Button(locales.LookRestoreDefaults()).Disabled(a.live(defaults)).OnClick(a.on(func() { a.changeTerminalSettings(reset) }))
 	})
 }
 
@@ -128,42 +119,55 @@ func (a *App) lookFooter(note string, reset func(), defaults bool) {
 // settings set: a prompt, a listing in color, and code that ligatures
 // join, on the background; with palette, the theme's 16 colors under it.
 func (a *App) lookPreview(palette bool) {
-	a.lookPreviewTheme(palette, a.termColors())
+	a.lookPreviewTheme(palette, a.termColors)
 }
 
-func (a *App) lookPreviewTheme(palette bool, th *terminal.Theme) {
-	f := a.termFont
-	fg, pal := th.Foreground, th.Palette
-	weight := orDefault(f.Weight, 400)
-	bold := min(max(weight+300, 700), 900)
-	features := []string{}
-	if a.settings.TermNoLigatures {
-		features = []string{"calt=0", "liga=0"}
-	}
-	lines := [][]ui.Span{
-		{{Text: "tester@web-1", Color: pal[10], Weight: bold}, {Text: ":", Color: fg}, {Text: "~/deploy", Color: pal[12], Weight: bold}, {Text: "$ ls --color", Color: fg}},
-		{{Text: "logs", Color: pal[4], Weight: bold}, {Text: "  ", Color: fg}, {Text: "deploy.sh", Color: pal[2], Weight: bold}, {Text: "  README.md  ", Color: fg}, {Text: "backup.tar.gz", Color: pal[1], Weight: bold}},
-		{{Text: "if (a != b && c >= d) => x -> y   ", Color: fg}, {Text: "0O 1lI", Color: pal[3]}},
-		{{Text: "WARN ", Color: pal[11], Weight: bold}, {Text: "disk 81% ", Color: fg}, {Text: "ERROR ", Color: pal[9], Weight: bold}, {Text: "中文 日本語 한국어", Color: pal[6]}},
-		{{Text: "tester@web-1", Color: pal[10], Weight: bold}, {Text: ":", Color: fg}, {Text: "~/deploy", Color: pal[12], Weight: bold}, {Text: "$ ", Color: fg}, {Text: "█", Color: orDefault(th.Cursor, fg)}},
-	}
+// previewLook is what the preview draws with, made again as it changes.
+type previewLook struct {
+	font        terminal.Font
+	noLigatures bool
+	theme       *terminal.Theme
+}
+
+func (a *App) lookPreviewTheme(palette bool, th func() *terminal.Theme) {
 	ui.Text(locales.LookPreview()).Style(style.FontWeight(style.Bold), style.Padding(6, 0, 0, 0))
-	a.terminalBackdropColor(6, th.Background).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Padding(8, 10)).Children(func() {
-		ui.Column().Style(style.Gap(10)).Children(func() {
-			ui.Column().Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				for _, l := range lines {
-					// TODO(mygo 1.0): .Font(f.Family) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontSize(f.Size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontWeight(weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .LineHeight(1.2 * orDefault(f.LineHeight, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .FontFeatures() is gone: s.Columns(…) or s.Rows(…) in the element's Style make it a grid
-					ui.Spans(l).Style(style.Font(f.Family), style.FontSize(f.Size), style.FontWeight(style.Weight(weight)), style.LineHeight(1.2*orDefault(f.LineHeight, 1)), style.SingleLine(true)).FontFeatures(features...)
+	a.terminalBackdropColor(6, func() style.Color { return th().Background }).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Padding(8, 10)).Children(func() {
+		ui.DynamicOnFunc(a.live(func() previewLook {
+			return previewLook{a.termFont, a.settings.TermNoLigatures, th()}
+		}), func(look previewLook) {
+			ui.Column().Style(style.Gap(10)).Children(func() {
+				ui.Column().Children(look.sample)
+				if palette {
+					paletteSwatches(look.theme)
 				}
 			})
-			if palette {
-				paletteSwatches(th)
-			}
-		})
+		}, func(x, y previewLook) bool { return reflect.DeepEqual(x, y) })
 	})
+}
+
+// sample is the lines of the preview.
+func (l previewLook) sample() {
+	f, th := l.font, l.theme
+	fg, pal := th.Foreground, th.Palette
+	weight := orDefault(f.Weight, 400)
+	run := func(text string, color style.Color) ui.Span {
+		return ui.Span{Text: text, Style: style.Of(style.TextColor(color))}
+	}
+	bold := func(text string, color style.Color) ui.Span {
+		return ui.Span{Text: text, Style: style.Of(style.TextColor(color), style.FontWeight(style.Weight(min(max(weight+300, 700), 900))))}
+	}
+	lines := [][]ui.Span{
+		{bold("tester@web-1", pal[10]), run(":", fg), bold("~/deploy", pal[12]), run("$ ls --color", fg)},
+		{bold("logs", pal[4]), run("  ", fg), bold("deploy.sh", pal[2]), run("  README.md  ", fg), bold("backup.tar.gz", pal[1])},
+		{run("if (a != b && c >= d) => x -> y   ", fg), run("0O 1lI", pal[3])},
+		{bold("WARN ", pal[11]), run("disk 81% ", fg), bold("ERROR ", pal[9]), run("中文 日本語 한국어", pal[6])},
+		{bold("tester@web-1", pal[10]), run(":", fg), bold("~/deploy", pal[12]), run("$ ", fg), run("█", orDefault(th.Cursor, fg))},
+	}
+	features := ""
+	if l.noLigatures {
+		features = "calt=0, liga=0"
+	}
+	for _, line := range lines {
+		ui.Spans(line).Style(style.Font(f.Family), style.FontSize(f.Size), style.FontWeight(style.Weight(weight)), style.LineHeight(1.2*orDefault(f.LineHeight, 1)), style.SingleLine(true), style.FontFeatures(features))
+	}
 }

@@ -29,16 +29,12 @@ import (
 // layoutDrag is a block dragged on the Layout page.
 type layoutDrag struct{ b block }
 
-// layoutPageState is the Layout page's drag, as the last frame saw it:
-// the block dragged, and the place it is over ("" for none).
+// layoutPageState is the Layout page's drag: the block dragged, and the
+// place it is over ("" for none).
 type layoutPageState struct {
 	dragging bool
 	drag     block
 	over     config.Slot
-	// What this frame sees, which the next frame shows.
-	seenDragging bool
-	seenDrag     block
-	seenOver     config.Slot
 }
 
 // The thumbnail's largest width and height, in DIPs, which fit the page
@@ -55,23 +51,19 @@ const (
 // layoutMenuItem is the last entry of the context menus of the blocks
 // that move: it opens the Layout page.
 func (a *App) layoutMenuItem(m *ui.Menu) {
-	m.Item(locales.LayoutMenuItem()).OnClick(func() {
-		a.openLayoutPage()
-	})
+	m.Item(locales.LayoutMenuItem()).OnClick(a.on(a.openLayoutPage))
 }
 
 // openLayoutPage opens the options window on the Layout page.
 func (a *App) openLayoutPage() {
-	a.optionsNav.Page = pageLayout
+	a.optionsNav.Page.Set(pageLayout)
 	a.openOptions()
 	a.redraw()
 }
 
 // layoutPage is the Layout page.
 func (a *App) layoutPage() {
-	c := ui.Current()
-	st := &a.layoutUI
-	st.seenDragging, st.seenOver = false, ""
+	ui.OnCleanup(func() { a.layoutUI = layoutPageState{} })
 	ui.Column().Style(style.Gap(10)).Children(func() {
 		a.layoutHintLine()
 		a.layoutThumbnail()
@@ -79,19 +71,9 @@ func (a *App) layoutPage() {
 		a.layoutPresetRow()
 		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Padding(4, 0, 0, 0)).Children(func() {
 			widgets.Muted(locales.LayoutLocalNote()).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
-			ui.Button(locales.LayoutRestoreDefaults()).OnClick(func() {
-				a.restoreDefaultLayout()
-			})
+			ui.Button(locales.LayoutRestoreDefaults()).OnClick(a.on(a.restoreDefaultLayout))
 		})
 	})
-	if !st.seenDragging {
-		st.seenOver = ""
-	}
-	if st.seenDragging != st.dragging || st.seenDrag != st.drag || st.seenOver != st.over {
-		st.dragging, st.drag, st.over = st.seenDragging, st.seenDrag, st.seenOver
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
 }
 
 // layoutHintLine is the page's hint, or, while a block is dragged, what
@@ -99,14 +81,12 @@ func (a *App) layoutPage() {
 func (a *App) layoutHintLine() {
 	st := &a.layoutUI
 	ui.Row().Style(style.Height(24), style.Align(style.Center)).Children(func() {
-		if !st.dragging {
-			widgets.Muted(locales.LayoutHint())
-			return
-		}
-		text := layoutDropText(a.layout, st.drag, st.over)
-		ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Background(style.Palette.Accent)).Children(func() {
-			ui.Text(text).Style(style.TextColor(style.Palette.AccentText), style.FontSize(12.5), style.SingleLine(true))
-		}).Role(ui.RoleStatus).Label(text)
+		ui.Show(a.live(func() bool { return st.dragging }), func() {
+			text := a.live(func() string { return layoutDropText(a.layout, st.drag, st.over) })
+			ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Background(style.Palette.Accent)).Children(func() {
+				ui.Text(text).Style(style.TextColor(style.Palette.AccentText), style.FontSize(12.5), style.SingleLine(true))
+			}).Role(ui.RoleStatus).Label(text)
+		}, func() { widgets.Muted(locales.LayoutHint()) })
 	})
 }
 
@@ -180,155 +160,141 @@ func (a *App) thumbGeometryFor(l arrangement, dragging bool) thumbGeometry {
 }
 
 // layoutThumbnail is the thumbnail of the main window: a bar on top, as
-// a window's title bar, then the columns and the terminal. The places
-// keep their keys whatever the frame shows, so that a block dragged
+// a window's title bar, then the columns and the terminal. The blocks
+// stay the elements they are as a drag starts, so that a block dragged
 // stays the source of its drag as the empty places appear.
 func (a *App) layoutThumbnail() {
 	st := &a.layoutUI
-	l := a.layout
-	g := a.thumbGeometryFor(l, st.dragging)
-	// TODO(mygo 1.0): .Width(g.w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.Width(g.w), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6), style.Overflow(style.Clip), style.Background(style.Palette.Background)).
+	g := ui.NewMemo(a.live(func() thumbGeometry { return a.thumbGeometryFor(a.layout, st.dragging) }))
+	size := func(of func(g thumbGeometry) float32) func() float32 {
+		return func() float32 { return of(g.Get()) }
+	}
+	ui.Column().Style(style.Width(size(func(g thumbGeometry) float32 { return g.w })), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6), style.Overflow(style.Clip), style.Background(style.Palette.Background)).
 		Role(ui.RoleGroup).Label(locales.OptionsLayout()).Children(func() {
 		ui.Row().Style(style.Height(thumbBarHeight), style.Gap(3), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			for range 3 {
-				// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(5), style.Height(5), style.Radius(2.5), style.Background(style.Palette.TextMuted.Alpha(0.5)))
 			}
 		})
-		// TODO(mygo 1.0): .Height(g.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(style.Height(g.h), style.Align(style.Stretch)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if g.left > 0 {
-				// TODO(mygo 1.0): .Width(g.left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Column().Key("left").Style(style.Width(g.left), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0)).Children(func() {
-					a.thumbColumn(l, slotLeftTop, slotLeftBottom, g.leftPct, g.h)
+		ui.Row().Style(style.Height(size(func(g thumbGeometry) float32 { return g.h })), style.Align(style.Stretch)).Children(func() {
+			ui.Show(func() bool { return g.Get().left > 0 }, func() {
+				ui.Column().Style(style.Width(size(func(g thumbGeometry) float32 { return g.left })), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+					a.thumbColumn(slotLeftTop, slotLeftBottom, size(func(g thumbGeometry) float32 { return g.h * g.leftPct / 100 }))
 				})
-			}
-			ui.Column().Key("center").Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-				under := l[blockPanel] == slotUnderTerminal || st.dragging
-				term := ui.Box().Key("terminal")
-				if under {
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-					term.Height(g.h * g.under / 100).Shrink(0)
-				} else {
-					// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-					term.Grow(1)
-				}
-				term.Children(func() { a.thumbTerminal() })
-				if under {
-					a.thumbCell(l, slotUnderTerminal, func(e ui.Element) {
-						// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-						e.Grow(1).BorderWidth(1, 0, 0, 0).BorderColor(style.Palette.Border)
-					})
-				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if g.right > 0 {
-				// TODO(mygo 1.0): .Width(g.right) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Column().Key("right").Style(style.Width(g.right), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 0, 1)).Children(func() {
-					a.thumbColumn(l, slotRightTop, slotRightBottom, g.rightPct, g.h)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				under := a.live(func() bool { return a.layout[blockPanel] == slotUnderTerminal || st.dragging })
+				ui.Box().Style(style.Dynamic(func() style.Attr {
+					if under() {
+						g := g.Get()
+						return style.Of(style.Height(g.h*g.under/100), style.Shrink(0))
+					}
+					return style.Of(style.Grow(1))
+				})).Children(a.thumbTerminal)
+				ui.Show(under, func() {
+					a.thumbCell(slotUnderTerminal).Style(style.Grow(1), style.BorderWidth(1, 0, 0, 0), style.BorderColor(style.Palette.Border))
 				})
-			}
+			})
+			ui.Show(func() bool { return g.Get().right > 0 }, func() {
+				ui.Column().Style(style.Width(size(func(g thumbGeometry) float32 { return g.right })), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 0, 1)).Children(func() {
+					a.thumbColumn(slotRightTop, slotRightBottom, size(func(g thumbGeometry) float32 { return g.h * g.rightPct / 100 }))
+				})
+			})
 		})
 	})
 }
 
 // thumbColumn is a column of the thumbnail: the blocks of its places,
-// top over bottom at pct of h, or the one there is filling it; both
+// top, topH high, over bottom, or the one there is filling it; both
 // places while a block is dragged.
-func (a *App) thumbColumn(l arrangement, top, bottom config.Slot, pct, h float32) {
-	_, hasTop := l.at(top)
-	_, hasBottom := l.at(bottom)
-	both := (hasTop && hasBottom) || a.layoutUI.dragging
-	if both || hasTop {
-		a.thumbCell(l, top, func(e ui.Element) {
-			if both {
-				// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-				e.Height(h*pct/100).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(style.Palette.Border)
-			} else {
-				// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-				e.Grow(1)
+func (a *App) thumbColumn(top, bottom config.Slot, topH func() float32) {
+	has := func(s config.Slot) bool {
+		_, ok := a.layout.at(s)
+		return ok || a.layoutUI.dragging
+	}
+	hasTop, hasBottom := a.live(func() bool { return has(top) }), a.live(func() bool { return has(bottom) })
+	ui.Show(hasTop, func() {
+		a.thumbCell(top).Style(style.Dynamic(func() style.Attr {
+			if hasBottom() {
+				return style.Of(style.Height(topH()), style.Shrink(0), style.BorderWidth(0, 0, 1, 0), style.BorderColor(style.Palette.Border))
 			}
-		})
-	}
-	if both || hasBottom {
-		a.thumbCell(l, bottom, func(e ui.Element) {
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			e.Grow(1)
-		})
-	}
+			return style.Of(style.Grow(1))
+		}))
+	})
+	ui.Show(hasBottom, func() { a.thumbCell(bottom).Style(style.Grow(1)) })
 }
 
-// thumbCell is the place s of the thumbnail, sized by size: its block,
-// and while a block is dragged, the outline showing whether that block
-// may go there, which takes it.
-func (a *App) thumbCell(l arrangement, s config.Slot, size func(e ui.Element)) {
+// thumbCell is the place s of the thumbnail: its block, and while a block
+// is dragged, the outline showing whether that block may go there, which
+// takes it.
+func (a *App) thumbCell(s config.Slot) ui.Element {
 	st := &a.layoutUI
-	cell := ui.Column().Key(string(s)).Style(style.MinHeight(0), style.Overflow(style.Clip))
-	size(cell)
-	cell.Children(func() {
-		if b, ok := l.at(s); ok {
-			a.thumbBlock(b)
-		}
-		if !st.dragging {
-			return
-		}
-		d := st.drag
-		// The place the block left covers it fully: its copy follows
-		// the pointer.
-		inset := float32(2)
-		if l[d] == s {
-			inset = 0
-		}
-		over := ui.Column().Style(style.Position(style.Absolute), style.Top(inset), style.Left(inset), style.Right(inset), style.Bottom(inset), style.Radius(4), style.Align(style.Center), style.Justify(style.Center)).
-			Role(ui.RoleGroup).Label(slotName(s))
-		if !allows(d, s) {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			over.Background(dimColor())
-			return
-		}
-		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if v, ok := ui.Drop[layoutDrag](over); ok {
-			a.placeBlock(v.b, s)
-		}
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if v, ok := ui.DragOver[layoutDrag](over); ok && v.b == d {
-			st.seenOver = s
-		}
-		hovered := st.over == s
-		// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		over.Border(2, style.Palette.Accent).BorderStyle(style.Dashed)
-		_, taken := l.at(s)
-		label := ""
-		switch {
-		case l[d] == s:
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			over.Background(style.Palette.Background)
-			label = locales.LayoutOriginalPlace()
-		case !taken:
-			label = slotName(s)
-		}
-		if hovered {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
-			over.BorderStyle(style.Solid).Background(style.Palette.Accent.Alpha(0.22))
-		}
-		over.Children(func() {
-			if label != "" {
-				ui.Text(label).Style(style.TextColor(style.Palette.Accent), style.FontSize(12), style.SingleLine(true))
+	type held struct {
+		b  block
+		ok bool
+	}
+	return ui.Column().Style(style.MinHeight(0), style.Overflow(style.Clip)).Children(func() {
+		ui.DynamicOn(a.live(func() held { b, ok := a.layout.at(s); return held{b, ok} }), func(h held) {
+			if h.ok {
+				a.thumbBlock(h.b)
+			}
+		})
+		ui.DynamicOn(a.live(func() held { return held{st.drag, st.dragging} }), func(h held) {
+			if h.ok {
+				a.thumbOutline(s, h.b)
 			}
 		})
 	})
+}
+
+// thumbOutline covers the place s while the block d is dragged.
+func (a *App) thumbOutline(s config.Slot, d block) {
+	st := &a.layoutUI
+	l := a.layout
+	// The place the block left covers it fully: its copy follows the
+	// pointer.
+	inset := float32(2)
+	if l[d] == s {
+		inset = 0
+	}
+	over := ui.Column().Style(style.Position(style.Absolute), style.Top(inset), style.Left(inset), style.Right(inset), style.Bottom(inset), style.Radius(4), style.Align(style.Center), style.Justify(style.Center)).
+		Role(ui.RoleGroup).Label(slotName(s))
+	if !allows(d, s) {
+		over.Style(style.Background(dimColor()))
+		return
+	}
+	over.OnDragOver(func(v layoutDrag, on bool) {
+		if on && v.b == d {
+			st.over = s
+		} else if !on && st.over == s {
+			st.over = ""
+		}
+		a.changed()
+	}).OnDrop(func(v layoutDrag, _ ui.Point) {
+		a.placeBlock(v.b, s)
+		a.changed()
+	})
+	_, taken := l.at(s)
+	label := ""
+	bg := style.Color(style.Transparent)
+	switch {
+	case l[d] == s:
+		bg = style.Palette.Background
+		label = locales.LayoutOriginalPlace()
+	case !taken:
+		label = slotName(s)
+	}
+	over.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent), style.Dynamic(a.live(func() style.Attr {
+		if st.over == s {
+			return style.Of(style.BorderStyle(style.Solid), style.Background(style.Palette.Accent.Alpha(0.22)))
+		}
+		return style.Of(style.BorderStyle(style.Dashed), style.Background(bg))
+	})))
+	if label != "" {
+		over.Children(func() {
+			ui.Text(label).Style(style.TextColor(style.Palette.Accent), style.FontSize(12), style.SingleLine(true))
+		})
+	}
 }
 
 // dimColor is what covers a place a dragged block may not take, and the
@@ -367,39 +333,34 @@ func (a *App) thumbBlock(b block) {
 		bg = style.Palette.Background
 	}
 	el := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Padding(5, thumbPadX), style.Gap(4), style.Background(bg), style.Overflow(style.Clip), style.Cursor(style.CursorGrab)).Drag(layoutDrag{b}).Role(ui.RoleGroup).Label(blockName(b)).Tooltip(blockName(b))
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	if el.Dragging() {
-		st.seenDragging, st.seenDrag = true, b
-		// Its copy follows the pointer lifted, as the place it left
-		// shows under the outline on top of it.
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		el.Rotate(-2).Shadow(0, 4, 14, 0, style.RGB(0, 0, 0).Alpha(0.25)).Border(1, style.Palette.Accent)
-	}
+	// Its copy follows the pointer lifted, as the place it left shows
+	// under the outline on top of it.
+	el.OnDragging(func(on bool) {
+		*st = layoutPageState{}
+		if on {
+			st.dragging, st.drag = true, b
+		}
+		a.changed()
+	}).DragLook(style.Rotate(-2), style.Shadow(style.BoxShadow{Y: 4, Blur: 14, Color: style.RGB(0, 0, 0).Alpha(0.25)}), style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
 	el.Children(func() {
 		ui.Row().Style(style.Gap(thumbGripGap), style.Align(style.Center)).Children(func() {
 			ui.Icon(icons.Get("grip-vertical")).Style(style.FontSize(thumbGripSize), style.Width(thumbGripSize), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 			ui.Text(blockShortName(b)).Style(style.FontSize(thumbNameSize), style.SingleLine(true))
 		})
 		bar := func(w float32, color style.Color, h float32) {
-			// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Width(style.Fill), style.Height(h), style.Radius(h/2), style.Background(style.Palette.TextMuted.Alpha(0.15))).Children(func() {
 				ui.Box().Style(style.Width(w), style.Height(h), style.Radius(h/2), style.Background(color))
 			})
 		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch b {
 		case blockMonitor:
 			bar(14, colors.cpu, 4)
 			bar(46, colors.mem, 4)
 			bar(6, colors.swap, 4)
-			// TODO(mygo 1.0): .Background(colors.cpu.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(style.Fill), style.Height(16), style.Radius(2), style.Background(colors.cpu.Alpha(0.35)))
 		case blockSessions:
 			ui.Box().Style(style.Width(style.Fill), style.Height(8), style.Radius(2), style.Background(style.Palette.Accent))
 			for range 3 {
-				// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(style.Fill), style.Height(6), style.Radius(2), style.Background(style.Palette.TextMuted.Alpha(0.15)))
 			}
 		case blockPanel:
@@ -407,13 +368,11 @@ func (a *App) thumbBlock(b block) {
 				for i, name := range panelTabNames {
 					t := ui.Text(name()).Style(style.FontSize(10), style.SingleLine(true), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 					if i == 0 {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						t.TextColor(style.Palette.Accent)
+						t.Style(style.TextColor(style.Palette.Accent))
 					}
 				}
 			})
 			for range 2 {
-				// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(2), style.Background(style.Palette.TextMuted.Alpha(0.15)))
 			}
 		}
@@ -437,15 +396,11 @@ func (a *App) thumbTerminal() {
 			if i == 0 {
 				color = style.RGB(110, 190, 120).Alpha(0.7)
 			}
-			// TODO(mygo 1.0): .Background(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .MaxWidth(w * 300) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(2), style.Background(color), style.MaxWidth(w*300))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if a.layoutUI.dragging {
-			// TODO(mygo 1.0): .Background(dimColor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Show(a.live(func() bool { return a.layoutUI.dragging }), func() {
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(dimColor()))
-		}
+		})
 	})
 }
 
@@ -464,27 +419,10 @@ func (a *App) layoutSelects() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			label := ui.Text(blockName(b)).Style(style.SingleLine(true))
 			if first {
-				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-				label.Width(layoutLabelWidth)
+				label.Style(style.Width(layoutLabelWidth))
 			}
-			slots := blockSlots[b]
-			names := make([]string, len(slots))
-			chosen := ""
-			for i, s := range slots {
-				names[i] = slotName(s)
-				if s == a.layout[b] {
-					chosen = names[i]
-				}
-			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Select(&chosen, names).Style(style.Width(170)).Label(locales.LayoutPositionOf(blockName(b))).Changed() {
-				for i, n := range names {
-					if n == chosen {
-						a.placeBlock(b, slots[i])
-					}
-				}
-			}
+			a.pick(blockSlots[b], slotName, func() config.Slot { return a.layout[b] }, func(s config.Slot) { a.placeBlock(b, s) }).
+				Style(style.Width(170)).Label(locales.LayoutPositionOf(blockName(b)))
 		})
 	}
 	ui.Row().Style(style.Gap(20), style.Wrap(true)).Children(func() {
@@ -500,27 +438,21 @@ func (a *App) layoutPresetRow() {
 		// A little smaller than the selects, so that the four fit beside
 		// their label in the window at its default width.
 		ui.Text(locales.LayoutPresets()).Style(style.SingleLine(true), style.Margin(0, 4, 0, 0))
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, p := range layoutPresets {
-			on := a.layout.shown() == p.l.shown()
-			// TODO(mygo 1.0): ui.Toggle takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			b := ui.Toggle(&on, "").Style(style.Padding(5, 9)).Label(p.name())
-			if on {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				b.Border(1, style.Palette.Accent).Background(style.Palette.Accent.Alpha(0.08))
-			}
-			b.Children(func() {
-				t := ui.Text(p.name()).Style(style.FontSize(layoutPresetSize), style.SingleLine(true))
-				if on {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(style.Palette.Accent)
+			on := a.bind(func() bool { return a.layout.shown() == p.l.shown() }, func(bool) { a.setLayout(p.l) })
+			ui.Toggle(on, "").Style(style.Padding(5, 9), style.Dynamic(func() style.Attr {
+				if on.Get() {
+					return style.Of(style.BorderWidth(1), style.BorderColor(style.Palette.Accent), style.Background(style.Palette.Accent.Alpha(0.08)))
 				}
+				return style.Of()
+			})).Label(p.name()).Children(func() {
+				ui.Text(p.name()).Style(style.FontSize(layoutPresetSize), style.SingleLine(true), style.TextColor(func() style.Color {
+					if on.Get() {
+						return style.Palette.Accent
+					}
+					return style.Palette.Text
+				}))
 			})
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if b.Changed() {
-				a.setLayout(p.l)
-			}
 		}
 	})
 }

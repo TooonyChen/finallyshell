@@ -104,7 +104,30 @@ func loadIconTheme(key, installDir, home string) (*fileicons.Theme, error) {
 // fileIcon shows the icon of a file or folder named name, open or not,
 // the tree's root or not, in a box of 16 DIPs as VS Code's explorer.
 func (a *App) fileIcon(name string, dir, open, root bool) {
-	drawFileIcon(a.iconOf(name, dir, open, root, theme.Dark), dir)
+	a.fileIconOf(func() string { return name }, dir, func() bool { return open }, root)
+}
+
+// fileIconOf is fileIcon for a folder that opens and closes, or a file
+// that is renamed, where it shows.
+func (a *App) fileIconOf(name func() string, dir bool, open func() bool, root bool) {
+	// icon is the icon found, as a value, for one found again to be the
+	// same.
+	type icon struct {
+		fileicons.Icon
+		found bool
+	}
+	ui.DynamicOn(a.live(func() icon {
+		if ic := a.iconOf(name(), dir, open(), root, isDark()); ic != nil {
+			return icon{*ic, true}
+		}
+		return icon{}
+	}), func(ic icon) {
+		if ic.found {
+			drawFileIcon(&ic.Icon, dir)
+		} else {
+			drawFileIcon(nil, dir)
+		}
+	})
 }
 
 // iconOf returns the icon of a file or folder in the file panel's theme,
@@ -139,21 +162,17 @@ func (a *App) entryIcon(e remotefs.Entry) {
 // nil.
 func drawFileIcon(ic *fileicons.Icon, dir bool) {
 	ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case ic == nil && dir:
 			ui.Icon(icons.Get("folder")).Style(s.FontSize(14), s.TextColor(folderColor))
 		case ic == nil:
 			ui.Icon(icons.Get("file")).Style(s.FontSize(14), s.TextColor(s.Palette.TextMuted))
 		case ic.Image != nil:
-			ui.Image(ic.Image).Style(s.Width(16), s.Height(16))
+			ui.Image(func() ui.ImageSource { return ic.Image }).Style(s.Width(16), s.Height(16))
 		default:
-			// TODO(mygo 1.0): .Font(ic.Font) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontSize(13 * ic.Scale) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			t := ui.Text(string(ic.Glyph)).Style(s.Font(ic.Font), s.FontSize(13*ic.Scale), s.SingleLine(true), s.LineHeight(1))
 			if ic.HasColor {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				t.TextColor(ic.Color)
+				t.Style(s.TextColor(ic.Color))
 			}
 		}
 	})

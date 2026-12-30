@@ -631,8 +631,8 @@ func drawDropZones(pt *ui.Painter, r ui.Rect, side paneDir, moves bool, card ui.
 			pt.StrokeDashed(z, accent.Alpha(0.9), 6, 1.5)
 		}
 		span := ui.Span{Text: label, Style: style.Of(style.FontSize(13), style.TextColor(color))}
-		w, h := pt.MeasureText(z.W-12, span)
-		at := labelSpot(z, w, h, card)
+		text := ui.ShapeText(label, span.Style, z.W-12)
+		at := labelSpot(z, text.Width, text.Height, card)
 		pt.RichText(at.X, at.Y, z.W-12, span)
 	}
 }

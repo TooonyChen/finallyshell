@@ -11,12 +11,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// shortcutsPage is the state of Options › Terminal › Shortcuts: the row
-// chosen, and the dialog that takes a new key for it.
+// shortcutsPage is the state of Options › Terminal › Shortcuts: the
+// dialog that takes a new key for an action.
 type shortcutsPage struct {
-	list ui.ListState
-	row  int
 	// capturing shows the dialog for the action of capture.
 	capturing bool
 	capture   keyCapture
@@ -38,17 +35,10 @@ var optionAsAltShown = runtime.GOOS == "darwin"
 // as FinalShell's, with Change, Reset and Reset all, and Option as Alt on
 // macOS.
 func (a *App) shortcutsPageView() {
-	p := &a.shortcutsUI
 	goos := runtime.GOOS
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if optionAsAltShown {
 		ui.Column().Style(s.Gap(4), s.Padding(0, 0, 6, 0)).Children(func() {
-			on := a.settings.OptionAsAlt
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Checkbox(&on, locales.OptionAsAlt()).Changed() {
-				a.changeSettings(func() { a.settings.OptionAsAlt = on })
-			}
+			a.settingCheck(locales.OptionAsAlt(), &a.settings.OptionAsAlt)
 			widgets.Muted(locales.OptionAsAltNote()).Style(s.FontSize(12), s.PaddingStart(18))
 		})
 	}
@@ -57,45 +47,44 @@ func (a *App) shortcutsPageView() {
 		{Title: locales.ShortcutColKey(), ID: "key", Width: 130},
 		{Title: locales.ShortcutColDefault(), ID: "default", Width: 130},
 	}
-	p.list.Selected = &p.row
-	p.list.Label = func(i int) string { return shortcutActions[i].title() }
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	table := ui.Table(&p.list, cols, len(shortcutActions), func(row, col int) {
-		act := &shortcutActions[row]
+	chosen := ui.NewSignal(shortcutActions[0].id)
+	custom := func(id shortcutID) bool { return *actionOf(id).field(&a.settings.Shortcuts) != "" }
+	ids := make([]shortcutID, len(shortcutActions))
+	for i := range shortcutActions {
+		ids[i] = shortcutActions[i].id
+	}
+	ui.Table(ids, func(id shortcutID) shortcutID { return id }, cols, func(id shortcutID, col int) {
+		act := actionOf(id)
 		switch col {
 		case 0:
 			ui.Text(act.title()).Style(s.SingleLine(true))
 		case 1:
-			t := ui.Text(a.shortcutLabel(act.id)).Style(s.SingleLine(true))
-			if *act.field(&a.settings.Shortcuts) != "" {
-				// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-				t.Bold() // the user's
-			}
+			ui.Text(a.live(func() string { return a.shortcutLabel(id) })).Style(s.SingleLine(true), s.FontWeight(a.live(func() s.Weight {
+				if custom(id) { // the user's
+					return s.Bold
+				}
+				return s.Regular
+			})))
 		case 2:
-			t := ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(s.SingleLine(true))
-			if row != p.row {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				t.TextColor(s.Palette.TextMuted)
-			}
+			ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(s.SingleLine(true), s.TextColor(func() s.Color {
+				if chosen.Get() == id {
+					return s.Color{} // the chosen row's
+				}
+				return s.Palette.TextMuted
+			}))
 		}
-	}).Style(s.Height(328))
-	chosen := p.row >= 0 && p.row < len(shortcutActions)
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if table.Submitted() && chosen {
-		a.startCapture(shortcutActions[p.row].id)
-	}
+	}).Select(chosen).RowLabel(func(id shortcutID) string { return actionOf(id).title() }).
+		OnActivate(a.onWith(a.startCapture)).Style(s.Height(328))
 	ui.Row().Style(s.Gap(8)).Children(func() {
-		ui.Button(locales.ShortcutChange()).Disabled(!chosen).OnClick(func() {
-			a.startCapture(shortcutActions[p.row].id)
-		})
-		ui.Button(locales.ShortcutReset()).Disabled(!chosen || *shortcutActions[max(p.row, 0)].field(&a.settings.Shortcuts) == "").OnClick(func() {
-			act := &shortcutActions[p.row]
+		ui.Button(locales.ShortcutChange()).OnClick(a.on(func() { a.startCapture(chosen.Peek()) }))
+		ui.Button(locales.ShortcutReset()).Disabled(a.live(func() bool { return !custom(chosen.Get()) })).OnClick(a.on(func() {
+			act := actionOf(chosen.Peek())
 			a.changeSettings(func() { rebind(&a.settings.Shortcuts, goos, act.id, act.defaultKey(goos)) })
-		})
+		}))
 		ui.Box().Style(s.Grow(1))
-		ui.Button(locales.ShortcutResetAll()).Disabled(a.settings.Shortcuts == config.Shortcuts{}).OnClick(func() {
+		ui.Button(locales.ShortcutResetAll()).Disabled(a.live(func() bool { return a.settings.Shortcuts == config.Shortcuts{} })).OnClick(a.on(func() {
 			a.changeSettings(func() { a.settings.Shortcuts = config.Shortcuts{} })
-		})
+		}))
 	})
 	widgets.Muted(locales.ShortcutsNote()).Style(s.FontSize(12))
 	a.captureDialog()
@@ -113,9 +102,7 @@ func (a *App) startCapture(id shortcutID) {
 func (a *App) captureDialog() {
 	p := &a.shortcutsUI
 	goos := runtime.GOOS
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep p.capturing in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&p.capturing, func() {
+	ui.Dialog(a.bound(&p.capturing), func(ui.Element) {
 		cp := &p.capture
 		act := actionOf(cp.id)
 		ui.Column().Style(s.Width(420), s.Gap(10)).Children(func() {
@@ -125,17 +112,13 @@ func (a *App) captureDialog() {
 				prompt = locales.ShortcutCaptureDigits()
 			}
 			widgets.Muted(prompt)
-			text := locales.ShortcutCaptureWaiting()
-			if cp.taken {
-				text = cp.key.label(goos, act.digits)
-			}
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			field := ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface)).
+			ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface),
+				s.Focused(s.BorderWidth(2), s.BorderColor(s.Palette.Accent))).
 				Focusable().AutoFocus().Label(locales.ShortcutCaptureTitle(act.title())).
-				HandleInput(func(ev ui.InputEvent) bool {
+				OnKey(func(ev ui.KeyEvent) bool {
 					// Escape alone closes the dialog; the modifiers alone
 					// wait for a key.
-					if ev.Kind != ui.InputKeyDown || ev.Key == ui.KeyUnknown || ev.Key == ui.KeyEscape && ev.Mods == 0 {
+					if ev.Key == ui.KeyUnknown || ev.Key == ui.KeyEscape && ev.Mods == 0 {
 						return false
 					}
 					k := keyCombo{ev.Mods, ev.Key}
@@ -143,28 +126,35 @@ func (a *App) captureDialog() {
 						k.Key = ui.Key1
 					}
 					cp.key, cp.taken = k, true
+					a.changed()
 					return true
-				})
-			if field.Focused() {
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				field.Border(2, s.Palette.Accent)
-			}
-			field.Children(func() {
-				t := ui.Text(text).Style(s.FontSize(16))
-				if !cp.taken {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(s.Palette.TextMuted)
-				}
+				}).Children(func() {
+				ui.Text(a.live(func() string {
+					if cp.taken {
+						return cp.key.label(goos, act.digits)
+					}
+					return locales.ShortcutCaptureWaiting()
+				})).Style(s.FontSize(16), s.TextColor(a.live(func() s.Color {
+					if cp.taken {
+						return s.Palette.Text
+					}
+					return s.Palette.TextMuted
+				})))
 			})
-			problem := keyOK
-			if cp.taken {
-				problem = checkShortcut(goos, cp.id, cp.key)
+			problem := func() shortcutProblem {
+				if cp.taken {
+					return checkShortcut(goos, cp.id, cp.key)
+				}
+				return keyOK
 			}
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			switch {
-			case problem != keyOK:
-				ui.Text(problem.message(goos)).Style(s.TextColor(colors.problemText))
-			case cp.taken:
+			ui.DynamicOn(a.live(func() keyCapture { return *cp }), func(keyCapture) {
+				if p := problem(); p != keyOK {
+					ui.Text(p.message(goos)).Style(s.TextColor(colors.problemText))
+					return
+				}
+				if !cp.taken {
+					return
+				}
 				for _, id := range shortcutConflicts(&a.settings.Shortcuts, goos, cp.id, cp.key) {
 					ui.Text(locales.ShortcutConflict(actionOf(id).title())).Style(s.TextColor(colors.warningText))
 				}
@@ -174,22 +164,16 @@ func (a *App) captureDialog() {
 				if altShellKey(goos, cp.id, cp.key) {
 					ui.Text(locales.ShortcutShellAltWarn()).Style(s.TextColor(colors.warningText))
 				}
-			}
+			})
 			ui.Row().Style(s.Gap(8), s.Padding(6, 0, 0, 0)).Children(func() {
-				// TODO(mygo 1.0): this handler changes cp.key, cp.taken, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				ui.Button(locales.ShortcutUseDefault()).OnClick(func() {
-					cp.key, cp.taken = act.defaultKey(goos), true
-				})
+				ui.Button(locales.ShortcutUseDefault()).OnClick(a.on(func() { cp.key, cp.taken = act.defaultKey(goos), true }))
 				ui.Box().Style(s.Grow(1))
-				// TODO(mygo 1.0): this handler changes p.capturing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				ui.Button(locales.Cancel()).OnClick(func() {
-					p.capturing = false
-				})
-				ui.PrimaryButton(locales.Ok()).Disabled(!cp.taken || problem != keyOK).OnClick(func() {
+				ui.Button(locales.Cancel()).OnClick(a.on(func() { p.capturing = false }))
+				ui.PrimaryButton(locales.Ok()).Disabled(a.live(func() bool { return !cp.taken || problem() != keyOK })).OnClick(a.on(func() {
 					id, k := cp.id, cp.key
 					a.changeSettings(func() { rebind(&a.settings.Shortcuts, goos, id, k) })
 					p.capturing = false
-				})
+				}))
 			})
 		})
 	})

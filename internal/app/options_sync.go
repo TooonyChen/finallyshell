@@ -30,150 +30,121 @@ var syncIntervals = []int{5, 15, 30, 60}
 // password, what to include, when to sync, and syncing now.
 func (a *App) syncPage() {
 	c := ui.Current()
-	s := a.settings.Sync
+	s := &a.settings.Sync
+	provider := a.live(func() config.SyncProvider { return s.Provider })
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		widgets.Muted(locales.SyncIntro()).Style(style.FontSize(12))
 	})
-	if s.Provider != config.SyncOff {
-		a.loadSyncSecrets()
-		if !a.sync.stateLoaded {
-			a.sync.state, a.sync.stateLoaded = config.LoadSyncState(), true
-		}
-	}
-	ui.Form(func() {
-		ui.Field(locales.SyncService(), func() {
-			p := s.Provider
-			if choiceSelect(locales.SyncService(), &p, syncProviders, nil) {
-				a.changeSettings(func() { a.settings.Sync.Provider = p })
-				a.sync.err, a.sync.done, a.sync.confirmReplace = nil, nil, false
-			}
-		})
+	a.follow(func() {
 		if s.Provider == config.SyncOff {
 			return
 		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch s.Provider {
-		case config.SyncGist:
-			a.syncCredentialField(locales.SyncGistToken(), locales.SyncGistTokenHint())
-			ui.Field("", func() { ui.Link(locales.SyncGistNewToken(), gistTokenURL) })
-			a.syncTextField(locales.SyncGistID(), locales.SyncGistIDPlaceholder(), s.GistID,
-				func(v string) { a.settings.Sync.GistID = v }).Description(locales.SyncGistIDHint())
-		case config.SyncWebDAV:
-			a.syncTextField(locales.SyncWebDAVURL(), "https://dav.jianguoyun.com/dav/finallyshell/", s.WebDAVURL,
-				func(v string) { a.settings.Sync.WebDAVURL = v })
-			a.syncTextField(locales.SyncUser(), "", s.WebDAVUser, func(v string) { a.settings.Sync.WebDAVUser = v })
-			a.syncCredentialField(locales.SyncWebDAVPassword(), locales.SyncWebDAVPasswordHint())
-		case config.SyncS3:
-			a.syncTextField(locales.SyncS3Endpoint(), "https://<account>.r2.cloudflarestorage.com", s.S3Endpoint,
-				func(v string) { a.settings.Sync.S3Endpoint = v }).Description(locales.SyncS3EndpointHint())
-			a.syncTextField(locales.SyncS3Region(), "us-east-1", s.S3Region, func(v string) { a.settings.Sync.S3Region = v })
-			a.syncTextField(locales.SyncS3Bucket(), "", s.S3Bucket, func(v string) { a.settings.Sync.S3Bucket = v })
-			a.syncTextField(locales.SyncS3Key(), cloudsync.FileName, s.S3Key, func(v string) { a.settings.Sync.S3Key = v })
-			a.syncTextField(locales.SyncS3AccessKey(), "", s.S3AccessKeyID, func(v string) { a.settings.Sync.S3AccessKeyID = v })
-			a.syncCredentialField(locales.SyncS3SecretKey(), "")
+		a.loadSyncSecrets()
+		if !a.sync.stateLoaded {
+			a.sync.state, a.sync.stateLoaded = config.LoadSyncState(), true
+			a.changed()
 		}
-		ui.Field(locales.SyncPassword(), func() {
-			pw := a.sync.password
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pw in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.TextInput(&pw).Password(true).Style(style.Width(260)).Label(locales.SyncPassword()).Changed() {
-				a.setSyncPassword(pw)
-			}
-		}).Description(locales.SyncPasswordHint())
 	})
-
-	if s.Provider == config.SyncOff {
-		return
-	}
-	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
-		withPw := s.Passwords
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep withPw in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&withPw, locales.SyncIncludePasswords()).Changed() {
-			a.changeSettings(func() { a.settings.Sync.Passwords = withPw })
-		}
-		widgets.Muted(locales.SyncIncludePasswordsHint()).Style(style.FontSize(12), style.PaddingStart(18))
-		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			auto := s.Auto
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep auto in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Checkbox(&auto, locales.SyncAutomatically()).Changed() {
-				a.changeSettings(func() { a.settings.Sync.Auto = auto })
-				a.sync.nextCheck = a.sync.lastTry // check at once
+	ui.Form(func() {
+		ui.Field(locales.SyncService(), func() {
+			a.choiceSelect(locales.SyncService(), func() config.SyncProvider { return s.Provider }, func(p config.SyncProvider) {
+				a.changeSettings(func() { s.Provider = p })
+				a.sync.err, a.sync.done, a.sync.confirmReplace = nil, nil, false
+			}, syncProviders, nil)
+		})
+		ui.DynamicOn(provider, func(p config.SyncProvider) {
+			switch p {
+			case config.SyncGist:
+				a.syncCredentialField(locales.SyncGistToken(), locales.SyncGistTokenHint())
+				ui.Field("", func() { ui.Link(locales.SyncGistNewToken(), gistTokenURL) })
+				a.syncTextField(locales.SyncGistID(), locales.SyncGistIDPlaceholder(), &s.GistID).Description(locales.SyncGistIDHint())
+			case config.SyncWebDAV:
+				a.syncTextField(locales.SyncWebDAVURL(), "https://dav.jianguoyun.com/dav/finallyshell/", &s.WebDAVURL)
+				a.syncTextField(locales.SyncUser(), "", &s.WebDAVUser)
+				a.syncCredentialField(locales.SyncWebDAVPassword(), locales.SyncWebDAVPasswordHint())
+			case config.SyncS3:
+				a.syncTextField(locales.SyncS3Endpoint(), "https://<account>.r2.cloudflarestorage.com", &s.S3Endpoint).Description(locales.SyncS3EndpointHint())
+				a.syncTextField(locales.SyncS3Region(), "us-east-1", &s.S3Region)
+				a.syncTextField(locales.SyncS3Bucket(), "", &s.S3Bucket)
+				a.syncTextField(locales.SyncS3Key(), cloudsync.FileName, &s.S3Key)
+				a.syncTextField(locales.SyncS3AccessKey(), "", &s.S3AccessKeyID)
+				a.syncCredentialField(locales.SyncS3SecretKey(), "")
 			}
-			labels := make([]string, len(syncIntervals))
-			chosen := ""
-			for i, m := range syncIntervals {
-				labels[i] = locales.SyncEveryMinutes(m)
-				if m == s.IntervalOrDefault() {
-					chosen = labels[i]
-				}
-			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&chosen, labels).Style(style.Width(160)).Label(locales.SyncAutomatically()).Disabled(!s.Auto).Changed() {
-				for i, l := range labels {
-					if l == chosen {
-						m := syncIntervals[i]
-						a.changeSettings(func() { a.settings.Sync.Interval = m })
-					}
-				}
+			if p != config.SyncOff {
+				ui.Field(locales.SyncPassword(), func() {
+					ui.TextInput(a.bind(func() string { return a.sync.password }, a.setSyncPassword)).Password(true).
+						Label(locales.SyncPassword()).Style(style.Width(260))
+				}).Description(locales.SyncPasswordHint())
 			}
 		})
-		widgets.Muted(locales.SyncAutomaticallyHint()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
-	ui.Column().Style(style.Gap(8), style.Padding(12, 0, 0, 0)).Children(func() {
-		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-			ready := a.syncReady()
-			ui.PrimaryButton(locales.SyncNow()).Disabled(!ready || a.sync.running).OnClick(func() {
-				a.startSync(false, c.Now())
-			})
-			a.syncStatus(ready)
-		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if !a.sync.confirmReplace {
-			ui.Row().Children(func() {
-				// TODO(mygo 1.0): this handler changes a.sync.confirmReplace, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				ui.Button(locales.SyncReplaceRemote()).Disabled(!a.syncReady() || a.sync.running).OnClick(func() {
-					a.sync.confirmReplace = true
+	ui.Show(func() bool { return provider() != config.SyncOff }, func() {
+		ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+			a.settingCheck(locales.SyncIncludePasswords(), &s.Passwords)
+			widgets.Muted(locales.SyncIncludePasswordsHint()).Style(style.FontSize(12), style.PaddingStart(18))
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+				a.check(locales.SyncAutomatically(), func() bool { return s.Auto }, func(on bool) {
+					a.changeSettings(func() { s.Auto = on })
+					a.sync.nextCheck = a.sync.lastTry // check at once
 				})
+				a.pick(syncIntervals, func(m int) string { return locales.SyncEveryMinutes(m) }, func() int { return s.IntervalOrDefault() }, func(m int) {
+					a.changeSettings(func() { s.Interval = m })
+				}).Style(style.Width(160)).Label(locales.SyncAutomatically()).Disabled(a.live(func() bool { return !s.Auto }))
 			})
-			return
-		}
-		widgets.Muted(locales.SyncReplaceRemoteConfirm())
-		ui.Row().Style(style.Gap(8)).Children(func() {
-			ui.Button(locales.SyncReplaceRemoteYes()).OnClick(func() {
-				a.startSync(true, c.Now())
+			widgets.Muted(locales.SyncAutomaticallyHint()).Style(style.FontSize(12), style.PaddingStart(18))
+		})
+
+		ui.Column().Style(style.Gap(8), style.Padding(12, 0, 0, 0)).Children(func() {
+			blocked := a.live(func() bool { return !a.syncReady() || a.sync.running })
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+				ui.PrimaryButton(locales.SyncNow()).Disabled(blocked).OnClick(a.on(func() { a.startSync(false, c.Now()) }))
+				a.syncStatus()
 			})
-			ui.Button(locales.Cancel()).OnClick(func() {
-				a.sync.confirmReplace = false
+			ui.Show(a.live(func() bool { return !a.sync.confirmReplace }), func() {
+				ui.Row().Children(func() {
+					ui.Button(locales.SyncReplaceRemote()).Disabled(blocked).OnClick(a.on(func() { a.sync.confirmReplace = true }))
+				})
+			}, func() {
+				widgets.Muted(locales.SyncReplaceRemoteConfirm())
+				ui.Row().Style(style.Gap(8)).Children(func() {
+					ui.Button(locales.SyncReplaceRemoteYes()).OnClick(a.on(func() { a.startSync(true, c.Now()) }))
+					ui.Button(locales.Cancel()).OnClick(a.on(func() { a.sync.confirmReplace = false }))
+				})
 			})
 		})
 	})
 }
 
 // syncStatus says what sync is doing, did last, or lacks.
-func (a *App) syncStatus(ready bool) {
+func (a *App) syncStatus() {
 	st := &a.sync
-	text, color := "", style.Palette.TextMuted
-	switch {
-	case st.running:
-		text = locales.SyncRunning()
-	case st.err != nil:
-		text, color = syncErrorText(st.err), style.Palette.Danger
-	case !ready && st.loaded:
-		text = locales.SyncIncomplete()
-	case st.done != nil || !st.state.At.IsZero():
-		text = a.syncDoneText()
+	type status struct {
+		text   string
+		failed bool
 	}
-	if text != "" {
-		ui.Text(text).Style(style.TextColor(color), style.FontSize(12), style.Grow(1), style.MinWidth(0))
-	}
+	ui.DynamicOn(a.live(func() status {
+		switch {
+		case st.running:
+			return status{locales.SyncRunning(), false}
+		case st.err != nil:
+			return status{syncErrorText(st.err), true}
+		case !a.syncReady() && st.loaded:
+			return status{locales.SyncIncomplete(), false}
+		case st.done != nil || !st.state.At.IsZero():
+			return status{a.syncDoneText(), false}
+		}
+		return status{}
+	}), func(s status) {
+		if s.text == "" {
+			return
+		}
+		color := style.Palette.TextMuted
+		if s.failed {
+			color = style.Palette.Danger
+		}
+		ui.Text(s.text).Style(style.TextColor(color), style.FontSize(12), style.Grow(1), style.MinWidth(0))
+	})
 }
 
 // syncDoneText is what the last sync did, and when.
@@ -201,17 +172,13 @@ func (a *App) syncDoneText() string {
 	return strings.Join(append([]string{locales.SyncLastSynced(at)}, parts...), " · ")
 }
 
-// syncTextField is a field of the Sync page's settings, set with set as
-// it is typed.
-func (a *App) syncTextField(label, placeholder, value string, set func(string)) ui.Element {
+// syncTextField is the field of the Sync page's settings that value is,
+// set as it is typed.
+func (a *App) syncTextField(label, placeholder string, value *string) *ui.FieldElement {
 	return ui.Field(label, func() {
-		v := value
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.TextInput(&v).Placeholder(placeholder).Style(style.Width(360)).Label(label).Changed() {
-			a.changeSettings(func() { set(strings.TrimSpace(v)) })
-		}
+		ui.TextInput(a.trimmed(func() string { return *value }, func(v string) {
+			a.changeSettings(func() { *value = v })
+		})).Placeholder(placeholder).Label(label).Style(style.Width(360))
 	})
 }
 
@@ -219,16 +186,12 @@ func (a *App) syncTextField(label, placeholder, value string, set func(string)) 
 // credential store as it is typed.
 func (a *App) syncCredentialField(label, hint string) {
 	f := ui.Field(label, func() {
-		v := ""
-		if a.sync.credFor == a.settings.Sync.Provider {
-			v = a.sync.credential
-		}
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.TextInput(&v).Password(true).Style(style.Width(360)).Label(label).Changed() {
-			a.setSyncCredential(strings.TrimSpace(v))
-		}
+		ui.TextInput(a.trimmed(func() string {
+			if a.sync.credFor != a.settings.Sync.Provider {
+				return ""
+			}
+			return a.sync.credential
+		}, a.setSyncCredential)).Password(true).Label(label).Style(style.Width(360))
 	})
 	if hint != "" {
 		f.Description(hint)
