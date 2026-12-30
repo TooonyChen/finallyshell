@@ -94,14 +94,13 @@ type editTab struct {
 	openErr    error
 	openedWith string // the local copy, once opened
 
-	// Modified, and the line endings, as of the buffer's version modAt:
-	// asking the buffer compares the whole text, and counting the endings
-	// reads it. Converting the endings keeps the version, so it sets
-	// modKnown to false.
+	// Cache Modified and the status bar's line ending at version modAt.
+	// Clear modKnown after MarkSaved and SetLineEnding, which leave
+	// the version unchanged.
 	modKnown bool
 	modAt    uint64
 	modBuf   bool
-	ends     lineEndings
+	ending   string
 }
 
 func (t *editTab) name() string { return path.Base(t.path) }
@@ -143,23 +142,23 @@ func (t *editTab) modified() bool {
 	return t.modBuf || t.enc != t.savedEnc
 }
 
-// lineEndings are the line endings of t's text as it would be saved.
-func (t *editTab) lineEndings() lineEndings {
+// lineEnding is the status bar's ending, or "" for mixed endings.
+func (t *editTab) lineEnding() string {
 	if t.code == nil {
-		return lineEndings{}
+		return "\n"
 	}
 	t.refresh()
-	return t.ends
+	return t.ending
 }
 
-// refresh asks the buffer again whether it is modified, and counts its
-// line endings, when it changed since.
 func (t *editTab) refresh() {
 	buf := t.code.Buffer
 	if v := buf.Version(); !t.modKnown || v != t.modAt {
 		t.modKnown, t.modAt, t.modBuf = true, v, buf.Modified()
-		t.ends = lineEndings{}
-		buf.WriteTo(&t.ends)
+		t.ending = ""
+		if !buf.MixedLineEndings() {
+			t.ending = buf.LineEnding()
+		}
 	}
 }
 
