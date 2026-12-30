@@ -1,6 +1,9 @@
 package widgets
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -48,10 +51,7 @@ func NavPages(s *NavState, pages []NavPage) ui.Element {
 		}
 	}
 	if s.open == nil {
-		s.open = ui.NewSet[string]()
-		for id := range children {
-			s.open.Add(id)
-		}
+		s.open = ui.NewSet(slices.Collect(maps.Keys(children))...)
 	}
 	// The tree's choice, which starts at the first page and follows Page.
 	chosen := ui.NewSignal("")

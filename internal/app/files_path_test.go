@@ -113,6 +113,14 @@ func TestFilePathBar(t *testing.T) {
 		t.Fatalf("Escape left editing=%v, directory=%q", s.files.pathEditing, s.files.cwd)
 	}
 	edit("/missing")
+	// The window losing the keyboard, as the user switches apps, leaves it.
+	tt.SetFocused(false)
+	tt.Frame()
+	tt.SetFocused(true)
+	tt.Frame()
+	if !s.files.pathEditing || s.files.pathEdit != "/missing" {
+		t.Fatalf("switching apps left editing=%v, draft=%q", s.files.pathEditing, s.files.pathEdit)
+	}
 	clickPencil()
 	if s.files.pathEditing || s.files.pathEdit != child {
 		t.Fatalf("second pencil click left editing=%v, draft=%q", s.files.pathEditing, s.files.pathEdit)

@@ -172,7 +172,7 @@ func (a *App) openFileSearch(s *Session) {
 			}).
 			Style(style.Grow(1), style.MinWidth(0)).Label(locales.SearchFiles())
 		in.OnFocusLeave(func() {
-			if fs.open && fs.text == "" {
+			if fs.open && fs.text == "" && !in.FocusWithin() { // not as the user switches apps
 				f.closeSearch()
 				a.changed()
 			}

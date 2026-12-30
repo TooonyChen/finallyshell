@@ -44,7 +44,8 @@ func (a *App) breadcrumbBar(s *Session) {
 		}
 	})
 	bar.OnFocusLeave(func() {
-		if f.pathEditing {
+		// Not as the user switches apps, see renameField.
+		if f.pathEditing && !bar.FocusWithin() {
 			leave()
 			a.changed()
 		}

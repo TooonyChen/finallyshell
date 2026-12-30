@@ -378,7 +378,11 @@ func (a *App) groupNameField() {
 			}
 			end(false)
 			return true
-		}).OnPressOutside(func() { end(true) }).OnFocusLeave(func() { end(true) })
+		}).OnPressOutside(func() { end(true) }).OnFocusLeave(func() {
+		if !in.FocusWithin() { // not as the user switches apps, see renameField
+			end(true)
+		}
+	})
 }
 
 // endGroupNaming hides the group name field, adding the group or

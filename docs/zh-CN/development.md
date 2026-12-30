@@ -21,7 +21,7 @@
 
 ## 运行
 
-Finallyshell 需要 Go 1.27.4+。界面用 [MyGo](https://github.com/egoist/mygo) 的原生 UI，终端是 MyGo 的 terminal 插件，底层是 libghostty-vt，运行时加载，所以不需要 cgo。
+Finallyshell 需要 Go 1.27.4+。界面用 [MyGo](https://github.com/egoist/mygo) 1.0 的原生 UI，终端是 MyGo 的 terminal 插件，底层是 libghostty-vt，运行时加载，所以不需要 cgo。
 
 ```sh
 go tool mygo dev     # 开发模式，改代码自动重启
@@ -33,7 +33,7 @@ go test ./...
 
 ## 测试
 
-界面代码用 `ui.NewTester` 在没有窗口的情况下测试，`tt.Image()` 返回窗口的一帧画面。
+界面代码用 `ui.NewTester` 在没有窗口的情况下测试，`tt.Image()` 返回窗口的一帧画面。测试不经控件直接改状态时，之后要调用 `a.changed()`（见[视图怎样跟随状态](#视图怎样跟随状态)）。测试窗口的时钟只随输入、`tt.Frame()` 和 `tt.Advance()` 前进；取决于布局结果的内容（比如终端的行列数）晚一帧才显示。
 
 用真实服务器跑集成测试（连接、终端、监控、拖拽上传、下载）：
 
@@ -183,6 +183,7 @@ internal/
   widgets/           可复用的小控件：图标按钮、用量条、折线图、表单行、左侧导航加页面（nav.go）
   app/               界面和状态
     app.go           App 状态、打开/关闭会话
+    state.go         视图怎样跟随状态：changed、live、on、follow，以及在它们之上的辅助函数（绑定设置、对话框、保留滚动位置的列表）
     layout.go        主窗口布局的模型：可移动的各块、每块能去的位置、移动一块（交换，再去第一个空位）、预设、从设置和旧文件读出布局
     layoutview.go    按布局搭出主窗口：各栏、终端和终端下方的位置、最小尺寸、窗口窄时把各栏收窄
     rightcolumn.go   终端右边的一栏：宽度、在右栏隐藏的面板、右键菜单的移到右边和移回
@@ -234,7 +235,7 @@ internal/
     dialogs.go       密码、主机指纹、覆盖确认
     options.go       选项窗口：页面列表和“常规”页
     options_appearance.go “常规”页的“外观”：浅色、深色或跟随系统
-    palette.go       应用的浅色和深色主题、主题之外的两套颜色，以及每个窗口用来按这一帧的外观选用它们的 useTheme
+    palette.go       应用的浅色和深色主题、主题之外的两套颜色，以及每个窗口都调用、让窗口跟随系统外观或所选外观的 useTheme
     options_updates.go “常规”页的“更新”一行：版本、检查、副本为什么不能更新
     keyseq.go        选项的“终端”页（默认编码、退格键、删除键和光标样式），连接编辑器共用的选项，以及退格键和删除键的处理
     mouse.go         “终端 › 鼠标”页，以及这些设置怎样变成终端的选项
@@ -254,16 +255,31 @@ internal/
     editor_proxy.go  连接编辑器的“代理”页
     editor_tunnels.go 连接编辑器的“隧道”页：表格和添加/编辑对话框
     proxy.go         经过代理和跳板机连接：拨号用的选项、连接前要问的密码、各跳错误的翻译
-    sync.go          同步：主机和设置组成的数据，在密码队列上读取已保存的密码，由主窗口的帧驱动自动同步，应用同步带回的结果（同步期间的改动再合并一次）
+    sync.go          同步：主机和设置组成的数据，在密码队列上读取已保存的密码，由主窗口的定时器驱动自动同步，应用同步带回的结果（同步期间的改动再合并一次）
     options_sync.go  选项里的“同步”页
     secrets.go       记住密码：凭据存储的键、后台读写队列、“记住密码”、密码框、彻底删除和复制连接时的密码
     closing.go       关闭主窗口、退出时做什么：隐藏到托盘、先确认
-    windows.go       子窗口：按种类打开/聚焦/关闭，重绘所有窗口
+    windows.go       子窗口：按种类打开/聚焦/关闭，让所有窗口跟随改动
     mainwin.go       一个主窗口的状态（mainWin：它的会话、选中的行、左侧面板的页、底部面板的标签、它的对话框），App 嵌入当前使用的那个：a.in(w, fn)、inWindowOf(s, fn)、everySession、isOpen；第一个以外的主窗口、在窗口之间移动会话、“在新窗口打开”
     format.go        大小、速度、延迟的格式化
 ```
 
 依赖方向是单向的：`app` 用其他所有包，`widgets` 只用 `icons`，其余包既不依赖界面，也互不依赖。
+
+## 视图怎样跟随状态
+
+MyGo 1.0 的视图只运行一次：做出来的元素一直在，会变的部分绑定到信号。应用的状态仍是普通的 Go 值（`core`、`mainWin`、`Session` 和它们里面的东西），由一个信号 `core.rev` 代表全部（`state.go`）：
+
+- 读状态的写在 `a.live(func() T { ... })` 里：文字、样式、`ui.Show` 的条件、`ui.For`、列表和表格的各项、`ui.DynamicOn` 的键。状态改变后它们重新运行，只有结果不同的才重新布局和绘制。直接在视图函数体里读的值，停在视图做出来的那一刻。
+- 改状态的写在 `a.on(func() { ... })` 里，处理函数带参数时用 `a.onWith`，它们会调用 `a.changed()`。goroutine 只通过 `App.post` 改状态，它也会调用。
+- 跟随状态做的事用 `a.follow(fn)`。
+- 控件自己编辑或保存的是信号：状态里的一个字段用 `a.bound(&field)`，一个设置用 `a.setting(&a.settings.X)`（会保存），其他的用 `a.bind(get, set)`；某样东西在时才打开的对话框用 `a.dialog`。
+- `ui.DynamicOn` 会重新做出它那一部分，里面的焦点、滚动位置和打开的菜单都会丢失，所以它的键只放决定有哪些元素的东西：显示哪个会话、区域放在哪、状态属于哪一种。
+- 列表或表格随标签页再次出现时，用 `keepList` 和 `keepTable` 回到原来滚动到的位置。
+- 绑定要通过指针读状态的方法或闭包：结构体的方法值（`a.live(ed.key.file)`）复制的是当时的结构体。
+- 每个视图要有自己的 `editor.State`；显示同一份文字的几个视图共用 `editor.Buffer`。
+
+`reserveElements`（`windows.go`）绕开 MyGo 1.0.0-beta.19 的一个布局问题，注释里写了什么时候可以去掉。
 
 ## 子窗口
 
@@ -279,9 +295,9 @@ internal/
 - 每种窗口（`WindowKind`）同时只开一个：`a.openWindow(spec, view)` 在已经打开时只把它提到前面。`WindowSpec` 写标题（locales 里的函数，切换语言时重新取）、内容区大小、最小尺寸、父窗口（默认是发起的主窗口）和是否模态。`TopLevel` 让它成为和主窗口并排的窗口，而不是子窗口：没有所有者，不是模态，可以最小化，点哪个窗口哪个就到前面。文件编辑器和面板的窗口是顶层窗口；它们的询问画在自己的视图里，不会开在它们后面。
 - 窗口里按 Esc（macOS 上还有 Cmd+W）或调用 `a.closeWindow(kind)` 关闭。关闭父窗口会一起关闭它的子窗口；关闭主窗口会关闭所有子窗口，MyGo 不会跟着关掉的顶层窗口由主窗口关闭时调用的 `App.CloseAll` 关闭。`WindowSpec.OwnKeys` 把 Esc 和 Cmd+W 留给窗口自己（文件编辑器用 Cmd+W 关闭标签）。`CloseRequested` 在用户点关闭按钮时先问窗口，返回 false 就不关（编辑器有没保存的修改时先问），程序自己关窗口不问。`Closed` 在窗口关掉后调用。标题变了（编辑器换了标签）调用 `Platform.RetitleWindow`。
 - 一个主窗口的状态是一个 `mainWin`（`mainwin.go`），`App` 嵌入当前使用的那个：`a.sessions`、`a.active`、`a.bottomTab` 等等是正在构建视图的那个窗口的（`viewOf`），不在视图里时是第一个窗口的。不是主窗口视图的代码要改某个会话所在窗口显示的内容时（比如 goroutine 投递的工作），用 `a.inWindowOf(s, fn)`；“所有会话”用 `a.everySession()`，“它还开着吗”用 `a.isOpen(s)`，不要写 `slices.Contains(a.sessions, s)`。
-- 第一个以外的主窗口（`openMainWindow`）也经 `openWindow` 打开，是各有一种 kind 的顶层窗口（`main:1`、`main:2`……，即 `mainWin.kind`；第一个窗口的是 `WindowMain`），带 `OwnKeys`，Esc 和关闭标签的快捷键留给视图自己；带 `Main`，平台在第一个窗口隐藏到托盘时一起隐藏它们、显示时一起显示（`closeWindows` 不关它们）；带 `Cascade`，开在来源窗口的右下方，而不是居中在它上面。不写 `Parent` 的窗口开在当前使用的主窗口（发起的那个）上面；`a.here()` 是正在构建视图的窗口（包括面板窗口），给文件选择框和 `Confirmation.Parent` 用。它们的 `CloseRequested` 像“关闭全部”那样询问，`Closed` 关掉它们的行并把 `mainWin` 从 `a.wins` 里去掉，最后一行关闭或移走的窗口由 `closeIfEmpty` 关闭。`moveToWindow` 在窗口之间移动会话和它的面板行：终端不绑定窗口，它的视图直接在另一个窗口里构建。全屏按窗口分开：平台的 `SetFullScreen` 带窗口的 kind。`buildMain` 里每帧做的事（保存布局和命令编辑器的文字、同步）在每个窗口的帧里都跑；它们不到时间什么也不做，所以窗口多了也不会做得更频繁。
-- 会话列表自己拖动它的行（`sessiondrag.go`），不用 `ListState.Reorder`：后者在行被拖到窗口边缘以外松手时不告诉应用。会话行是 `sessionDrag` 的 `Drag` 来源，列表是它的 `Drop` 目标，按各行的位置算出放到哪里，行自己画出位置线；列表靠近顶部和底部时由 MyGo 滚动，和任何滚动容器一样。这样按下归这一行，所以点击时由它自己选中会话（`chooseRow`），双击用 `DoubleClicked` 重新连接。没有放到任何地方的行会报告松手的位置（`DragMissed`，窗口坐标）；`dropOutside` 加上窗口的 `Platform.WindowBounds` 得到屏幕上的点，按 `Platform.WindowOrder` 的顺序（前面的在先：最后获得焦点的那个，因为没有系统告诉窗口的前后顺序）问各个主窗口谁包含它，用 `moveToWindow` 把会话移过去，或移到在这一点打开的新窗口（`WindowSpec.At`，平台用 `placeAt` 让它留在显示器的工作区内），都在列表构建完之后（`a.afterList`）。Wayland 下 `WindowBounds` 什么也不告诉，拖出窗口的行开在一个由系统摆放的新窗口里。测试里用 `fakePlatform` 的 `place` 把窗口放到屏幕上。
-- 所有窗口共用一个 `App`，都在 UI 线程上。一个窗口只会在自己的输入之后重绘。改了别的窗口也显示的状态（保存的主机、设置）之后调用 `a.redraw()`，重绘所有窗口。`App.post` 投递的工作做完也会重绘所有窗口。
+- 第一个以外的主窗口（`openMainWindow`）也经 `openWindow` 打开，是各有一种 kind 的顶层窗口（`main:1`、`main:2`……，即 `mainWin.kind`；第一个窗口的是 `WindowMain`），带 `OwnKeys`，Esc 和关闭标签的快捷键留给视图自己；带 `Main`，平台在第一个窗口隐藏到托盘时一起隐藏它们、显示时一起显示（`closeWindows` 不关它们）；带 `Cascade`，开在来源窗口的右下方，而不是居中在它上面。不写 `Parent` 的窗口开在当前使用的主窗口（发起的那个）上面；`a.here()` 是正在构建视图的窗口（包括面板窗口），给文件选择框和 `Confirmation.Parent` 用。它们的 `CloseRequested` 像“关闭全部”那样询问，`Closed` 关掉它们的行并把 `mainWin` 从 `a.wins` 里去掉，最后一行关闭或移走的窗口由 `closeIfEmpty` 关闭。`moveToWindow` 在窗口之间移动会话和它的面板行：终端不绑定窗口，它的视图直接在另一个窗口里构建。全屏按窗口分开：平台的 `SetFullScreen` 带窗口的 kind。要等一会儿再做的事（保存布局和命令编辑器的文字、同步）用各窗口自己的定时器（`Context.After`），别的窗口已经做过就什么也不做。
+- 会话列表自己拖动它的行（`sessiondrag.go`），不用列表的 `Reorder`：后者在行被拖到窗口边缘以外松手时不告诉应用。会话行是 `sessionDrag` 的 `Drag` 来源，列表接收它（`OnDrop`），按各行的位置算出放到哪里，行自己画出位置线；列表靠近顶部和底部时由 MyGo 滚动，和任何滚动容器一样。这样按下归这一行，所以点击时由它自己选中会话（`chooseRow`），双击时重新连接。没有放到任何地方的行会报告松手的位置（`OnDragMissed`，窗口坐标）；`dropOutside` 加上窗口的 `Platform.WindowBounds` 得到屏幕上的点，按 `Platform.WindowOrder` 的顺序（前面的在先：最后获得焦点的那个，因为没有系统告诉窗口的前后顺序）问各个主窗口谁包含它，用 `moveToWindow` 把会话移过去，或移到在这一点打开的新窗口（`WindowSpec.At`，平台用 `placeAt` 让它留在显示器的工作区内）。Wayland 下 `WindowBounds` 什么也不告诉，拖出窗口的行开在一个由系统摆放的新窗口里。测试里用 `fakePlatform` 的 `place` 把窗口放到屏幕上。
+- 所有窗口共用一个 `App`，都在 UI 线程上。都跟随 `core.rev`：不管是哪个窗口改的，`a.changed()`（或等价的 `a.redraw()`）让所有窗口显示改动。
 - 测试里 `fakePlatform` 记下打开的窗口，`p.show(t, kind)` 用一个单独的 `ui.Tester` 画出它的内容。
 
 各平台的行为（读 MyGo v0.8.1 后端代码确认的，还没在真机上逐一试过）：
@@ -300,9 +316,9 @@ internal/
 
 页面都列在 `internal/app/options.go` 的 `optionPages` 里，按树的顺序，父页面在子页面前面。`view` 为 `nil` 的页面显示“这些选项将在以后的版本中提供。”
 
-给一页加内容：在新文件里写 `func (a *App) fontPage(c *ui.Context)`，把那一项的 `view: nil` 改成 `view: (*App).fontPage`。新页面就加一项 `{id: ..., parent: ..., title: locales.Xxx, view: ...}`。每项占几行，几个人同时改不同的页面不会改到同一行。
+给一页加内容：在新文件里写 `func (a *App) fontPage()`，把那一项的 `view: nil` 改成 `view: (*App).fontPage`。新页面就加一项 `{id: ..., parent: ..., title: locales.Xxx, view: ...}`。每项占几行，几个人同时改不同的页面不会改到同一行。
 
-页面里改设置用 `a.changeSettings(func() { ... })`，会保存并重绘所有窗口。
+页面里改设置用 `a.changeSettings(func() { ... })`，会保存并让所有窗口跟随；也可以用 `a.setting(&a.settings.X)` 把控件绑定到一个设置。
 
 ## 加一个导入来源
 
@@ -330,7 +346,7 @@ var xshellReader = &Reader{
 
 ## 会话的分屏
 
-会话的终端可以分成几个分屏（`panes.go`）。分屏是一棵二叉树 `paneTree` 的叶子：内部节点 `paneNode` 有方向（`splitRight`、`splitDown`）、第一个子节点占的百分比和两个子节点；视图（`paneview.go`）用嵌套的 `ui.SplitPercent` 和 `ui.SplitVerticalPercent` 排布它们。
+会话的终端可以分成几个分屏（`panes.go`）。分屏是一棵二叉树 `paneTree` 的叶子：内部节点 `paneNode` 有方向（`splitRight`、`splitDown`）、第一个子节点占的百分比和两个子节点；视图（`paneview.go`）用嵌套的分隔（`a.split`，底下是 `ui.SplitPercent` 和 `ui.SplitVerticalPercent`）排布它们。
 
 - 每个终端自己的东西在 `pane` 上：终端、查找栏（`findState`）、跟随 shell 目录和前台程序的读取（`shellDirState`）、本地程序的标题。每个连接的东西留在 `Session` 上：客户端、SFTP、监控、隧道、命令输入框。
 - `Session.term()` 是获得焦点的分屏的终端，`Session.pane()` 是获得焦点的分屏：会话没有别的终端需要同步。命令输入框的 `sendLine`、命令页、命令编辑器和发送目标都通过它到达会话，所以都发给获得焦点的分屏，每个会话一次。
@@ -340,7 +356,7 @@ var xshellReader = &Reader{
 - 分屏的终端结束时（`paneExited`）：还有别的分屏且客户端还活着（在连接上发一个 keepalive 请求就知道），只关闭这个分屏；否则会话断开，和只有一个终端时一样，并保留分屏树给重新连接用。
 - 跟随分屏 shell 的读取用 `monitor.ShellPick` 从 `/proc` 读它：按打开的顺序（`paneTree.order`）它在连接的 shell 里排第几，也就是它们在服务器上启动时间的顺序。
 - `paneTree.remove` 和 `paneTree.insert` 把一个分屏拿出来、放到另一个分屏的前面或后面。拖动分屏松手时调用的 `paneTree.move` 就是先拿出来再放进去，并保持 `paneTree.order` 不变：挪过的分屏仍然读自己的 shell，因为它看的是 shell 打开的顺序，不是分屏的位置。`paneTree.swap`（“交换分屏”快捷键）交换两个叶子的分屏。
-- 拖动用 MyGo 窗口内的拖放：分屏的把手是拖动源（`Element.Drag`，值是 `paneDrag`），每个分屏的框接收它（`ui.DragOver`、`ui.Drop`），用 `dropSide` 选择放到哪一边。框用不接收输入的 `PointerPosition` 读鼠标位置，在顶部的那一条区域里显示把手；那里只有把手本身接收按下。把手被按住时（`App.moving`）一直保留：元素没了按下就结束，MyGo 的拖动也随按下结束。
+- 拖动用 MyGo 窗口内的拖放：分屏的把手是拖动源（`Element.Drag`，值是 `paneDrag`），每个分屏的框接收它（`OnDragMove`、`OnDrop`），用 `dropSide` 选择放到哪一边。框用不接收按下的 `OnPointerMove` 得知鼠标位置，在顶部的那一条区域里显示把手；那里只有把手本身接收按下。鼠标移动只告诉最里面那个有 `OnPointerMove` 的元素，所以分屏里除了终端自己的（`onMove`，它会转告）不能再有别的。把手被按住时（`App.moving`）一直保留：元素没了按下就结束，MyGo 的拖动也随按下结束。
 - 分屏的东西都不保存。
 
 ## 关闭和退出

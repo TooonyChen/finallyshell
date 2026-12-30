@@ -355,6 +355,13 @@ func TestQuickCommandsGroups(t *testing.T) {
 	// Escape gives up a new one.
 	tt.Click(locales.QuickNewGroup())
 	tt.Type("Gone")
+	tt.SetFocused(false) // the user switches apps, which leaves the field
+	tt.Frame()
+	tt.SetFocused(true)
+	tt.Frame()
+	if a.quickUI.naming == nil {
+		t.Error("switching apps ended the naming")
+	}
 	tt.Key(0, ui.KeyEscape)
 	if len(store.Groups) != 4 || a.quickUI.naming != nil {
 		t.Errorf("Escape kept %+v", store.Groups)

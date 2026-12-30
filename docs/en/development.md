@@ -25,7 +25,7 @@ pull requests) are in [CONTRIBUTING.md](../../CONTRIBUTING.md) and
 ## Running
 
 Finallyshell needs Go 1.27.4 or later. The UI is
-[MyGo](https://github.com/egoist/mygo)'s native UI, and the terminal is
+[MyGo](https://github.com/egoist/mygo) 1.0's native UI, and the terminal is
 MyGo's terminal plugin, built on libghostty-vt, which is loaded at run
 time, so no cgo is needed.
 
@@ -41,7 +41,12 @@ cache directory. Apps packaged by `mygo build` include the library.
 ## Tests
 
 UI code is tested headless with `ui.NewTester`; `tt.Image()` returns a
-frame of the window.
+frame of the window. A test that changes the state directly, rather than
+through a control, calls `a.changed()` after it (see
+[How the views follow the state](#how-the-views-follow-the-state)). The
+tester's clock moves only with its input, `tt.Frame()` and
+`tt.Advance()`, and what depends on a size the layout gave, as the
+terminal's grid, shows one frame later.
 
 Integration tests against a real server (connecting, the terminal, the
 monitor, drag-and-drop upload, download):
@@ -358,6 +363,7 @@ internal/
   widgets/           small reusable widgets: icon buttons, usage bars, line charts, form rows, side navigation with pages (nav.go)
   app/               UI and state
     app.go           App state, opening and closing sessions
+    state.go         how the views follow the state: changed, live, on, follow, and the helpers over them (bindings to settings, dialogs, lists that keep their place)
     layout.go        the main window's layout model: the movable blocks, the places each may take, moving one (swap, then the first free place), the presets, reading it from the settings and older files
     layoutview.go    the main window built from that layout: the columns, the terminal and the place under it, the least sizes, fitting the columns into a narrow window
     rightcolumn.go   the column on the terminal's right: its width, the panel hidden there, the context menus' moves to the right and back
@@ -409,7 +415,7 @@ internal/
     dialogs.go       password, host key and replace confirmations
     options.go       options window: the list of pages and the General page
     options_appearance.go the Appearance row of the General page: light, dark or the system's
-    palette.go       the app's light and dark themes, the colors besides the theme's for each, and useTheme, which every window calls to pick them by the frame's appearance
+    palette.go       the app's light and dark themes, the colors besides the theme's for each, and useTheme, which every window calls to follow the system's appearance or the one chosen
     options_updates.go the Updates row of the General page: version, checking, why a copy cannot update
     keyseq.go        the Terminal page of the options (default encoding, Backspace, Delete and cursor style), the choices the connection editor shares, and the Backspace and Delete key handlers
     mouse.go         the Terminal › Mouse page, and how its settings become terminal options
@@ -429,11 +435,11 @@ internal/
     editor_proxy.go  the Proxy page of the connection editor
     editor_tunnels.go the Tunnels page of the connection editor: the table and the add/edit dialog
     proxy.go         connecting through proxies and jump hosts: dial options, the passwords to ask for before connecting, translating each hop's errors
-    sync.go          syncing: the payload of hosts and settings, reading the saved passwords on the secret queue, automatic sync from the main window's frames, applying what a sync brought (merging again what changed meanwhile)
+    sync.go          syncing: the payload of hosts and settings, reading the saved passwords on the secret queue, automatic sync on a timer of the main window's, applying what a sync brought (merging again what changed meanwhile)
     options_sync.go  the Sync page of the options
     secrets.go       remembering passwords: credential store keys, the background read/write queue, "Remember password", the password prompt, passwords on permanent delete and duplicate
     closing.go       what closing the main window and quitting do: hiding to the tray, asking first
-    windows.go       child windows: opening, focusing and closing by kind, redrawing every window
+    windows.go       child windows: opening, focusing and closing by kind, having every window follow a change
     mainwin.go       the state of one main window (mainWin: its sessions, the row selected, the left panel's page, the bottom panel's tab, its dialogs), which App embeds for the window in use: a.in(w, fn), inWindowOf(s, fn), everySession, isOpen; the main windows after the first, moving a session between windows, "Open in new window"
     format.go        formatting sizes, speeds and latency
 ```
@@ -441,6 +447,42 @@ internal/
 Dependencies go one way: `app` uses every other package, `widgets` uses
 only `icons`, and the other packages do not depend on the UI or on each
 other.
+
+## How the views follow the state
+
+A MyGo 1.0 view runs once: what it makes lasts, and what changes in it is
+bound to signals. The app's state stays plain Go values (`core`,
+`mainWin`, `Session` and what they hold), and one signal, `core.rev`,
+stands for all of it (`state.go`):
+
+- What reads the state goes in `a.live(func() T { ... })`: a text, a
+  style, the condition of a `ui.Show`, the items of a `ui.For`, a list or
+  a table, the key of a `ui.DynamicOn`. Each runs again when the state
+  changes, and only what returns something else is laid out and painted.
+  A value read in the body of a view, outside `live`, is what it was as
+  the view was made.
+- What changes the state goes in `a.on(func() { ... })`, or `a.onWith`
+  for a handler that gets a value, which call `a.changed()`. Goroutines
+  change the state only through `App.post`, which does too.
+- Work that follows the state is an `a.follow(fn)`.
+- What a control edits or keeps is a signal: `a.bound(&field)` for a
+  field of the state, `a.setting(&a.settings.X)` for a setting, which it
+  saves, `a.bind(get, set)` for the rest, `a.dialog` for a dialog open
+  while something is there.
+- `ui.DynamicOn` makes its part anew, which loses the focus, the
+  scrolling and the open menus in it, so its key is only what decides
+  which elements there are: the session shown, the place of a block, a
+  state's kind.
+- A list or table that comes back with its tab goes on where it was
+  scrolled with `keepList` and `keepTable`.
+- Bind a method or a closure that reaches the state through a pointer: a
+  method value of a struct (`a.live(ed.key.file)`) copies the struct as
+  it is then.
+- Each view needs an `editor.State` of its own; views of one text share
+  the `editor.Buffer`.
+
+`reserveElements` (`windows.go`) works around a layout bug of
+MyGo 1.0.0-beta.19; its comment says when to remove it.
 
 ## Child windows
 
@@ -521,34 +563,31 @@ How child windows work:
   away. `moveToWindow` moves a session and its panel row between
   windows: the terminal is not tied to a window, so its view simply
   builds in the other. Full screen is per window: the platform's
-  `SetFullScreen` takes the window's kind. The per-frame work in
-  `buildMain` (saving the layout and the command editor's text, sync)
-  runs in each window's frames; each of them does nothing until its
-  time comes, so that more windows do it no more often.
+  `SetFullScreen` takes the window's kind. The work that waits (saving
+  the layout and the command editor's text, sync) runs on timers of the
+  windows (`Context.After`), and does nothing when another window did it.
 - The session list drags its rows itself (`sessiondrag.go`), not with
-  `ListState.Reorder`, which tells the app nothing of a row let go past
+  the list's `Reorder`, which tells the app nothing of a row let go past
   the window's edge: a session row is a `Drag` source of a
-  `sessionDrag`, the list is its `Drop` target and works out the place
+  `sessionDrag`, the list takes it (`OnDrop`) and works out the place
   from the rows' bounds, the rows paint the line where it would go, and
   MyGo scrolls the list near its edges as it does any scroll container.
   The row then takes the press, so it chooses its session on a click
-  itself (`chooseRow`) and reconnects on `DoubleClicked`. A row let go
-  over nothing reports where (`DragMissed`, in the window's
+  itself (`chooseRow`) and reconnects on a double click. A row let go
+  over nothing reports where (`OnDragMissed`, in the window's
   coordinates); `dropOutside` adds the window's
   `Platform.WindowBounds` to get the point on the screen, asks the main
   windows in `Platform.WindowOrder` (front first: the one focused last,
   as no system tells the order) which holds it, and moves the session
   there with `moveToWindow`, or to a new window opened at the point
   (`WindowSpec.At`, which the platform keeps on the display's work area
-  with `placeAt`), once the list is built (`a.afterList`). Under
+  with `placeAt`). Under
   Wayland `WindowBounds` tells nothing, and a row let go outside the
   window opens a new window that the system places. In tests,
   `fakePlatform`'s `place` puts a window on the screen.
-- All windows share one `App`, and all run on the UI thread. A window is
-  redrawn only after its own input. After changing state that other
-  windows also show (saved hosts, settings), call `a.redraw()` to redraw
-  every window. Work posted with `App.post` also redraws every window when
-  it is done.
+- All windows share one `App`, all run on the UI thread, and all follow
+  `core.rev`: `a.changed()` (or `a.redraw()`, the same) has every window
+  show a change, whichever window made it.
 - In tests, `fakePlatform` records the windows that are opened, and
   `p.show(t, kind)` draws a window's content with a separate `ui.Tester`.
 
@@ -579,7 +618,7 @@ The pages are listed in `optionPages` in `internal/app/options.go`, in tree
 order, with each parent page before its children. A page whose `view` is
 `nil` shows "These options are coming in a later version."
 
-To give a page content, write `func (a *App) fontPage(c *ui.Context)` in a
+To give a page content, write `func (a *App) fontPage()` in a
 new file and change that entry's `view: nil` to `view: (*App).fontPage`.
 For a new page, add an entry
 `{id: ..., parent: ..., title: locales.Xxx, view: ...}`. Each entry takes
@@ -587,7 +626,8 @@ several lines, so several people changing different pages do not touch the
 same lines.
 
 On a page, change settings with `a.changeSettings(func() { ... })`, which
-saves them and redraws every window.
+saves them and has every window follow, or bind a control to one with
+`a.setting(&a.settings.X)`.
 
 ## Adding an import source
 
@@ -646,8 +686,8 @@ in `import.go` changes for a source.
 A session's terminal splits into panes (`panes.go`). The panes are the
 leaves of a binary tree, `paneTree`: an inner `paneNode` has a direction
 (`splitRight`, `splitDown`), the first child's share in percent, and two
-children; the view (`paneview.go`) lays them out with nested
-`ui.SplitPercent` and `ui.SplitVerticalPercent`.
+children; the view (`paneview.go`) lays them out with nested splits
+(`a.split`, over `ui.SplitPercent` and `ui.SplitVerticalPercent`).
 
 - What is per terminal is the `pane`'s: the terminal, the find bar
   (`findState`), the follower of the shell's folder and foreground program
@@ -696,10 +736,12 @@ children; the view (`paneview.go`) lays them out with nested
   leaves' panes.
 - The drag uses MyGo's in-window drag and drop: a pane's grip is the
   source (`Element.Drag` with a `paneDrag`), each pane's box takes it
-  (`ui.DragOver`, `ui.Drop`) and picks the side with `dropSide`. The box
-  reads the pointer with `PointerPosition`, which takes no input, to show
+  (`OnDragMove`, `OnDrop`) and picks the side with `dropSide`. The box
+  hears the pointer with `OnPointerMove`, which takes no press, to show
   the grip over the strip at the top; only the grip itself takes presses
-  there. While the grip is pressed (`App.moving`) it stays built, since a
+  there. Only the innermost element with an `OnPointerMove` hears a move,
+  so nothing inside a pane may have one of its own but the terminal's
+  (`onMove`), which passes it on. While the grip is pressed (`App.moving`) it stays built, since a
   press ends with its element and MyGo's drag with the press.
 - Nothing about panes is saved.
 
