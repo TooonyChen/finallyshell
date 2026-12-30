@@ -176,7 +176,7 @@ func leftPageSwitch(page *ui.Signal[int], labels ...func() string) ui.Element {
 	shown := style.LightDark(lightTheme.Background, darkTheme.SurfacePressed)
 	track.Children(func() {
 		for i, label := range labels {
-			parts.Segment().Style(style.MinWidth(0), style.Shrink(1), style.Padding(space(1), space(1.75)),
+			parts.Segment().Style(style.MinWidth(0), style.Shrink(1), style.Padding(space(1), space(2)),
 				style.Radius(max(radius-space(0.5), 0)), style.TextColor(style.Palette.Text),
 				style.Dynamic(func() style.Attr {
 					if i == page.Get() {
@@ -184,7 +184,8 @@ func leftPageSwitch(page *ui.Signal[int], labels ...func() string) ui.Element {
 					}
 					return style.Of(style.Hover(style.Background(style.Palette.SurfaceHover)))
 				})).Children(func() {
-				ui.Text(label).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0))
+				// As wide as 12 was before MyGo 1.0 measured text unrounded.
+				ui.Text(label).Style(style.FontSize(11.5), style.SingleLine(true), style.MinWidth(0))
 			})
 		}
 	})
