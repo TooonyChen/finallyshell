@@ -105,7 +105,9 @@ func (a *App) captureDialog() {
 	ui.Dialog(a.bound(&p.capturing), func(ui.Element) {
 		cp := &p.capture
 		act := actionOf(cp.id)
-		ui.Column().Style(s.Width(420), s.Gap(10)).Children(func() {
+		// A press beside the box, or on OK while the key is refused, leaves the
+		// box waiting for a key.
+		ui.Column().Style(s.Width(420), s.Gap(10)).KeepFocus().Children(func() {
 			ui.Text(locales.ShortcutCaptureTitle(act.title())).Style(s.FontSize(15), s.FontWeight(s.Bold))
 			prompt := locales.ShortcutCapturePrompt()
 			if act.digits {

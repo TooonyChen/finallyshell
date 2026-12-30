@@ -702,7 +702,7 @@ func (a *App) paneTerminal(s *Session, p *pane, onMove func(view ui.Element, x, 
 		a.follow(func() {
 			if p == s.panes.focus && (s.panes.refocus || s.bar.toTerm) {
 				s.panes.refocus, s.bar.toTerm = false, false
-				focusNext(view)
+				view.Focus()
 			}
 		})
 	})

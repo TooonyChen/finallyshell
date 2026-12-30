@@ -351,13 +351,6 @@ func TestFileEditorConflict(t *testing.T) {
 	if !tab.conflict || !w.HasText(locales.EditorConflict("app.yaml")) || f.read(t, "app.yaml") != other {
 		t.Fatalf("no question; texts %q", w.Texts())
 	}
-	for _, lang := range []string{"en", "zh-Hans"} {
-		p.SetLocale(lang)
-		w.Frame()
-		saveShot(t, w, "editor-conflict-"+lang+".png")
-	}
-	p.SetLocale("")
-	w.Frame()
 	if err := w.Click(locales.Overwrite()); err != nil {
 		t.Fatal(err)
 	}
@@ -372,6 +365,15 @@ func TestFileEditorConflict(t *testing.T) {
 	os.WriteFile(filepath.Join(f.dir, "app.yaml"), []byte(other), 0o640)
 	w.Key(ui.Cmd, ui.KeyS)
 	f.saved(t, tab)
+	w.Frame()
+	// A question is made anew in another language, and forgets what had the
+	// keyboard before it: not in the one the typing goes on after.
+	for _, lang := range []string{"en", "zh-Hans"} {
+		p.SetLocale(lang)
+		w.Frame()
+		saveShot(t, w, "editor-conflict-"+lang+".png")
+	}
+	p.SetLocale("")
 	w.Frame()
 	if err := w.Click(locales.EditorReload()); err != nil {
 		t.Fatalf("%v; texts %q", err, w.Texts())

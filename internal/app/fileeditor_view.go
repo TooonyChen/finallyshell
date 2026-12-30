@@ -77,7 +77,7 @@ func (a *App) editorText(code *editor.State) {
 	a.follow(func() {
 		if fe.refocus {
 			fe.refocus = false
-			focusNext(el)
+			el.Focus()
 		}
 	})
 }
@@ -441,7 +441,7 @@ func (a *App) editorStatusBar(t *editTab) {
 
 // ask shows an alert over the window while the view being made lasts,
 // and runs done as it closes, after what the button chosen does.
-func (a *App) ask(title, body string, done func(), buttons ...ui.AlertButton) {
+func (a *App) ask(title, body func() string, done func(), buttons ...ui.AlertButton) {
 	for i := range buttons {
 		if act := buttons[i].OnClick; act != nil {
 			buttons[i].OnClick = a.on(act)
@@ -475,17 +475,19 @@ func (a *App) editorQuestions() {
 		if t == nil {
 			return
 		}
-		body := locales.EditorUnsavedBody()
 		buttons := []ui.AlertButton{{Label: locales.DontSave(), OnClick: func() { a.closeTab(t) }}, {Label: locales.Cancel()}}
 		if q.canSave {
 			buttons = append(buttons, ui.AlertButton{Label: locales.Save(), OnClick: func() {
 				t.closeAfterSave = true
 				a.saveTab(t, false)
 			}})
-		} else {
-			body += "\n" + locales.EditorDisconnected(t.host)
 		}
-		a.ask(locales.EditorUnsavedTitle(t.name()), body, func() {
+		a.ask(func() string { return locales.EditorUnsavedTitle(t.name()) }, func() string {
+			if q.canSave {
+				return locales.EditorUnsavedBody()
+			}
+			return locales.EditorUnsavedBody() + "\n" + locales.EditorDisconnected(t.host)
+		}, func() {
 			if fe.askTab == t {
 				fe.askTab = nil
 			}
@@ -517,7 +519,7 @@ func (a *App) editorQuestions() {
 		if names == "" {
 			return
 		}
-		a.ask(locales.EditorUnsavedFiles(strings.Count(names, "\n")+1), names+"\n\n"+locales.EditorUnsavedBody(), func() {
+		a.ask(func() string { return locales.EditorUnsavedFiles(strings.Count(names, "\n") + 1) }, func() string { return names + "\n\n" + locales.EditorUnsavedBody() }, func() {
 			fe.askWindow, fe.refocus = false, true
 		}, ui.AlertButton{Label: locales.DontSave(), OnClick: func() {
 			fe.discard = true
@@ -534,11 +536,12 @@ func (a *App) editorQuestions() {
 		if t == nil {
 			return
 		}
-		title := locales.EditorConflict(t.name())
-		if t.conflictGone {
-			title = locales.EditorConflictGone(t.name())
-		}
-		a.ask(title, locales.EditorConflictBody(), func() {
+		a.ask(func() string {
+			if t.conflictGone {
+				return locales.EditorConflictGone(t.name())
+			}
+			return locales.EditorConflict(t.name())
+		}, func() string { return locales.EditorConflictBody() }, func() {
 			t.conflict, fe.refocus = false, true
 			if !t.saving { // canceled: the tab stays
 				t.closeAfterSave = false

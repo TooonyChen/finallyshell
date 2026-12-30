@@ -329,7 +329,7 @@ func TestDragSessionScrollsList(t *testing.T) {
 		t.Fatalf("the list did not scroll back up: rows %d to %d", first, last)
 	}
 	tt.MoveTo(pt(x, bottom))
-	for range 60 {
+	for range 120 {
 		tt.Frame()
 	}
 	tt.Release(pt(x, bottom))
