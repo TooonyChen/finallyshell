@@ -68,7 +68,8 @@ func TestConnectAllFromPage(t *testing.T) {
 			}
 
 			// The deleted host in Lab is left out.
-			connMenu(t, tt, "Lab", locales.ConnectAll())
+			// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+			connMenu(tt, "Lab", locales.ConnectAll())
 			if got, want := sessionHosts(a), []string{"pg", "web-1", "web-2", "pi"}; !slices.Equal(got, want) {
 				t.Fatalf("sessions %q, want %q", got, want)
 			}
@@ -102,9 +103,10 @@ func TestConnectAllMenu(t *testing.T) {
 			managerHosts(a)
 			a.openManager()
 			w := p.windows[WindowManager]
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				w.view(c)
+				w.view()
 			}, w.spec.Width, w.spec.Height)
 			tt.SetScale(2)
 			tt.SetLocale(lang)
@@ -192,7 +194,8 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	tab := a.sessions[0]
 	tt.Frame()
 
-	connMenu(t, tt, "Keys", locales.ConnectAll())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "Keys", locales.ConnectAll())
 	p.until(t, "the prompt for p1", func() bool { return a.pwOpen && a.pwNeed.host.ID == "p1" })
 	if len(a.sessions) != 1 || !tab.isNewTab() {
 		t.Fatalf("sessions %q before the answer", sessionHosts(a))

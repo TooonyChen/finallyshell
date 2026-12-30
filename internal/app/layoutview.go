@@ -3,6 +3,7 @@ package app
 import (
 	"finallyshell/internal/config"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -199,23 +200,27 @@ func fitPercent(pct, h float32, l splitLimits) float32 {
 
 // mainWindow builds the main window's blocks and the terminal, as the
 // arrangement places them.
-func (a *App) mainWindow(c *ui.Context) {
+func (a *App) mainWindow() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	a.mainW, a.mainH = c.Size()
-	a.widenRightColumn(c)
+	a.widenRightColumn()
 	m := a.layoutNow(a.mainW, a.mainH)
-	withRight := func() { a.centerAndRight(c, &m) }
+	withRight := func() { a.centerAndRight(&m) }
 	if !m.hasLT && !m.hasLB {
 		withRight()
 		return
 	}
 	left := func() {
-		ui.Column(c).Fill().Background(colors.sidebar).Children(func() {
-			a.columnBlocks(c, m.leftTop, m.leftBottom, m.hasLT, m.hasLB, &a.monitorPct, m.leftPct, defaultMonitorPct, m.leftLimits, false)
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(colors.sidebar)).Children(func() {
+			a.columnBlocks(m.leftTop, m.leftBottom, m.hasLT, m.hasLB, &a.monitorPct, m.leftPct, defaultMonitorPct, m.leftLimits, false)
 		})
 	}
 	w := m.leftW
-	split := ui.Split(c, &w, left, withRight).SplitReset(defaultSideWidth).Fill()
-	a.splitMoved(c, split, &w, m.splitLeft)
+	// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep w in a *ui.Signal and pass it
+	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+	split := ui.Split(&w, left, withRight).SplitReset(defaultSideWidth).Style(style.Width(style.Fill), style.Height(style.Fill))
+	a.splitMoved(split, &w, m.splitLeft)
 	if w != m.leftW {
 		a.sideWidth = w
 	}
@@ -223,19 +228,19 @@ func (a *App) mainWindow(c *ui.Context) {
 
 // centerAndRight is the terminal with the place under it, and the right
 // column beside it when it has a block.
-func (a *App) centerAndRight(c *ui.Context, m *mainLayout) {
-	center := func() { a.centerArea(c, m) }
+func (a *App) centerAndRight(m *mainLayout) {
+	center := func() { a.centerArea(m) }
 	if !m.hasRT && !m.hasRB {
 		center()
 		return
 	}
 	right := func() {
-		ui.Column(c).Fill().Background(theme.Background).Children(func() {
-			a.columnBlocks(c, m.rightTop, m.rightBottom, m.hasRT, m.hasRB, &a.rightMonitorPct, m.rightPct, defaultRightMonitorPct, m.rightLimits, true)
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+			a.columnBlocks(m.rightTop, m.rightBottom, m.hasRT, m.hasRB, &a.rightMonitorPct, m.rightPct, defaultRightMonitorPct, m.rightLimits, true)
 		})
 	}
 	w := m.rightW
-	a.endSplit(c, &w, defaultRightWidth, m.splitRight, center, right).Fill()
+	a.endSplit(&w, defaultRightWidth, m.splitRight, center, right).Style(style.Width(style.Fill), style.Height(style.Fill))
 	if w != m.rightW {
 		a.rightWidth = w
 	}
@@ -246,53 +251,59 @@ func (a *App) centerAndRight(c *ui.Context, m *mainLayout) {
 // panel is elsewhere, with the strip that shows the panel hidden on the
 // right (rightcolumn.go); the panel alone while it is maximized
 // (paneltab.go).
-func (a *App) centerArea(c *ui.Context, m *mainLayout) {
+func (a *App) centerArea(m *mainLayout) {
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case m.panelMax:
-		a.bottomPanel(c, &a.bottomTab)
+		a.bottomPanel(&a.bottomTab)
 	case m.hiddenStrip:
-		a.hiddenRightMainArea(c)
+		a.hiddenRightMainArea()
 	case m.panelUnder && m.panelHidden:
-		a.collapsedMainArea(c)
+		a.collapsedMainArea()
 	case m.panelUnder:
 		pct := m.termPct
-		split := ui.SplitVerticalPercent(c, &pct, func() { a.terminalArea(c) }, func() { a.bottomPanel(c, &a.bottomTab) }).SplitReset(defaultTerminalPct).Fill()
-		a.splitMoved(c, split, &pct, terminalLimits)
+		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep pct in a *ui.Signal and pass it
+		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+		split := ui.SplitVerticalPercent(&pct, func() { a.terminalArea() }, func() { a.bottomPanel(&a.bottomTab) }).SplitReset(defaultTerminalPct).Style(style.Width(style.Fill), style.Height(style.Fill))
+		a.splitMoved(split, &pct, terminalLimits)
 		if pct != m.termPct {
 			a.terminalPct = pct
 		}
 	default:
-		a.terminalArea(c)
+		a.terminalArea()
 	}
 }
 
 // columnBlocks fills a column with the blocks of its places, top over
 // bottom divided at *pct (drawn at shown), or the one there is.
-func (a *App) columnBlocks(c *ui.Context, top, bottom block, hasTop, hasBottom bool, pct *float32, shown, reset float32, l splitLimits, right bool) {
-	build := func(b block) func() { return func() { a.blockView(c, b, right) } }
+func (a *App) columnBlocks(top, bottom block, hasTop, hasBottom bool, pct *float32, shown, reset float32, l splitLimits, right bool) {
+	build := func(b block) func() { return func() { a.blockView(b, right) } }
 	switch {
 	case hasTop && hasBottom:
 		// The hidden panel is its row of tabs, and the other block
 		// takes the height.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.bottomHidden && (top == blockPanel || bottom == blockPanel) {
 			other, onTop := bottom, top == blockPanel
 			if !onTop {
 				other = top
 			}
-			ui.Column(c).Fill().Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 				if onTop {
-					a.panelTabRowAt(c, a.bottomTabs(), &a.bottomTab, true, true)
+					a.panelTabRowAt(a.bottomTabs(), &a.bottomTab, true, true)
 				}
-				ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(build(other))
+				ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(build(other))
 				if !onTop {
-					a.panelTabRowAt(c, a.bottomTabs(), &a.bottomTab, true, false)
+					a.panelTabRowAt(a.bottomTabs(), &a.bottomTab, true, false)
 				}
 			})
 			return
 		}
 		p := shown
-		split := ui.SplitVerticalPercent(c, &p, build(top), build(bottom)).SplitReset(reset).Fill()
-		a.splitMoved(c, split, &p, l)
+		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep p in a *ui.Signal and pass it
+		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+		split := ui.SplitVerticalPercent(&p, build(top), build(bottom)).SplitReset(reset).Style(style.Width(style.Fill), style.Height(style.Fill))
+		a.splitMoved(split, &p, l)
 		if p != shown {
 			*pct = p
 		}
@@ -305,22 +316,23 @@ func (a *App) columnBlocks(c *ui.Context, top, bottom block, hasTop, hasBottom b
 
 // blockView is the block b in a column; on the right, on the left
 // column's color, as it is there.
-func (a *App) blockView(c *ui.Context, b block, right bool) {
+func (a *App) blockView(b block, right bool) {
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch b {
 	case blockMonitor:
 		if right {
-			a.rightMonitor(c)
+			a.rightMonitor()
 			return
 		}
-		a.monitorPanel(c)
+		a.monitorPanel()
 	case blockSessions:
 		if right {
-			ui.Column(c).Fill().Background(colors.sidebar).Children(func() { a.sessionPanel(c) })
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(colors.sidebar)).Children(func() { a.sessionPanel() })
 			return
 		}
-		a.sessionPanel(c)
+		a.sessionPanel()
 	case blockPanel:
-		a.bottomPanel(c, &a.bottomTab)
+		a.bottomPanel(&a.bottomTab)
 	}
 }
 
@@ -341,11 +353,13 @@ func (a *App) setLayout(l arrangement) {
 // while it was away (dragged with the panel hidden, maximized, in its
 // own window or elsewhere, or a settings file). The one rule for every
 // way; the width is saved once the frame rests, as a drag's.
-func (a *App) widenRightColumn(c *ui.Context) {
+func (a *App) widenRightColumn() {
+	c := ui.Current()
 	m := a.layoutNow(0, 0)
 	if (m.hasRT || m.hasRB) && a.rightWidth < m.rightMin {
 		a.rightWidth = m.rightMin
 		a.layoutDirty, a.layoutAt = true, c.Now()
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(layoutSaveDelay)
 	}
 }

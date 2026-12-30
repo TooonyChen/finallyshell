@@ -4,6 +4,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,34 +43,40 @@ const (
 // checking for updates now or in the background, or why this copy cannot
 // update itself and where to get a new version. The update window itself
 // is MyGo's updater plugin's (main.go).
-func (a *App) updatesSection(c *ui.Context) {
+func (a *App) updatesSection() {
 	st := a.plat.Updates()
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsUpdates()).Bold()
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsUpdates()).Style(s.FontWeight(s.Bold))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.Version != "" {
-			ui.Text(c, locales.UpdatesVersion(st.Version))
+			ui.Text(locales.UpdatesVersion(st.Version))
 		} else {
-			ui.Text(c, locales.UpdatesVersionDevelopment())
+			ui.Text(locales.UpdatesVersionDevelopment())
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.Blocked != UpdatesEnabled {
 			why := locales.UpdatesManaged()
 			if st.Blocked == UpdatesDevelopment {
 				why = locales.UpdatesDevelopment()
 			}
-			widgets.Muted(c, why).FontSize(12)
-			ui.Link(c, locales.UpdatesReleasesPage(), releasesURL)
+			widgets.Muted(why).Style(s.FontSize(12))
+			ui.Link(locales.UpdatesReleasesPage(), releasesURL)
 			return
 		}
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, locales.CheckForUpdates()).Clicked() {
+		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+			ui.Button(locales.CheckForUpdates()).OnClick(func() {
 				a.plat.CheckForUpdates()
-			}
+			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.Available != "" {
-				ui.Text(c, locales.UpdatesAvailable(st.Available)).TextColor(c.Theme().Accent)
+				ui.Text(locales.UpdatesAvailable(st.Available)).Style(s.TextColor(s.Palette.Accent))
 			}
 		})
 		auto := st.Automatic
-		if ui.Checkbox(c, &auto, locales.OptionCheckUpdatesAutomatically()).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep auto in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&auto, locales.OptionCheckUpdatesAutomatically()).Changed() {
 			a.plat.SetAutomaticUpdateChecks(auto)
 			a.redraw()
 		}

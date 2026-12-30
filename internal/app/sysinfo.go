@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
@@ -103,14 +104,15 @@ func (a *App) closeSysInfo() {
 
 // sysInfoButton is the button under the IP, with its popover; it is
 // disabled while s is nil or not connected.
-func (a *App) sysInfoButton(c *ui.Context, s *Session) {
+func (a *App) sysInfoButton(s *Session) {
 	p := &a.sysInfo
 	// Another session shown, or this one closed: the popover was its.
 	if p.open && (s == nil || p.s != s) {
 		a.closeSysInfo()
 	}
 	enabled := s != nil && s.status == statusConnected
-	b := ui.Button(c, locales.SystemInfo()).FontSize(12).Padding(2, 10).AlignSelf(ui.Start).Disabled(!enabled)
+	b := ui.Button(locales.SystemInfo()).Style(style.FontSize(12), style.Padding(2, 10), style.AlignSelf(style.Start)).Disabled(!enabled)
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if b.Clicked() && enabled {
 		if p.open {
 			a.closeSysInfo()
@@ -118,50 +120,55 @@ func (a *App) sysInfoButton(c *ui.Context, s *Session) {
 			a.openSysInfo(s)
 		}
 	}
-	ui.Popover(c, b, &p.open, func() { a.sysInfoBody(c) })
+	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep p.open in a *ui.Signal and pass it
+	ui.Popover(b, &p.open, func() { a.sysInfoBody() })
 	if !p.open && p.s != nil { // dismissed by a press outside or Escape
 		a.closeSysInfo()
 	}
 }
 
-func (a *App) sysInfoBody(c *ui.Context) {
+func (a *App) sysInfoBody() {
+	c := ui.Current()
 	p := &a.sysInfo
-	ui.Column(c).Width(400).Padding(8, 10, 10, 10).Gap(4).Children(func() {
-		ui.Row(c).Gap(6).Margin(0, 0, 4, 0).Children(func() {
-			ui.Text(c, locales.SystemInfo()).Bold().Grow(1)
+	ui.Column().Style(style.Width(400), style.Padding(8, 10, 10, 10), style.Gap(4)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Margin(0, 0, 4, 0)).Children(func() {
+			ui.Text(locales.SystemInfo()).Style(style.FontWeight(style.Bold), style.Grow(1))
 			ready := !p.off && !p.loading && p.err == nil && p.s != nil && p.s.status == statusConnected
-			cp := ui.Button(c, "").FontSize(12).Padding(2, 8).Disabled(!ready).Children(func() {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, icons.Get("copy")).FontSize(12)
-					ui.Text(c, locales.Copy()).FontSize(12)
+			cp := ui.Button("").Style(style.FontSize(12), style.Padding(2, 8)).Disabled(!ready).Children(func() {
+				ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+					ui.Icon(icons.Get("copy")).Style(style.FontSize(12))
+					ui.Text(locales.Copy()).Style(style.FontSize(12))
 				})
 			}).Label(locales.Copy())
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if cp.Clicked() && ready {
 				c.WriteClipboard(sysInfoSummary(p.info))
 			}
 		})
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case p.off:
-			widgets.Muted(c, locales.SysInfoOff())
+			widgets.Muted(locales.SysInfoOff())
 		case p.loading:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(6, 0).Children(func() {
-				ui.Spinner(c).Label(locales.ReadingServerInfo())
-				widgets.Muted(c, locales.ReadingServerInfo())
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(6, 0)).Children(func() {
+				ui.Spinner().Label(locales.ReadingServerInfo())
+				widgets.Muted(locales.ReadingServerInfo())
 			})
 		case p.err != nil:
-			ui.Text(c, locales.SysInfoFailed(describeSysInfoError(p.err))).TextColor(theme.Danger)
-			if p.s != nil && p.s.status == statusConnected && ui.Button(c, locales.Retry()).AlignSelf(ui.Start).Clicked() {
+			ui.Text(locales.SysInfoFailed(describeSysInfoError(p.err))).Style(style.TextColor(theme.Danger))
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if p.s != nil && p.s.status == statusConnected && ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).Clicked() {
 				a.openSysInfo(p.s)
 			}
 		case p.s == nil || p.s.status != statusConnected:
-			widgets.Muted(c, locales.NotConnected())
+			widgets.Muted(locales.NotConnected())
 		default:
 			for i, r := range sysInfoRows(p.info) {
-				ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Start).Children(func() {
-					widgets.Muted(c, r.label).Width(86).Shrink(0)
-					ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+				ui.Row().Key(i).Style(style.Gap(10), style.Align(style.Start)).Children(func() {
+					widgets.Muted(r.label).Style(style.Width(86), style.NoShrink(true))
+					ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 						for j, v := range r.values {
-							ui.Text(c.Key(j), v).Selectable()
+							ui.Text(v).Key(j).Selectable()
 						}
 					})
 				})

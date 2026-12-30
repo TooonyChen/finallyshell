@@ -615,9 +615,10 @@ func TestPanesScreenshots(t *testing.T) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		a, p, s, _, _ := paneHost(t, followHome(t), false)
 		// The menus drawn in the window, for the screenshot to show them.
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
-			a.View(c)
+			a.View()
 		}, 1280, 820)
 		p.tt = tt
 		tt.SetScale(2)

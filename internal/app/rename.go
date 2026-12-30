@@ -7,6 +7,7 @@ import (
 
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -78,9 +79,10 @@ func (a *App) renameMenu(m *ui.Menu, s *Session) {
 	if !canRename(s) {
 		return
 	}
-	if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Chosen() {
+	m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).OnClick(func() {
 		a.startRename(s)
-	}
+	})
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if s.name != "" && m.Item(locales.ResetName()).Chosen() {
 		a.endRename(false)
 		s.name = ""
@@ -89,8 +91,8 @@ func (a *App) renameMenu(m *ui.Menu, s *Session) {
 
 // renameKey renames the selected session with F2 while the session list
 // has the keyboard focus. The terminal keeps F2 for its programs.
-func (a *App) renameKey(c *ui.Context) {
-	if a.sessList.Shortcut(c, 0, ui.KeyF2) && a.rename.s == nil {
+func (a *App) renameKey() {
+	if a.sessList.Shortcut(0, ui.KeyF2) && a.rename.s == nil {
 		if s := a.current(); s != nil {
 			a.startRename(s)
 		}
@@ -111,29 +113,35 @@ func renamedTooltip(s *Session) string {
 // moving away goes back to the name it had. It takes the keys the list
 // would take (Up, Down, Page Up, Page Down) and the letters it chooses
 // rows by; a press in it selects text rather than dragging the row.
-func (a *App) renameField(c *ui.Context, active bool) {
+func (a *App) renameField(active bool) {
 	r := &a.rename
 	pad := float32(2)
-	in := ui.TextInputBase(c, &r.text).FillWidth().MinWidth(0).
-		Padding(pad, pad*2).Margin(-pad-1, -pad*2-1).Radius(4).
-		Background(theme.Background).Border(1, theme.Accent).TextColor(theme.Text).
+	// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep r.text in a *ui.Signal and pass it
+	// TODO(mygo 1.0): .Margin(-pad*2 - 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	in := ui.TextInputBase(&r.text).Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2), style.Margin(-pad-1, -pad*2-1), style.Radius(4), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Accent), style.TextColor(theme.Text)).
 		Label(locales.Rename())
 	if active {
+		// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
 		in.Bold()
 	}
 	for _, k := range []ui.Key{ui.KeyUp, ui.KeyDown, ui.KeyPageUp, ui.KeyPageDown} {
+		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 		in.Shortcut(0, k)
 	}
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+	// TODO(mygo 1.0): FocusLeft() is gone: run the code in .OnFocusLeave(func() { … })
 	switch {
 	case r.fresh:
 		r.fresh = false
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		in.Focus().SetTextSelection(0, len([]rune(r.text)))
 	case in.Submitted():
 		a.endRename(true)
-		a.sessList.Focus(c) // the keys go to the list again, as in Finder
+		a.sessList.Focus() // the keys go to the list again, as in Finder
 	case in.Shortcut(0, ui.KeyEscape):
 		a.endRename(false)
-		a.sessList.Focus(c)
+		a.sessList.Focus()
 	case in.PressedOutside():
 		a.endRename(false)
 	case in.FocusLeft() && !in.FocusWithin():

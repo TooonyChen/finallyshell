@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -36,7 +37,8 @@ var (
 
 // useTheme gives the frame c builds the app's theme for its appearance,
 // and makes it, with its palette, theme and colors.
-func useTheme(c *ui.Context) {
+func useTheme() {
+	c := ui.Current()
 	theme, colors = lightTheme, &lightColors
 	if c.Theme().Dark {
 		theme, colors = darkTheme, &darkColors
@@ -48,94 +50,94 @@ func useTheme(c *ui.Context) {
 type palette struct {
 	// sidebar is the gray of the side panel, as FinalShell's, and of the
 	// bars around the file editor's text.
-	sidebar ui.Color
+	sidebar s.Color
 	// line divides parts of a window: under tab strips and toolbars,
 	// between toolbar groups, around the file editor's text.
-	line ui.Color
+	line s.Color
 	// rowLine is the fainter line between the rows of a list.
-	rowLine ui.Color
+	rowLine s.Color
 	// frame outlines the side panel's tables and divides its halves.
-	frame ui.Color
+	frame s.Color
 	// procTable and diskTable fill the side panel's tables; procHead
 	// and procHeadText are the process table's header.
-	procTable, diskTable   ui.Color
-	procHead, procHeadText ui.Color
+	procTable, diskTable   s.Color
+	procHead, procHeadText s.Color
 	// cpu, mem and swap fill the side panel's usage bars, with the
 	// theme's text over them.
-	cpu, mem, swap ui.Color
+	cpu, mem, swap s.Color
 	// tx and rx are the upload and download speeds.
-	tx, rx ui.Color
+	tx, rx s.Color
 	// tableHead is the header row of the start page's table; note is the
 	// box of details in a dialog.
-	tableHead, note ui.Color
+	tableHead, note s.Color
 	// dangerBanner and warningBanner fill the file editor's notes above
 	// the text.
-	dangerBanner, warningBanner ui.Color
+	dangerBanner, warningBanner s.Color
 	// problemText and warningText are the shortcuts page's notes on a
 	// key: one that cannot be used, and a conflict.
-	problemText, warningText ui.Color
+	problemText, warningText s.Color
 	// activeLine is the line with the caret in the file editor, and
 	// lineNumber its line numbers.
-	activeLine, lineNumber ui.Color
+	activeLine, lineNumber s.Color
 }
 
 var lightColors = palette{
-	sidebar:       ui.Hex("#f3f4f6"),
-	line:          ui.Hex("#e5e7eb"),
-	rowLine:       ui.Hex("#f1f5f9"),
-	frame:         ui.Hex("#d1d5db"),
-	procTable:     ui.Hex("#fafafa"),
-	diskTable:     ui.Hex("#ffffff"),
-	procHead:      ui.Hex("#60a5fa"),
-	procHeadText:  ui.Hex("#ffffff"),
-	cpu:           ui.Hex("#86efac"),
-	mem:           ui.Hex("#fdba74"),
-	swap:          ui.Hex("#93c5fd"),
-	tx:            ui.Hex("#ea580c"),
-	rx:            ui.Hex("#16a34a"),
-	tableHead:     ui.Hex("#f9fafb"),
-	note:          ui.Hex("#f3f4f6"),
-	dangerBanner:  ui.Hex("#fef2f2"),
-	warningBanner: ui.Hex("#fffbeb"),
-	problemText:   ui.Hex("#b91c1c"),
-	warningText:   ui.Hex("#a16207"),
-	activeLine:    ui.Hex("#f6f7f9"),
-	lineNumber:    ui.Hex("#9ca3af"),
+	sidebar:       s.Hex("#f3f4f6"),
+	line:          s.Hex("#e5e7eb"),
+	rowLine:       s.Hex("#f1f5f9"),
+	frame:         s.Hex("#d1d5db"),
+	procTable:     s.Hex("#fafafa"),
+	diskTable:     s.Hex("#ffffff"),
+	procHead:      s.Hex("#60a5fa"),
+	procHeadText:  s.Hex("#ffffff"),
+	cpu:           s.Hex("#86efac"),
+	mem:           s.Hex("#fdba74"),
+	swap:          s.Hex("#93c5fd"),
+	tx:            s.Hex("#ea580c"),
+	rx:            s.Hex("#16a34a"),
+	tableHead:     s.Hex("#f9fafb"),
+	note:          s.Hex("#f3f4f6"),
+	dangerBanner:  s.Hex("#fef2f2"),
+	warningBanner: s.Hex("#fffbeb"),
+	problemText:   s.Hex("#b91c1c"),
+	warningText:   s.Hex("#a16207"),
+	activeLine:    s.Hex("#f6f7f9"),
+	lineNumber:    s.Hex("#9ca3af"),
 }
 
 // darkColors are lightColors for the dark theme's background (#18181b):
 // the panels a little lighter than it, the tables in them darker, and
 // the fills under text deep enough for the theme's light text.
 var darkColors = palette{
-	sidebar:       ui.Hex("#202024"),
-	line:          ui.Hex("#2e2e33"),
-	rowLine:       ui.Hex("#232327"),
-	frame:         ui.Hex("#3f3f46"),
-	procTable:     ui.Hex("#1b1b1e"),
-	diskTable:     ui.Hex("#18181b"),
-	procHead:      ui.Hex("#1d4ed8"),
-	procHeadText:  ui.Hex("#ffffff"),
-	cpu:           ui.Hex("#166534"),
-	mem:           ui.Hex("#9a3412"),
-	swap:          ui.Hex("#1e40af"),
-	tx:            ui.Hex("#fb923c"),
-	rx:            ui.Hex("#4ade80"),
-	tableHead:     ui.Hex("#202024"),
-	note:          ui.Hex("#27272a"),
-	dangerBanner:  ui.Hex("#3b1d1f"),
-	warningBanner: ui.Hex("#3a2c12"),
-	problemText:   ui.Hex("#f87171"),
-	warningText:   ui.Hex("#facc15"),
-	activeLine:    ui.RGBA(255, 255, 255, 0.045),
-	lineNumber:    ui.Hex("#71717a"),
+	sidebar:       s.Hex("#202024"),
+	line:          s.Hex("#2e2e33"),
+	rowLine:       s.Hex("#232327"),
+	frame:         s.Hex("#3f3f46"),
+	procTable:     s.Hex("#1b1b1e"),
+	diskTable:     s.Hex("#18181b"),
+	procHead:      s.Hex("#1d4ed8"),
+	procHeadText:  s.Hex("#ffffff"),
+	cpu:           s.Hex("#166534"),
+	mem:           s.Hex("#9a3412"),
+	swap:          s.Hex("#1e40af"),
+	tx:            s.Hex("#fb923c"),
+	rx:            s.Hex("#4ade80"),
+	tableHead:     s.Hex("#202024"),
+	note:          s.Hex("#27272a"),
+	dangerBanner:  s.Hex("#3b1d1f"),
+	warningBanner: s.Hex("#3a2c12"),
+	problemText:   s.Hex("#f87171"),
+	warningText:   s.Hex("#facc15"),
+	activeLine:    s.RGBA(255, 255, 255, 0.045),
+	lineNumber:    s.Hex("#71717a"),
 }
 
 // Colors that read on both backgrounds.
 var (
 	// folderColor is the app's own folder icon.
-	folderColor = ui.Hex("#eab308")
+	folderColor = s.Hex("#eab308")
 	// The side panel's charts: upload and download, and latency.
-	txChart, rxChart, latencyChart = ui.Hex("#fb923c"), ui.Hex("#4ade80"), ui.Hex("#60a5fa")
+	txChart, rxChart, latencyChart = s.Hex("#fb923c"), s.Hex("#4ade80"), s.Hex("#60a5fa")
 )
 
 // codeThemes are the file editor's colors on each theme: the editor's

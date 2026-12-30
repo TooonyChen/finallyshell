@@ -172,9 +172,10 @@ func TestRemoteClipboardCopyMenuShots(t *testing.T) {
 	a, p, _, s, _ := newSearchFixture(t)
 	s.files.pathEdit = "/srv/example"
 	s.files.tree.Open.Remove("/")
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
+		a.View()
 	}, 1280, 820)
 	p.tt = tt
 	for _, lang := range []string{"en", "zh-Hans"} {

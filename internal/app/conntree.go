@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -134,88 +135,108 @@ func (a *App) switchLeftPanel() {
 // leftPanelHeader is the switch between the pages, and the buttons: the
 // options, then the connection manager and a new tab, or a new connection
 // on the Connections page.
-func (a *App) leftPanelHeader(c *ui.Context) {
-	ui.Row(c).Padding(6, 6, 6, 8).Gap(2).AlignItems(ui.Center).Children(func() {
+func (a *App) leftPanelHeader() {
+	ui.Row().Style(style.Padding(6, 6, 6, 8), style.Gap(2), style.Align(style.Center)).Children(func() {
 		page := a.left.page
-		if leftPageSwitch(c, &page, locales.SessionsTitle(a.sessionCount()), locales.ConnectionsPage()).Changed() {
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		if leftPageSwitch(&page, locales.SessionsTitle(a.sessionCount()), locales.ConnectionsPage()).Changed() {
 			a.setLeftPage(page)
 		}
-		ui.Spacer(c)
-		if headerButton(c, "settings", locales.Options()).Clicked() {
+		ui.Spacer()
+		headerButton("settings", locales.Options()).OnClick(func() {
 			a.openOptions()
-		}
+		})
 		if a.left.page == leftConnections {
-			if headerButton(c, "plus", locales.NewConnection()).Clicked() {
+			headerButton("plus", locales.NewConnection()).OnClick(func() {
 				m := &a.connTree
 				a.newConnectionIn(m, a.treeTarget(m))
-			}
+			})
 			return
 		}
-		if headerButton(c, "server", locales.ConnectionManager()).Clicked() {
+		headerButton("server", locales.ConnectionManager()).OnClick(func() {
 			a.showManager(false) // alone, as the start page's button opens it
-		}
-		if headerButton(c, "plus", locales.NewTab()).Clicked() {
+		})
+		headerButton("plus", locales.NewTab()).OnClick(func() {
 			a.NewTab()
-		}
+		})
 	})
 }
 
 // headerButton is a button of the left panel's header: an icon button a
 // little narrower than the others, so that the page switch keeps its
 // labels beside three of them in a sidebar of the default width.
-func headerButton(c *ui.Context, icon, label string) ui.Element {
-	return widgets.IconButton(c, icon, label).Width(20)
+func headerButton(icon, label string) ui.Element {
+	return widgets.IconButton(icon, label).Style(style.Width(20))
 }
 
 // leftPageSwitch is the switch between the pages, a segmented control
 // with the theme's look in small text, whose segments shrink, cutting
 // their labels short, in a sidebar too narrow for them and the buttons.
-func leftPageSwitch(c *ui.Context, page *int, labels ...string) ui.Element {
-	parts := ui.SegmentedBase(c, page, len(labels))
-	track := parts.Track.Label(locales.LeftPanelPages()).MinWidth(0).Shrink(1).
-		AlignItems(ui.Stretch).Padding(theme.Space(0.5)).Gap(theme.Space(0.5)).
+func leftPageSwitch(page *int, labels ...string) ui.Element {
+	parts := ui.SegmentedBase(page)
+	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+	track := parts.Group.Label(locales.LeftPanelPages()).MinWidth(0).Shrink(1).
+		AlignItems(style.Stretch).Padding(theme.Space(0.5)).Gap(theme.Space(0.5)).
 		Radius(theme.Radius).Background(theme.Surface).Border(1, theme.Border)
 	track.Children(func() {
 		for i, label := range labels {
-			s := parts.Segment(i).MinWidth(0).Shrink(1).Padding(theme.Space(1), theme.Space(2)).
+			// TODO(mygo 1.0): .Segment() takes no index in 1.0: the first call makes segment 0, the next segment 1, so call it in their order (it was i)
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+			s := parts.Segment().MinWidth(0).Shrink(1).Padding(theme.Space(1), theme.Space(2)).
 				Radius(max(theme.Radius-theme.Space(0.5), 0)).TextColor(theme.Text)
 			switch {
 			case i == *page && theme.Dark:
-				s.Background(theme.SurfacePressed).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.12))
+				s.Background(theme.SurfacePressed).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, 0.12))
 			case i == *page:
-				s.Background(theme.Background).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.12))
+				s.Background(theme.Background).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, 0.12))
 			case s.Hovered():
 				s.Background(theme.SurfaceHover)
 			}
-			s.Children(func() { ui.Text(c, label).FontSize(12).SingleLine().MinWidth(0) })
+			s.Children(func() { ui.Text(label).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)) })
 		}
 	})
 	return track
 }
 
 // connectionPage is the Connections page: the search over the tree.
-func (a *App) connectionPage(c *ui.Context) {
+func (a *App) connectionPage() {
 	m := &a.connTree
 	var later []func() // what changes the tree, once it is built
-	ui.Column(c).Grow(1).MinHeight(0).Gap(4).Padding(0, 4, 4, 4).Children(func() {
-		search := ui.SearchField(c, &m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
-			FillWidth().Margin(0, 2)
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(4), style.Padding(0, 4, 4, 4)).Children(func() {
+		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep m.query in a *ui.Signal and pass it
+		search := ui.SearchField(&m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
+			Style(style.Width(style.Fill), style.Margin(0, 2))
 		if a.left.focusSearch {
+			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 			search.Focus()
 			a.left.focusSearch = false
 		}
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if search.Changed() {
 			a.searchChanged(m)
 		}
+		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 		if search.Shortcut(0, ui.KeyDown) {
 			m.focus = true
 		}
-		if search.Submitted() {
+		search.OnSubmit(func() {
 			a.connectFound(m)
-		}
-		a.connTreeView(c, m, &later)
+		})
+		a.connTreeView(m, &later)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if m.saveErr != nil {
-			ui.Text(c, m.saveErr()).TextColor(theme.Danger).FontSize(12).Padding(0, 6)
+			ui.Text(m.saveErr()).Style(style.TextColor(theme.Danger), style.FontSize(12), style.Padding(0, 6))
 		}
 	})
 	for _, fn := range later {
@@ -227,34 +248,37 @@ func (a *App) connectionPage(c *ui.Context) {
 // connTreeView is the page's tree: one column, as the rows of the
 // session list are, with its own arrows (the Prefix of its rows), so
 // that the whole row takes the menu and the drops.
-func (a *App) connTreeView(c *ui.Context, m *managerState, later *[]func()) {
+func (a *App) connTreeView(m *managerState, later *[]func()) {
 	t := a.newManagerTree(m)
 	// Retain the sidebar's chosen connections without keyboard focus.
 	m.tree.List.KeepAccent = true
-	choose := a.treeFrame(c, m, t)
+	choose := a.treeFrame(m, t)
 	over := managerItem{}
 	drop := a.treeDropZone(m, later, &over)
+	// TODO(mygo 1.0): ui.OutlineRow is ui.TreeRow in 1.0, the row function's second argument
 	var prefix ui.OutlineRow
 	m.tree.Prefix = func(r ui.OutlineRow) { prefix = r }
-	tree := ui.Outline(c, &m.tree, t.roots(), t.children, func(it managerItem) {
-		a.connTreeRow(c, m, it, prefix, drop, later)
-	}).Grow(1).MinHeight(0)
+	// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
+	tree := ui.Outline(&m.tree, t.roots(), t.children, func(it managerItem) {
+		a.connTreeRow(m, it, prefix, drop, later)
+	}).Style(style.Grow(1), style.MinHeight(0))
 	drop(tree, managerItem{}, "")
 	m.over = over
 	tree.Children(func() {
 		if t.search && len(t.roots()) == 0 {
-			widgets.Muted(c, locales.NoMatchingHosts()).Padding(8, 10)
+			widgets.Muted(locales.NoMatchingHosts()).Style(style.Padding(8, 10))
 		} else if len(a.hosts.Live()) == 0 && len(a.hosts.Folders) == 0 {
-			widgets.Muted(c, locales.ConnTreeEmpty()).Padding(8, 10)
+			widgets.Muted(locales.ConnTreeEmpty()).Style(style.Padding(8, 10))
 		}
 	})
 	a.newItemsMenu(tree, m, "", later)
-	a.finishTree(c, m, tree, choose, later)
+	a.finishTree(m, tree, choose, later)
 }
 
+// TODO(mygo 1.0): ui.OutlineRow is ui.TreeRow in 1.0, the row function's second argument
 // connTreeRow is the row of it, a folder or a host, as deep and open as
 // r says.
-func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.OutlineRow, drop func(ui.Element, managerItem, string), later *[]func()) {
+func (a *App) connTreeRow(m *managerState, it managerItem, r ui.OutlineRow, drop func(ui.Element, managerItem, string), later *[]func()) {
 	var f *config.Folder
 	var h *config.Host
 	into := ""
@@ -273,8 +297,9 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 	if m.isChosen(it) {
 		color, muted = theme.AccentText, theme.AccentText.Alpha(0.75)
 	}
-	row := ui.Row(c).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).Gap(5).AlignItems(ui.Center).Padding(4, 8, 4, 4).Radius(4)
+	row := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(5), style.Align(style.Center), style.Padding(4, 8, 4, 4), style.Radius(4))
 	if it == m.over {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(theme.Accent.Alpha(0.14))
 	}
 	drop(row, it, into)
@@ -286,14 +311,15 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 				m.row = i
 			}
 		})
-		a.managerItemMenu(c, m, menu, it, later)
+		a.managerItemMenu(m, menu, it, later)
 	})
 	if h != nil {
 		row.Tooltip(hostTooltip(h))
 	}
 	row.Children(func() {
 		if r.Depth > 0 {
-			ui.Box(c).Width(float32(r.Depth) * connIndent).Shrink(0)
+			// TODO(mygo 1.0): .Width(float32(r.Depth) * connIndent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(float32(r.Depth)*connIndent), style.NoShrink(true))
 		}
 		arrow := r.Arrow().Size(16, 16).Center()
 		if r.Branch {
@@ -302,18 +328,19 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 				icon = "chevron-down"
 			}
 			arrow.Children(func() {
-				ui.Icon(c, icons.Get(icon)).FontSize(13).TextColor(muted)
+				ui.Icon(icons.Get(icon)).Style(style.FontSize(13), style.TextColor(muted))
 			})
 		}
 		if f != nil {
-			ui.Icon(c, icons.Get("folder")).FontSize(15).TextColor(folderColor)
-			ui.Text(c, f.Name).SingleLine().MinWidth(0).TextColor(color)
+			ui.Icon(icons.Get("folder")).Style(style.FontSize(15), style.TextColor(folderColor))
+			ui.Text(f.Name).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
 			return
 		}
-		ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(color.Alpha(0.75))
-		ui.Text(c, h.Title()).SingleLine().MinWidth(0).TextColor(color)
+		// TODO(mygo 1.0): .TextColor(color.Alpha(0.75)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icons.Get("server")).Style(style.FontSize(14), style.TextColor(color.Alpha(0.75)))
+		ui.Text(h.Title()).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
 		if dot, ok := a.sessionDot(h); ok {
-			widgets.StatusDot(c, dot)
+			widgets.StatusDot(dot)
 		}
 	})
 }
@@ -331,7 +358,7 @@ func hostTooltip(h *config.Host) string {
 // sessionDot is the color of the dot of h's row: the color of its
 // sessions' dots in the session list, of one connected, else of one
 // connecting. ok is false when none is.
-func (a *App) sessionDot(h *config.Host) (color ui.Color, ok bool) {
+func (a *App) sessionDot(h *config.Host) (color style.Color, ok bool) {
 	for _, s := range a.everySession() {
 		if s.Host == nil || s.Host.ID != h.ID { // a new tab, a local terminal
 			continue

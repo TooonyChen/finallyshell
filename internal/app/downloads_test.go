@@ -472,10 +472,10 @@ func TestFormatting(t *testing.T) {
 	}
 
 	var got []string
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		got = got[:0]
 		for _, s := range []string{"/home/me/Downloads", "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Downloads/servers"} {
-			got = append(got, widgets.MiddleEllipsis(c, s, 200, 12.5))
+			got = append(got, widgets.MiddleEllipsis(s, 200, 12.5))
 		}
 	}, 400, 100)
 	tt.Frame()

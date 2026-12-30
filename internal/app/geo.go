@@ -21,6 +21,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -489,14 +490,15 @@ func (a *App) geoBarState() geoQuestion {
 
 // geoBar is the bar above the Network tab's table that asks to download
 // the location data, shows the download, or why it failed.
-func (a *App) geoBar(c *ui.Context) {
+func (a *App) geoBar() {
 	state := a.geoBarState()
 	if state == geoNoBar {
 		return
 	}
-	ui.Row(c.Key("geo-bar")).Padding(5, 8, 5, 10).Gap(8).AlignItems(ui.Center).Background(theme.Accent.Alpha(0.08)).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.Icon(c, icons.Get("map-pin")).FontSize(14).TextColor(theme.Accent).Shrink(0)
+	// TODO(mygo 1.0): .Background(theme.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("geo-bar").Style(style.Padding(5, 8, 5, 10), style.Gap(8), style.Align(style.Center), style.Background(theme.Accent.Alpha(0.08)), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Icon(icons.Get("map-pin")).Style(style.FontSize(14), style.TextColor(theme.Accent), style.NoShrink(true))
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch state {
 		case geoAskV4, geoAskV6:
 			v6 := state == geoAskV6
@@ -504,42 +506,43 @@ func (a *App) geoBar(c *ui.Context) {
 			if v6 {
 				text = locales.GeoAskV6(geoDownloadSize(true))
 			}
-			ui.Text(c, text).Shrink(1).MinWidth(0).SingleLine().Tooltip(text)
-			ui.Spacer(c)
-			if ui.PrimaryButton(c, locales.GeoDownload()).Clicked() {
+			ui.Text(text).Style(style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(text)
+			ui.Spacer()
+			ui.PrimaryButton(locales.GeoDownload()).OnClick(func() {
 				a.downloadGeo(v6)
-			}
-			if ui.Button(c, locales.GeoNotNow()).Clicked() {
+			})
+			ui.Button(locales.GeoNotNow()).OnClick(func() {
 				a.geoNotNow(v6)
-			}
-			if ui.Button(c, locales.GeoNever()).Clicked() {
+			})
+			ui.Button(locales.GeoNever()).OnClick(func() {
 				a.geoNever(v6)
-			}
+			})
 		case geoDownloadingBar:
 			d := a.geo.dl
 			pct := 0.0
 			if d.total > 0 {
 				pct = float64(d.done) / float64(d.total)
 			}
-			ui.Text(c, locales.GeoDownloading(int(pct*100))).SingleLine().Shrink(0)
-			ui.Progress(c, pct).Width(200).Shrink(1).Label(locales.GeoDownloading(int(pct * 100)))
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			ui.Text(locales.GeoDownloading(int(pct*100))).Style(style.SingleLine(true), style.NoShrink(true))
+			ui.ProgressBar(pct).Style(style.Width(200), style.Shrink(1)).Label(locales.GeoDownloading(int(pct * 100)))
+			ui.Spacer()
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.cancelGeoDownload()
-			}
+			})
 		case geoFailedBar:
 			d := a.geo.dl
 			msg := locales.GeoDownloadFailed(geoErrorText(d.err))
-			ui.Text(c, msg).TextColor(theme.Danger).Shrink(1).MinWidth(0).SingleLine().Tooltip(msg)
-			ui.Spacer(c)
-			if ui.PrimaryButton(c, locales.Retry()).Clicked() {
+			ui.Text(msg).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(msg)
+			ui.Spacer()
+			// TODO(mygo 1.0): this handler changes a.geo.dl, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.PrimaryButton(locales.Retry()).OnClick(func() {
 				v6 := d.v6
 				a.geo.dl = nil
 				a.downloadGeo(v6)
-			}
-			if ui.Button(c, locales.GeoNotNow()).Clicked() {
+			})
+			ui.Button(locales.GeoNotNow()).OnClick(func() {
 				a.geoNotNow(d.v6)
-			}
+			})
 		}
 	})
 }

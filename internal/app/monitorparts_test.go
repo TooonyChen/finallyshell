@@ -42,9 +42,10 @@ func monitorPartsApp(t *testing.T, lang string) (*App, *ui.Tester, *Session) {
 	a.active = 0
 	// Menus in the window, so that their check boxes can be read, and
 	// the screenshots show them.
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
+		a.View()
 	}, 1280, 820)
 	tt.SetLocale(lang)
 	p.tt = tt

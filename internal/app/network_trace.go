@@ -15,9 +15,11 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // traceRun is a route traced on the server, in a tab of the Network
 // tab: with NextTrace, or traceroute or tracepath when it is not there.
 type traceRun struct {
@@ -89,20 +91,24 @@ func (a *App) runTrace(s *Session, t *traceRun) {
 
 // traceTools are the state of the chosen trace and its buttons, at the
 // end of the tab strip: copying the route, and tracing it again.
-func (a *App) traceTools(c *ui.Context, s *Session, t *netTab) {
+func (a *App) traceTools(s *Session, t *netTab) {
+	c := ui.Current()
 	tr := t.trace
-	ui.Row(c.Key(t)).Gap(4).AlignItems(ui.Center).PaddingX(4).Shrink(0).Children(func() {
+	ui.Row().Key(t).Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 4, 0, 4), style.NoShrink(true)).Children(func() {
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case tr.running:
-			ui.Spinner(c).Label(locales.Tracing())
-			widgets.Muted(c, traceToolText(tr.r)).FontSize(12).SingleLine()
+			ui.Spinner().Label(locales.Tracing())
+			widgets.Muted(traceToolText(tr.r)).Style(style.FontSize(12), style.SingleLine(true))
 		case tr.r.Tool != "":
-			widgets.Muted(c, traceToolText(tr.r)).FontSize(12).SingleLine()
+			widgets.Muted(traceToolText(tr.r)).Style(style.FontSize(12), style.SingleLine(true))
 		}
-		if widgets.IconButton(c, "copy", locales.Copy()).Clicked() && len(tr.r.Hops) > 0 {
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if widgets.IconButton("copy", locales.Copy()).Clicked() && len(tr.r.Hops) > 0 {
 			c.WriteClipboard(a.traceText(tr))
 		}
-		if widgets.IconButton(c, "refresh-cw", locales.TraceAgain()).Clicked() && canTrace(s) {
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if widgets.IconButton("refresh-cw", locales.TraceAgain()).Clicked() && canTrace(s) {
 			a.runTrace(s, tr)
 		}
 	})
@@ -124,9 +130,9 @@ func traceToolText(r monitor.TraceResult) string {
 // NextTrace.
 func (a *App) traceColumns(r monitor.TraceResult) []ui.TableColumn {
 	cols := []ui.TableColumn{
-		{ID: "hop", Title: locales.ColTraceHop(), Width: 52, Align: ui.End},
+		{ID: "hop", Title: locales.ColTraceHop(), Width: 52, Align: style.End},
 		{ID: "ip", Title: locales.ColNetIP(), Width: 160},
-		{ID: "rtt", Title: locales.ColTraceRTT(), Width: 90, Align: ui.End},
+		{ID: "rtt", Title: locales.ColTraceRTT(), Width: 90, Align: style.End},
 	}
 	nt := r.Tool == monitor.ToolNextTrace
 	if nt || a.locationsShown() {
@@ -164,18 +170,21 @@ func (a *App) hopPlace(r monitor.TraceResult, h monitor.TraceHop) string {
 	return ""
 }
 
-func (a *App) traceView(c *ui.Context, s *Session, t *netTab) {
+func (a *App) traceView(s *Session, t *netTab) {
+	c := ui.Current()
 	tr := t.trace
 	r := tr.r
-	ui.Column(c.Key(t)).Grow(1).MinHeight(0).Children(func() {
+	ui.Column().Key(t).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		if r.NoNextTrace {
-			nextTraceMissing(c, r)
+			nextTraceMissing(r)
 		}
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case r.Done && r.Err != nil:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(8, 10).Children(func() {
-				ui.Text(c, traceErrorText(r.Err)).TextColor(theme.Danger).Shrink(1).MinWidth(0)
-				if canTrace(s) && !errors.Is(r.Err, monitor.ErrNoTraceTool) && ui.Button(c, locales.Retry()).Clicked() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
+				ui.Text(traceErrorText(r.Err)).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0))
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if canTrace(s) && !errors.Is(r.Err, monitor.ErrNoTraceTool) && ui.Button(locales.Retry()).Clicked() {
 					a.runTrace(s, tr)
 				}
 			})
@@ -183,9 +192,9 @@ func (a *App) traceView(c *ui.Context, s *Session, t *netTab) {
 				return
 			}
 		case tr.running && len(r.Hops) == 0:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(10).Children(func() {
-				ui.Spinner(c).Label(locales.Tracing())
-				widgets.Muted(c, locales.TracingTo(tr.target))
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10)).Children(func() {
+				ui.Spinner().Label(locales.Tracing())
+				widgets.Muted(locales.TracingTo(tr.target))
 			})
 			return
 		}
@@ -197,15 +206,17 @@ func (a *App) traceView(c *ui.Context, s *Session, t *netTab) {
 			if row < 0 || row >= len(hops) || hops[row].IP == "" {
 				return
 			}
-			if m.Item(locales.NetCopyIP()).Chosen() {
+			m.Item(locales.NetCopyIP()).OnClick(func() {
 				c.WriteClipboard(hops[row].IP)
-			}
+			})
 			m.Separator()
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).Chosen() && canTrace(s) {
 				a.startTrace(s, hops[row].IP)
 			}
 		}
-		ui.Table(c, &tr.table, cols, len(hops), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		ui.Table(&tr.table, cols, len(hops), func(row, col int) {
 			h := hops[row]
 			var text string
 			switch cols[col].ID {
@@ -228,27 +239,27 @@ func (a *App) traceView(c *ui.Context, s *Session, t *netTab) {
 			case "host":
 				text = h.Host
 			}
-			ui.Text(c, text).SingleLine().Tooltip(text)
-		}).Grow(1).Label(tr.target)
+			ui.Text(text).Style(style.SingleLine(true)).Tooltip(text)
+		}).Style(style.Grow(1)).Label(tr.target)
 	})
 }
 
 // nextTraceMissing says that NextTrace is not on the server, with the
 // command of its README that installs it, which the app never runs.
-func nextTraceMissing(c *ui.Context, r monitor.TraceResult) {
-	ui.Row(c.Key("nexttrace")).Padding(5, 8, 5, 10).Gap(8).AlignItems(ui.Center).Background(colors.note).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).TextColor(theme.TextMuted).Shrink(0)
+func nextTraceMissing(r monitor.TraceResult) {
+	c := ui.Current()
+	ui.Row().Key("nexttrace").Style(style.Padding(5, 8, 5, 10), style.Gap(8), style.Align(style.Center), style.Background(colors.note), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.TextMuted), style.NoShrink(true))
 		text := locales.NextTraceMissing()
 		if r.Tool != "" {
 			text = locales.NextTraceMissingFallback(r.Tool)
 		}
-		ui.Text(c, text).SingleLine().Shrink(1).MinWidth(0).Tooltip(text)
-		ui.Text(c, monitor.NextTraceInstall).Font("monospace").FontSize(12).Selectable().SingleLine().
-			Padding(2, 6).Radius(4).Background(theme.Background).Shrink(1).MinWidth(0)
-		if widgets.IconButton(c, "copy", locales.Copy()).Clicked() {
+		ui.Text(text).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(text)
+		ui.Text(monitor.NextTraceInstall).Style(style.Font("monospace"), style.FontSize(12), style.SingleLine(true), style.Padding(2, 6), style.Radius(4), style.Background(theme.Background), style.Shrink(1), style.MinWidth(0)).Selectable()
+
+		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
 			c.WriteClipboard(monitor.NextTraceInstall)
-		}
+		})
 	})
 }
 
@@ -305,33 +316,40 @@ func (a *App) openTraceDialog(s *Session, target string) {
 
 // traceDialogs draws the trace dialog while it is open, as a modal of
 // the main window: dialogs calls it.
-func (a *App) traceDialogs(c *ui.Context) {
+func (a *App) traceDialogs() {
 	d := a.network.dlg
 	if d == nil || !a.dialogHere(d.s) {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(380).Gap(12).Children(func() {
-			ui.Text(c, locales.TraceRouteTo()).FontSize(16).Bold()
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(style.Width(380), style.Gap(12)).Children(func() {
+			ui.Text(locales.TraceRouteTo()).Style(style.FontSize(16), style.FontWeight(style.Bold))
 			go1 := false
-			f := ui.TextInput(c, &d.target).Placeholder(locales.TracePlaceholder()).Label(locales.TracePlaceholder()).AutoFocus()
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.target in a *ui.Signal and pass it
+			f := ui.TextInput(&d.target).Placeholder(locales.TracePlaceholder()).Label(locales.TracePlaceholder()).AutoFocus()
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if f.Changed() {
 				d.bad = false
 			}
-			if f.Submitted() {
+			// TODO(mygo 1.0): this handler changes go1, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			f.OnSubmit(func() {
 				go1 = true
-			}
+			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.bad {
-				ui.Text(c, locales.TraceInvalid()).TextColor(theme.Danger)
+				ui.Text(locales.TraceInvalid()).Style(style.TextColor(theme.Danger))
 			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if ui.Button(c, locales.Cancel()).Clicked() {
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				ui.Button(locales.Cancel()).OnClick(func() {
 					open = false
-				}
-				if ui.PrimaryButton(c, locales.TraceRoute()).Clicked() {
+				})
+				ui.PrimaryButton(locales.TraceRoute()).OnClick(func() {
 					go1 = true
-				}
+				})
 			})
 			if go1 {
 				target := strings.TrimSpace(d.target)

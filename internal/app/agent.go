@@ -14,6 +14,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -52,38 +53,38 @@ func (ck *agentCheck) reset() { *ck = agentCheck{seq: ck.seq + 1} }
 
 // agentCheckView shows what ck found, under its Check button: nothing
 // before a check.
-func agentCheckView(c *ui.Context, ck *agentCheck) {
+func agentCheckView(ck *agentCheck) {
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case ck.running:
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c).Label(locales.AgentChecking())
-			widgets.Muted(c, locales.AgentChecking())
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Spinner().Label(locales.AgentChecking())
+			widgets.Muted(locales.AgentChecking())
 		})
 	case !ck.done:
 	case ck.err != nil:
-		ui.Text(c, describeError(ck.err)).TextColor(theme.Danger).Selectable()
+		ui.Text(describeError(ck.err)).Style(s.TextColor(theme.Danger)).Selectable()
 	case len(ck.keys) == 0:
-		ui.Text(c, locales.ErrAgentNoKeys(ck.addr)).TextColor(theme.Danger).Selectable()
+		ui.Text(locales.ErrAgentNoKeys(ck.addr)).Style(s.TextColor(theme.Danger)).Selectable()
 	default:
-		ui.Column(c).Gap(6).Padding(10, 12).Radius(6).Background(theme.Surface).
-			BorderWidth(1).BorderColor(theme.Border).Children(func() {
+		ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(6), s.Background(theme.Surface), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
 			msg := locales.AgentConnectedAt(len(ck.keys), ck.addr)
 			if name := agentName(ck.addr); name != "" {
 				msg = locales.AgentConnectedNamed(len(ck.keys), name)
 			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "✓").TextColor(theme.Success)
-				ui.Text(c, msg).TextColor(theme.Success).Grow(1).MinWidth(0)
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Text("✓").Style(s.TextColor(theme.Success))
+				ui.Text(msg).Style(s.TextColor(theme.Success), s.Grow(1), s.MinWidth(0))
 			})
 			for i, k := range ck.keys {
-				ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Baseline).Children(func() {
-					ui.Text(c, k.Type).Font("monospace").SingleLine().Shrink(0)
-					ui.Text(c, shortFingerprint(k.Fingerprint)).Font("monospace").TextColor(theme.TextMuted).SingleLine().Shrink(0).
+				ui.Row().Key(i).Style(s.Gap(10), s.Align(s.Baseline)).Children(func() {
+					ui.Text(k.Type).Style(s.Font("monospace"), s.SingleLine(true), s.NoShrink(true))
+					ui.Text(shortFingerprint(k.Fingerprint)).Style(s.Font("monospace"), s.TextColor(theme.TextMuted), s.SingleLine(true), s.NoShrink(true)).
 						Tooltip(k.Fingerprint)
-					ui.Text(c, k.Comment).Font("monospace").SingleLine().Shrink(1).MinWidth(0)
+					ui.Text(k.Comment).Style(s.Font("monospace"), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				})
 			}
-			widgets.Muted(c, locales.AgentTriedInTurn()).FontSize(12)
+			widgets.Muted(locales.AgentTriedInTurn()).Style(s.FontSize(12))
 		})
 	}
 }
@@ -159,49 +160,52 @@ func (a *App) openAgentSettings() {
 // agentOption is the SSH agent address of the General page's
 // Connections part: the address, its Check button, and the addresses of
 // common agents.
-func (a *App) agentOption(c *ui.Context) {
-	ui.Form(c, func() {
-		ui.Field(c, locales.OptionSSHAgent(), func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+func (a *App) agentOption() {
+	ui.Form(func() {
+		ui.Field(locales.OptionSSHAgent(), func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 				v := a.settings.SSHAgent
 				def := "$SSH_AUTH_SOCK"
 				if runtime.GOOS == "windows" {
 					def = sshx.DefaultAgentAddr()
 				}
-				if ui.TextInput(c, &v).Placeholder(locales.OptionSSHAgentDefault(def)).Font("monospace").
-					Grow(1).MinWidth(120).Label(locales.OptionSSHAgent()).Changed() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.TextInput(&v).Placeholder(locales.OptionSSHAgentDefault(def)).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(120)).Label(locales.OptionSSHAgent()).Changed() {
 					a.agentOptionCheck.reset()
 					a.changeSettings(func() { a.settings.SSHAgent = v })
 				}
-				if ui.Button(c, locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(a.agentOptionCheck.running).Clicked() {
+				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(a.agentOptionCheck.running).OnClick(func() {
 					a.checkAgent(&a.agentOptionCheck)
-				}
+				})
 			})
-			agentCheckView(c, &a.agentOptionCheck)
-			widgets.Muted(c, locales.OptionSSHAgentNote()).FontSize(12)
-			knownAgentsTable(c)
-			widgets.Muted(c, locales.OptionThisComputerOnly()).FontSize(12)
+			agentCheckView(&a.agentOptionCheck)
+			widgets.Muted(locales.OptionSSHAgentNote()).Style(s.FontSize(12))
+			knownAgentsTable()
+			widgets.Muted(locales.OptionThisComputerOnly()).Style(s.FontSize(12))
 		})
 	})
 }
 
 // knownAgentsTable is the table of common agents' addresses.
-func knownAgentsTable(c *ui.Context) {
-	ui.Column(c).Radius(6).BorderWidth(1).BorderColor(theme.Border).Children(func() {
-		ui.Row(c).Gap(10).Padding(5, 10).Background(theme.Surface).Children(func() {
-			widgets.Muted(c, locales.AgentTableApp()).FontSize(12).Width(96).Shrink(0)
-			widgets.Muted(c, locales.AgentTableAddress()).FontSize(12).Grow(1)
+func knownAgentsTable() {
+	ui.Column().Style(s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Padding(5, 10), s.Background(theme.Surface)).Children(func() {
+			widgets.Muted(locales.AgentTableApp()).Style(s.FontSize(12), s.Width(96), s.NoShrink(true))
+			widgets.Muted(locales.AgentTableAddress()).Style(s.FontSize(12), s.Grow(1))
 		})
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, k := range knownAgents {
 			addr := k.addr
 			if k.app == "Windows" {
 				addr = locales.AgentWindowsAddr(addr)
 			}
-			ui.Column(c.Key(i)).Children(func() {
-				ui.Divider(c)
-				ui.Row(c).Gap(10).Padding(5, 10).Children(func() {
-					ui.Text(c, k.app).Font("monospace").FontSize(12).Width(96).Shrink(0)
-					ui.Text(c, addr).Font("monospace").FontSize(12).Grow(1).MinWidth(0).Selectable()
+			ui.Column().Key(i).Children(func() {
+				ui.Divider()
+				ui.Row().Style(s.Gap(10), s.Padding(5, 10)).Children(func() {
+					ui.Text(k.app).Style(s.Font("monospace"), s.FontSize(12), s.Width(96), s.NoShrink(true))
+					ui.Text(addr).Style(s.Font("monospace"), s.FontSize(12), s.Grow(1), s.MinWidth(0)).Selectable()
 				})
 			})
 		}

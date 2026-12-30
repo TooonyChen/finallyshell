@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -53,19 +54,19 @@ func (t *transferJob) archiveLabel() string {
 
 // currentLine is the file a running archive transfer packs or unpacks,
 // shortened in the middle to fit, so the file's name shows.
-func (t *transferJob) currentLine(c *ui.Context) {
+func (t *transferJob) currentLine() {
 	label := locales.ArchiveUnpacking(t.current)
 	if t.dir == upload {
 		label = locales.ArchivePacking(t.current)
 	}
 	const size = 11.5
-	ui.Row(c).MinWidth(0).Children(func() {
-		box := ui.Box(c).Grow(1).MinWidth(0).Clip()
+	ui.Row().Style(style.MinWidth(0)).Children(func() {
+		box := ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip))
 		text := label
 		if w := box.Bounds().W - 1; w > 0 {
-			text = widgets.MiddleEllipsis(c, label, w, size)
+			text = widgets.MiddleEllipsis(label, w, size)
 		}
-		box.Children(func() { widgets.Muted(c, text).FontSize(size).SingleLine() })
+		box.Children(func() { widgets.Muted(text).Style(style.FontSize(size), style.SingleLine(true)) })
 	})
 }
 
@@ -105,7 +106,7 @@ const maxTooltipNames = 20
 // skippedLinesOf warns, in a finished archive download's row, of the
 // links it did not make, with their names in the tooltip. The rest of
 // the download is there, so it is done, not failed.
-func skippedLinesOf(c *ui.Context, s remotefs.SkippedLinks) {
+func skippedLinesOf(s remotefs.SkippedLinks) {
 	line := func(text string, names []string) {
 		if len(names) == 0 {
 			return
@@ -114,9 +115,9 @@ func skippedLinesOf(c *ui.Context, s remotefs.SkippedLinks) {
 		if len(tip) > maxTooltipNames {
 			tip = append(slices.Clip(tip[:maxTooltipNames]), "…")
 		}
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Tooltip(strings.Join(tip, "\n")).Children(func() {
-			ui.Icon(c, icons.Get("triangle-alert")).FontSize(12).TextColor(theme.Warning).Shrink(0)
-			ui.Text(c, text).FontSize(11.5).TextColor(theme.Warning).SingleLine().Shrink(1).MinWidth(0)
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Tooltip(strings.Join(tip, "\n")).Children(func() {
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(theme.Warning), style.NoShrink(true))
+			ui.Text(text).Style(style.FontSize(11.5), style.TextColor(theme.Warning), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 	line(locales.ArchiveLinksOutside(len(s.Outside)), s.Outside)

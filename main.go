@@ -52,17 +52,19 @@ func (p *platform) Post(fn func()) {
 }
 
 func (p *platform) Redraw() {
+	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 	p.win.Invalidate()
 	p.redrawChildren()
 }
 
 func (p *platform) redrawChildren() {
 	for _, w := range p.windows {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		w.win.Invalidate()
 	}
 }
 
-func (p *platform) OpenWindow(spec app.WindowSpec, view func(c *ui.Context), closed func()) {
+func (p *platform) OpenWindow(spec app.WindowSpec, view func(), closed func()) {
 	parent := p.win
 	if w := p.windows[spec.Parent]; spec.Parent != "" && w != nil {
 		parent = w.win

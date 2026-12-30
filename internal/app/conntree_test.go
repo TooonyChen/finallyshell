@@ -324,7 +324,8 @@ func TestConnectionPageAndManager(t *testing.T) {
 	mw.Frame()
 
 	// Renamed on the page, with its menu and F2.
-	connMenu(t, tt, "web-2", locales.Rename())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "web-2", locales.Rename())
 	if !tt.HasText(locales.RenameConnection()) {
 		t.Fatalf("no prompt; texts %q", tt.Texts())
 	}
@@ -356,7 +357,8 @@ func TestConnectionPageAndManager(t *testing.T) {
 
 	// Deleted on the page: it asks first, as the page does not list the
 	// deleted hosts to restore.
-	connMenu(t, tt, "web-1", locales.Delete())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "web-1", locales.Delete())
 	if a.hosts.Host("web-1").Deleted() || !tt.HasText(locales.DeleteHostTitle("web-1")) || !tt.HasText(locales.DeleteHostBody()) {
 		t.Fatalf("no question; texts %q", tt.Texts())
 	}
@@ -377,7 +379,8 @@ func TestConnectionPageAndManager(t *testing.T) {
 		t.Errorf("page %q, manager %q", connShown(a), shown(a))
 	}
 	// A folder, asking as the manager does.
-	connMenu(t, tt, "Homelab", locales.Delete())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "Homelab", locales.Delete())
 	if err := tt.Click(locales.Delete()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
@@ -425,9 +428,10 @@ func TestConnectionPageMenus(t *testing.T) {
 				a.sessions = append(a.sessions, s)
 			}
 			a.active = 0
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				a.View(c)
+				a.View()
 			}, 1280, 820)
 			tt.SetScale(2)
 			tt.SetLocale(lang)
@@ -454,11 +458,13 @@ func TestConnectionPageMenus(t *testing.T) {
 	}
 
 	a, p, tt := connPageApp(t, "en")
-	connMenu(t, tt, "web-1", locales.CopyHost())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "web-1", locales.CopyHost())
 	if got := tt.Clipboard(); got != "203.0.113.10" {
 		t.Errorf("copied %q", got)
 	}
-	connMenu(t, tt, "web-1", locales.Duplicate())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "web-1", locales.Duplicate())
 	if !slices.Contains(connShown(a), "  web-1 (copy)") {
 		t.Errorf("rows %q", connShown(a))
 	}
@@ -466,7 +472,8 @@ func TestConnectionPageMenus(t *testing.T) {
 		t.Errorf("chosen %v", it)
 	}
 	// Edit opens the editor in the main window, not modal.
-	connMenu(t, tt, "web-1", locales.Edit())
+	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	connMenu(tt, "web-1", locales.Edit())
 	if spec := p.windows[WindowEditor].spec; !a.windowOpen(WindowEditor) || spec.Parent != WindowMain || spec.Modal || a.editor.id != "web-1" {
 		t.Fatalf("editor %+v", spec)
 	}

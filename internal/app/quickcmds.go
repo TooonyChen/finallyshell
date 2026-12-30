@@ -14,6 +14,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -121,7 +122,8 @@ func (a *App) quickSession() (*Session, bool) {
 // followed by a carriage return, but the last when cmd's Enter is off.
 // In the session's row the terminal then has the keyboard, to press
 // Enter there or type on.
-func (a *App) sendQuick(c *ui.Context, s *Session, cmd *config.QuickCommand) {
+func (a *App) sendQuick(s *Session, cmd *config.QuickCommand) {
+	c := ui.Current()
 	lines := config.QuickCommandLines(cmd.Text)
 	send := func(t *Session) {
 		sendQuickLines(lines, cmd.Enter, func(line string, enter bool) {
@@ -133,6 +135,7 @@ func (a *App) sendQuick(c *ui.Context, s *Session, cmd *config.QuickCommand) {
 			s.bar.popup, s.bar.toTerm = popupNone, true
 		}
 	})
+	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 	c.Invalidate()
 }
 
@@ -157,7 +160,8 @@ func (a *App) barLine(s *Session, cmd *config.QuickCommand) (string, bool) {
 // at its end and the keyboard in the bar; a maximized panel gives the
 // terminal its place back, and from a panel window the main window comes
 // to the front on the session.
-func (a *App) putInBar(c *ui.Context, s *Session, line string) {
+func (a *App) putInBar(s *Session, line string) {
+	c := ui.Current()
 	if a.drawing != nil { // from its panel window: the main window shows it
 		if i := slices.Index(a.sessions, s); i >= 0 {
 			a.active = i
@@ -169,38 +173,39 @@ func (a *App) putInBar(c *ui.Context, s *Session, line string) {
 	b := &s.bar
 	b.popup = popupNone
 	b.text, b.newCaret, b.caretSet, b.focus = line, utf8.RuneCountInString(line), true, true
+	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 	c.Invalidate()
 }
 
 // quickPanel is the Commands tab.
-func (a *App) quickPanel(c *ui.Context) {
+func (a *App) quickPanel() {
 	q := &a.quickUI
 	store := a.quick()
 	if store.Group(q.group) == nil {
 		q.group = ""
 	}
 	s, live := a.quickSession()
-	tab := ui.Column(c.Key("quick-commands")).Grow(1).MinHeight(0)
+	tab := ui.Column().Key("quick-commands").Style(style.Grow(1), style.MinHeight(0))
 	tab.Children(func() {
-		a.quickBanner(c)
+		a.quickBanner()
 		buttons := func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				a.quickToolbar(c, s, live)
-				a.quickButtons(c, store, s, live)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				a.quickToolbar(s, live)
+				a.quickButtons(store, s, live)
 			})
 		}
 		commands := func(buttons func()) {
-			ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-				a.quickGroups(c, store)
+			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+				a.quickGroups(store)
 				buttons()
 			})
 		}
-		a.withCmdEditor(c, tab, s, live, commands, buttons)
+		a.withCmdEditor(tab, s, live, commands, buttons)
 	})
 }
 
 // quickBanner says why the file could not be read or saved.
-func (a *App) quickBanner(c *ui.Context) {
+func (a *App) quickBanner() {
 	q := &a.quickUI
 	var msg string
 	var broken *config.BrokenFileError
@@ -214,11 +219,12 @@ func (a *App) quickBanner(c *ui.Context) {
 	default:
 		return
 	}
-	ui.Row(c).Gap(8).Padding(4, 8).AlignItems(ui.Center).Background(colors.warningBanner).Children(func() {
-		ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).Shrink(0)
-		ui.Text(c, msg).Grow(1).MinWidth(0)
+	ui.Row().Style(style.Gap(8), style.Padding(4, 8), style.Align(style.Center), style.Background(colors.warningBanner)).Children(func() {
+		ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.NoShrink(true))
+		ui.Text(msg).Style(style.Grow(1), style.MinWidth(0))
 		// The file not saved over stays said, as long as it is so.
-		if !(q.saveErr == nil && q.noSave) && widgets.IconButton(c, "x", locales.Close()).Size(20, 20).Clicked() {
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if !(q.saveErr == nil && q.noSave) && widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20)).Clicked() {
 			if q.saveErr != nil {
 				q.saveErr = nil
 			} else {
@@ -233,27 +239,27 @@ const quickGroupsWidth = 170
 
 // quickGroups is the list of groups at the tab's left: All, the user's
 // groups, and New group.
-func (a *App) quickGroups(c *ui.Context, store *config.QuickCommands) {
+func (a *App) quickGroups(store *config.QuickCommands) {
 	q := &a.quickUI
 	var act func()
-	ui.Column(c).Width(quickGroupsWidth).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(colors.line).Children(func() {
-		ui.Scroll(c).Grow(1).MinHeight(0).Padding(6).Gap(2).Children(func() {
-			a.quickGroupRow(c, store, nil, &act)
+	ui.Column().Style(style.Width(quickGroupsWidth), style.NoShrink(true), style.BorderColor(colors.line), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(6), style.Gap(2)).Children(func() {
+			a.quickGroupRow(store, nil, &act)
 			for _, g := range store.Groups {
-				a.quickGroupRow(c, store, g, &act)
+				a.quickGroupRow(store, g, &act)
 			}
 			if q.naming != nil && q.naming.id == "" {
-				a.groupNameField(c)
+				a.groupNameField()
 				return
 			}
-			add := ui.Row(c.Key("new-group")).Gap(4).Padding(6, 8).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-				TextColor(theme.Accent).Children(func() {
-				ui.Icon(c, icons.Get("plus")).FontSize(13)
-				ui.Text(c, locales.QuickNewGroup()).SingleLine()
+			add := ui.Row().Key("new-group").Style(style.Gap(4), style.Padding(6, 8), style.Align(style.Center), style.Cursor(style.CursorPointer), style.TextColor(theme.Accent)).Children(func() {
+				ui.Icon(icons.Get("plus")).Style(style.FontSize(13))
+				ui.Text(locales.QuickNewGroup()).Style(style.SingleLine(true))
 			})
-			if add.Clicked() {
+			// TODO(mygo 1.0): this handler changes q.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			add.OnClick(func() {
 				q.naming = &groupNaming{text: locales.QuickNewGroup(), fresh: true}
-			}
+			})
 		})
 	})
 	// Build every row against the same order before applying a drop.
@@ -265,31 +271,40 @@ func (a *App) quickGroups(c *ui.Context, store *config.QuickCommands) {
 // quickGroupRow is the row of g, or of All for nil: a click shows its
 // commands, dragging a group reorders it, a command dropped on a group
 // moves into it, and a group's context menu renames or deletes it.
-func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *config.QuickGroup, act *func()) {
+func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup, act *func()) {
 	q := &a.quickUI
 	id, name, count := "", locales.QuickAll(), len(store.Commands)
 	if g != nil {
 		id, name, count = g.ID, g.Name, len(store.InGroup(g.ID))
 		if q.naming != nil && q.naming.id == id {
-			a.groupNameField(c)
+			a.groupNameField()
 			return
 		}
 	}
 	on := q.group == id
-	row := ui.Row(c.Key("group-"+id)).Gap(6).Padding(5, 8).Radius(5).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Border(1, ui.Transparent).Label(name)
+	row := ui.Row().Key("group-"+id).Style(style.Gap(6), style.Padding(5, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderWidth(1), style.BorderColor(style.Transparent)).Label(name)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if on {
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(theme.Selection).TextColor(theme.Accent)
 	} else if row.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(theme.SurfaceHover)
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if g != nil {
-		row.Cursor(ui.CursorGrab).Drag(quickGroupDrag{id})
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		row.Cursor(style.CursorGrab).Drag(quickGroupDrag{id})
+		// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 		if row.Dragging() {
-			row.Opacity(0.4)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			row.Style(ui.LiveOpacity(0.4))
 		}
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		_, y, _ := row.PointerPosition()
 		after := y >= row.Bounds().H/2
+		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 		if d, over := ui.DragOver[quickGroupDrag](row); over && d.id != id && store.Group(d.id) != nil {
 			row.DrawOver(func(p *ui.Painter, r ui.Rect) {
 				y := r.Y
@@ -299,6 +314,7 @@ func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *confi
 				p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 8, H: 2}, theme.Accent, 1)
 			})
 		}
+		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 		if d, ok := ui.Drop[quickGroupDrag](row); ok {
 			*act = func() {
 				if store.MoveGroup(d.id, id, after) {
@@ -307,6 +323,7 @@ func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *confi
 			}
 		}
 		if _, over := ui.DragOver[quickDrag](row); over {
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			row.Border(1, theme.Accent)
 		}
 		if d, ok := ui.Drop[quickDrag](row); ok {
@@ -316,36 +333,45 @@ func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *confi
 			}
 		}
 		row.ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.Rename()).Chosen() {
+			// TODO(mygo 1.0): this handler changes q.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			m.Item(locales.Rename()).OnClick(func() {
 				q.naming = &groupNaming{id: g.ID, text: g.Name, fresh: true}
-			}
+			})
 			m.Separator()
-			if m.Item(locales.Delete()).Danger().Chosen() {
+			m.Item(locales.Delete()).Danger().OnClick(func() {
 				a.askDeleteGroup(g)
-			}
+			})
 		})
 	}
 	row.Children(func() {
-		t := ui.Text(c, name).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+		t := ui.Text(name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 		if on {
+			// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
 			t.Bold()
 		}
-		ui.Text(c, strconv.Itoa(count)).FontSize(11).TextColor(theme.TextMuted).Shrink(0)
+		ui.Text(strconv.Itoa(count)).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.NoShrink(true))
 	})
-	if row.Clicked() {
+	// TODO(mygo 1.0): this handler changes q.group, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	row.OnClick(func() {
 		q.group = id
-	}
+	})
 }
 
 // groupNameField is the field in place of a group's name, or of New
 // group: Enter, or the focus going elsewhere, keeps the name typed, and
 // Escape gives it up. An empty name keeps none.
-func (a *App) groupNameField(c *ui.Context) {
+func (a *App) groupNameField() {
 	n := a.quickUI.naming
-	in := ui.TextInput(c.Key("group-name"), &n.text).FillWidth().MinWidth(0).Label(locales.QuickGroupName())
+	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep n.text in a *ui.Signal and pass it
+	in := ui.TextInput(&n.text).Key("group-name").Style(style.Width(style.Fill), style.MinWidth(0)).Label(locales.QuickGroupName())
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
+	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
+	// TODO(mygo 1.0): FocusLeft() is gone: run the code in .OnFocusLeave(func() { … })
 	switch {
 	case n.fresh:
 		n.fresh = false
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		in.Focus().SetTextSelection(0, utf8.RuneCountInString(n.text))
 	case in.Submitted():
 		a.endGroupNaming(true)
@@ -435,32 +461,33 @@ func (a *App) askDeleteQuick(cmd *config.QuickCommand) {
 
 // quickToolbar is the row above the buttons: New command, the command
 // editor's toggle, why the buttons are disabled, Send to and the search.
-func (a *App) quickToolbar(c *ui.Context, s *Session, live bool) {
+func (a *App) quickToolbar(s *Session, live bool) {
 	// Narrow, as in the right column or beside the command editor, it
 	// wraps: Send to and the search go to a row of their own, at its end.
 	// While the command editor shows, Send to is the one by its Send.
-	ui.Row(c).Padding(6, 8).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
-		add := ui.Button(c, "").Label(locales.QuickNewCommand()).Shrink(0).Children(func() {
-			ui.Icon(c, icons.Get("plus")).FontSize(13)
-			ui.Text(c, locales.QuickNewCommand()).SingleLine()
+	ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.Wrap(true), style.Align(style.Center)).Children(func() {
+		add := ui.Button("").Label(locales.QuickNewCommand()).Style(style.NoShrink(true)).Children(func() {
+			ui.Icon(icons.Get("plus")).Style(style.FontSize(13))
+			ui.Text(locales.QuickNewCommand()).Style(style.SingleLine(true))
 		})
-		if add.Clicked() {
+		add.OnClick(func() {
 			a.newQuickCommand()
-		}
-		a.cmdEditorToggle(c)
+		})
+		a.cmdEditorToggle()
 		if !live && s != nil {
-			widgets.Muted(c, locales.QuickOffline()).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			widgets.Muted(locales.QuickOffline()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		}
-		ui.Row(c).Grow(1).Basis(searchMinWidth).MinWidth(0).Gap(8).Wrap().Justify(ui.End).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Grow(1), style.Basis(searchMinWidth), style.MinWidth(0), style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			// Beside the command editor the search has little room: its
 			// placeholder is the short one, which fits its least width.
 			placeholder := locales.QuickSearch()
 			if a.quickUI.box.shown {
 				placeholder = locales.QuickSearchShort()
 			} else {
-				a.quickTarget(c, "quick")
+				a.quickTarget("quick")
 			}
-			ui.SearchField(c, &a.quickUI.query).Placeholder(placeholder).Label(locales.QuickSearch()).Basis(220).Shrink(1).MinWidth(searchMinWidth)
+			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep a.quickUI.query in a *ui.Signal and pass it
+			ui.SearchField(&a.quickUI.query).Placeholder(placeholder).Label(locales.QuickSearch()).Style(style.Basis(220), style.Shrink(1), style.MinWidth(searchMinWidth))
 		})
 	})
 }
@@ -489,17 +516,17 @@ func (a *App) shownQuick(store *config.QuickCommands) []*config.QuickCommand {
 // quickButtons are the commands shown, as buttons in rows that wrap. A
 // command dropped on another takes its place; dropped after the last, it
 // goes to the end.
-func (a *App) quickButtons(c *ui.Context, store *config.QuickCommands, s *Session, live bool) {
+func (a *App) quickButtons(store *config.QuickCommands, s *Session, live bool) {
 	cmds := a.shownQuick(store)
 	// What the buttons ask that changes the list is done after it is
 	// built: the loop goes on over the list as it was.
 	var act func()
-	area := ui.Scroll(c.Key("quick-buttons")).Grow(1).MinHeight(0).Children(func() {
-		row := ui.Row(c.Key("quick-row")).Wrap().Gap(6).Padding(2, quickRowPadding, 8, quickRowPadding)
-		limit := a.quickButtonLimit(c, row)
+	area := ui.ScrollView().Key("quick-buttons").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		row := ui.Row().Key("quick-row").Style(style.Wrap(true), style.Gap(6), style.Padding(2, quickRowPadding, 8, quickRowPadding))
+		limit := a.quickButtonLimit(row)
 		row.Children(func() {
 			for _, cmd := range cmds {
-				a.quickButton(c, store, s, live, limit, cmd, &act)
+				a.quickButton(store, s, live, limit, cmd, &act)
 			}
 		})
 		if len(cmds) == 0 {
@@ -510,9 +537,11 @@ func (a *App) quickButtons(c *ui.Context, store *config.QuickCommands, s *Sessio
 			case strings.TrimSpace(a.quickUI.query) != "":
 				msg = locales.QuickNoMatches()
 			}
-			widgets.Muted(c, msg).Padding(4, 10)
+			widgets.Muted(msg).Style(style.Padding(4, 10))
 		}
 	})
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d, ok := ui.Drop[quickDrag](area); ok {
 		act = func() {
 			if store.MoveCommand(d.id, "") {
@@ -545,13 +574,16 @@ const (
 // after a divider moved or the scrollbar came, twice in a row at most so
 // that two widths that bring each other about cannot go on forever. The
 // first frame the row shows in has no width yet, and takes the maximum.
-func (a *App) quickButtonLimit(c *ui.Context, row ui.Element) float32 {
+func (a *App) quickButtonLimit(row ui.Element) float32 {
+	c := ui.Current()
 	fit := &a.quickUI.fit
 	rowW := row.Bounds().W
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	winW, _ := c.Size()
 	switch {
 	case winW != fit.win:
 		fit.settling = 0
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	case rowW != fit.row && fit.settling < 2:
 		fit.settling++
@@ -581,7 +613,8 @@ const quickPreviewLeast = 3
 // flex shrink would take from the name as well, so the name is measured.
 // A click sends the command; it drags, and takes a command dropped on
 // it; its context menu has the rest. Its tooltip is quickCommandTooltip's.
-func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session, live bool, limit float32, cmd *config.QuickCommand, act *func()) {
+func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, limit float32, cmd *config.QuickCommand, act *func()) {
+	c := ui.Current()
 	lines := config.QuickCommandLines(cmd.Text)
 	title := cmd.Title()
 	named := strings.TrimSpace(cmd.Name) != ""
@@ -594,16 +627,23 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 	t := c.Theme()
 	const border = 1
 	padX, gap := t.Space(3.5), t.Space(1.5)
-	btn := ui.Button(c.Key(cmd.ID), "").Label(title).Description(cmd.Text).AccessDisabled(!live).
-		MaxWidth(quickButtonMaxWidth).MaxWidthPercent(100).MinWidth(0).
-		Padding(t.Space(1.5), padX).Gap(gap).Border(border, theme.Border).Drag(quickDrag{cmd.ID})
+	// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Gap(gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	btn := ui.Button("").Key(cmd.ID).Label(title).Description(cmd.Text).AccessDisabled(!live).
+		Style(style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Padding(t.Space(1.5), padX), style.Gap(gap), style.BorderWidth(border), style.BorderColor(theme.Border)).Drag(quickDrag{cmd.ID})
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	switch {
 	case btn.Dragging():
-		btn.Opacity(0.4)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		btn.Style(ui.LiveOpacity(0.4))
 	case !live:
-		btn.Opacity(0.5)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		btn.Style(ui.LiveOpacity(0.5))
 	}
+	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if _, over := ui.DragOver[quickDrag](btn); over {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		btn.Border(border, theme.Accent)
 	}
 	const (
@@ -612,6 +652,7 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 		badgePadX       = 4
 	)
 	width := func(s string, f ui.Font) float32 {
+		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 		w, _ := ui.ShapeText(s, f, 0).Size()
 		return w
 	}
@@ -642,30 +683,29 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 		nameShrink = 0
 	}
 	btn.Children(func() {
-		ui.Text(c, title).SingleLine().Ellipsis("…").MinWidth(0).Shrink(nameShrink)
+		ui.Text(title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(nameShrink))
 		switch {
 		case badge != "":
-			ui.Text(c, badge).FontSize(badgeFontSize).TextColor(theme.TextMuted).
-				Padding(0, badgePadX).Border(border, theme.Border).Radius(3).SingleLine().Shrink(0)
+			ui.Text(badge).Style(style.FontSize(badgeFontSize), style.TextColor(theme.TextMuted), style.Padding(0, badgePadX), style.BorderWidth(border), style.BorderColor(theme.Border), style.Radius(3), style.SingleLine(true), style.NoShrink(true))
 		case preview != "":
-			ui.Text(c, preview).Font("monospace").FontSize(previewFontSize).TextColor(theme.TextMuted).
-				SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			ui.Text(preview).Style(style.Font("monospace"), style.FontSize(previewFontSize), style.TextColor(theme.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		}
 	})
-	quickCommandTooltip(c, btn, tip)
+	quickCommandTooltip(btn, tip)
 	btn.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.QuickSend()).Disabled(!live).Chosen() {
-			*act = func() { a.sendQuick(c, s, cmd) }
-		}
+		// TODO(mygo 1.0): this handler changes *act, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(locales.QuickSend()).Disabled(!live).OnClick(func() {
+			*act = func() { a.sendQuick(s, cmd) }
+		})
 		line, ok := a.barLine(s, cmd)
-		if m.Item(locales.QuickPutInBar()).Disabled(!ok).Chosen() {
-			*act = func() { a.putInBar(c, s, line) }
-		}
+		m.Item(locales.QuickPutInBar()).Disabled(!ok).OnClick(func() {
+			*act = func() { a.putInBar(s, line) }
+		})
 		m.Separator()
-		if m.Item(locales.QuickEdit()).Chosen() {
+		m.Item(locales.QuickEdit()).OnClick(func() {
 			a.editQuickCommand(cmd)
-		}
-		if m.Item(locales.QuickDuplicate()).Chosen() {
+		})
+		m.Item(locales.QuickDuplicate()).OnClick(func() {
 			*act = func() {
 				dup := *cmd
 				if n := strings.TrimSpace(cmd.Name); n != "" {
@@ -674,7 +714,7 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 				store.AddCommand(&dup, cmd.ID)
 				a.saveQuick()
 			}
-		}
+		})
 		m.Submenu(locales.QuickMoveTo(), func(m *ui.Menu) {
 			to := func(group string) {
 				*act = func() {
@@ -684,20 +724,22 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 					}
 				}
 			}
-			if m.Item(locales.QuickNoGroup()).ID("no-group").Radio(store.Group(cmd.Group) == nil).Chosen() {
+			m.Item(locales.QuickNoGroup()).ID("no-group").Radio(store.Group(cmd.Group) == nil).OnClick(func() {
 				to("")
-			}
+			})
 			for _, g := range store.Groups {
-				if m.Item(g.Name).ID("group-" + g.ID).Radio(cmd.Group == g.ID).Chosen() {
+				m.Item(g.Name).ID("group-" + g.ID).Radio(cmd.Group == g.ID).OnClick(func() {
 					to(g.ID)
-				}
+				})
 			}
 		})
 		m.Separator()
-		if m.Item(locales.Delete()).Danger().Chosen() {
+		m.Item(locales.Delete()).Danger().OnClick(func() {
 			a.askDeleteQuick(cmd)
-		}
+		})
 	})
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d, ok := ui.Drop[quickDrag](btn); ok {
 		*act = func() {
 			if store.MoveCommand(d.id, cmd.ID) {
@@ -705,8 +747,9 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 			}
 		}
 	}
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if btn.Clicked() && live {
-		*act = func() { a.sendQuick(c, s, cmd) }
+		*act = func() { a.sendQuick(s, cmd) }
 	}
 }
 
@@ -714,14 +757,17 @@ func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session
 // button: above it, or below where there is more room. A command that
 // would run past the window's edge is cut to the lines that fit, and
 // ends with a line telling where the whole of it can be read.
-func quickCommandTooltip(c *ui.Context, button ui.Element, text string) {
+func quickCommandTooltip(button ui.Element, text string) {
+	c := ui.Current()
 	if text == "" {
 		return
 	}
-	ui.TooltipBase(c, button, func(tip ui.Element) {
+	// TODO(mygo 1.0): ui.TooltipBase takes the tip's text in 1.0, which also names the anchor for assistive technology: ui.TooltipBase(anchor, text, fn)
+	ui.TooltipBase(button, func(tip ui.Element) {
 		t := c.Theme()
 		const edge = 4
 		padX, padY, gap := t.Space(2), t.Space(1.25), t.Space(1.5)
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		width, height := c.Size()
 		maxWidth := min(t.Space(120), width-2*edge)
 		font := ui.Font{Family: t.Font, Size: t.FontSize - 1, LineHeight: 1.5}
@@ -729,20 +775,35 @@ func quickCommandTooltip(c *ui.Context, button ui.Element, text string) {
 		box := button.Bounds()
 		room := max(box.Y, height-box.Y-box.H) - edge - gap - 2*padY
 		maxLines := max(1, int(room/lineHeight))
+		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 		_, textHeight := ui.ShapeText(text, font, maxWidth-2*padX).Size()
 		more := textHeight > float32(maxLines)*lineHeight
 		if more {
 			maxLines = max(1, maxLines-1)
 		}
 
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .AttachEdgeMargin is not in 1.0: see docs/ui/migration.md
+		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
 		tip.MaxWidth(maxWidth).Padding(padY, padX).Radius(t.Space(1.25)).
-			Background(t.Text).TextColor(t.Background).FontSize(font.Size).
-			Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.2)).
-			AttachTo(button, ui.AnchorTop, ui.AnchorBottom).AttachEdgeMargin(edge).Margin(0, 0, gap, 0).
+			Background(style.Palette.Text).TextColor(style.Palette.Background).FontSize(font.Size).
+			Shadow(0, 2, 8, 0, style.RGBA(0, 0, 0, 0.2)).
+			AttachTo(button, style.AnchorTop, style.AnchorBottom).AttachEdgeMargin(edge).Margin(0, 0, gap, 0).
 			Children(func() {
-				ui.Text(c, text).FixedLineHeight(lineHeight).MaxLines(maxLines)
+				// TODO(mygo 1.0): .FixedLineHeight(lineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FixedLineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .MaxLines(maxLines) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxLines(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(text).Style(style.FixedLineHeight(lineHeight), style.MaxLines(maxLines))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if more {
-					ui.Text(c, locales.QuickTooltipMore()).FixedLineHeight(lineHeight).SingleLine()
+					// TODO(mygo 1.0): .FixedLineHeight(lineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FixedLineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(locales.QuickTooltipMore()).Style(style.FixedLineHeight(lineHeight), style.SingleLine(true))
 				}
 			})
 	})

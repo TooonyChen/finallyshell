@@ -25,13 +25,13 @@ type fakeWindows struct {
 // fakeWindow is a secondary window the app opened.
 type fakeWindow struct {
 	spec   WindowSpec
-	view   func(c *ui.Context)
+	view   func()
 	closed func()
 	tt     *ui.Tester // the window's view, once a test shows it
 	title  string     // as RetitleWindow last set it
 }
 
-func (p *fakeWindows) OpenWindow(spec WindowSpec, view func(c *ui.Context), closed func()) {
+func (p *fakeWindows) OpenWindow(spec WindowSpec, view func(), closed func()) {
 	if p.windows == nil {
 		p.windows = map[WindowKind]*fakeWindow{}
 	}
@@ -176,7 +176,7 @@ func TestWindowSpecsFitTheirLeastSize(t *testing.T) {
 
 	// A spec smaller than its least size opens at the least size.
 	a, p := testApp(t)
-	a.openWindow(WindowSpec{Kind: "test-small", Title: locales.Options, Width: 100, Height: 50, MinWidth: 300, MinHeight: 200}, func(*ui.Context) {})
+	a.openWindow(WindowSpec{Kind: "test-small", Title: locales.Options, Width: 100, Height: 50, MinWidth: 300, MinHeight: 200}, func() {})
 	if s := p.windows["test-small"].spec; s.Width != 300 || s.Height != 200 {
 		t.Errorf("opened at %dx%d", s.Width, s.Height)
 	}
@@ -187,7 +187,7 @@ func TestWindowSpecsFitTheirLeastSize(t *testing.T) {
 func TestModalChildOfChild(t *testing.T) {
 	const manager, editor WindowKind = "test-manager", "test-editor"
 	a, p := testApp(t)
-	view := func(c *ui.Context) { ui.Text(c, "x") }
+	view := func() { ui.Text("x") }
 	a.openWindow(WindowSpec{Kind: manager, Title: locales.ManagerTitle, Width: 600, Height: 400}, view)
 	a.openWindow(WindowSpec{Kind: editor, Title: locales.EditConnection, Width: 500, Height: 400, Parent: manager, Modal: true}, view)
 	if w := p.windows[editor]; w == nil || w.spec.Parent != manager || !w.spec.Modal {
@@ -248,7 +248,7 @@ func TestCmdWClosesWindowOnMac(t *testing.T) {
 func TestClosingMainClosesWindows(t *testing.T) {
 	const manager, editor WindowKind = "test-manager", "test-editor"
 	a, p := testApp(t)
-	view := func(c *ui.Context) {}
+	view := func() {}
 	a.openOptions()
 	a.openWindow(WindowSpec{Kind: manager, Title: locales.ManagerTitle, Width: 600, Height: 400}, view)
 	a.openWindow(WindowSpec{Kind: editor, Title: locales.EditConnection, Width: 500, Height: 400, Parent: manager, Modal: true}, view)

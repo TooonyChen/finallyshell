@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -43,7 +44,7 @@ func (f *editorFixture) centerInTree(t *testing.T, p string) {
 	tree := &f.s.files.tree
 	for i := range tree.Rows() {
 		if tree.Item(i) == p {
-			tree.List.ScrollTo(i, ui.Center)
+			tree.List.ScrollTo(i, style.Center)
 			f.tt.Frame()
 			f.tt.Frame()
 			return

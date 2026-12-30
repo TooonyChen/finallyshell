@@ -16,6 +16,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -92,11 +93,11 @@ func (c *lookConn) ResizePixels(cols, rows, cellW, cellH int) error {
 }
 
 // told is the background and the height of a cell the view told.
-func (c *lookConn) told() (ui.Color, int) {
+func (c *lookConn) told() (style.Color, int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.theme == nil {
-		return ui.Color{}, c.cellH
+		return style.Color{}, c.cellH
 	}
 	return c.theme.Background, c.cellH
 }

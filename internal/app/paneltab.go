@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -133,28 +134,28 @@ func (a *App) openPanelWindow(s *Session, tab int) {
 		OwnKeys:  true,
 		TopLevel: true,
 		Closed:   func() { a.panelWindowClosed(p) },
-	}, func(c *ui.Context) { a.panelWindowView(c, p) })
+	}, func() { a.panelWindowView(p) })
 }
 
 // panelWindowView is the window of the panel row p: its session's bottom
 // panel, on p's tab, and the dialogs the panel raises.
-func (a *App) panelWindowView(c *ui.Context, p *Session) {
-	a.inWindowOf(p, func() { a.buildPanelWindow(c, p) })
+func (a *App) panelWindowView(p *Session) {
+	a.inWindowOf(p, func() { a.buildPanelWindow(p) })
 }
 
 // buildPanelWindow is panelWindowView with the window of p's session in
 // use.
-func (a *App) buildPanelWindow(c *ui.Context, p *Session) {
+func (a *App) buildPanelWindow(p *Session) {
 	a.drawing = p
 	defer func() {
 		a.stopUnseenPolls()
 		a.drawing = nil
 	}()
-	if a.closeWindowShortcut(c) {
+	if a.closeWindowShortcut() {
 		a.closeWindow(panelKind(p))
 	}
-	a.bottomPanel(c, &p.panelTab)
-	a.panelDialogs(c)
+	a.bottomPanel(&p.panelTab)
+	a.panelDialogs()
 	a.retitlePanelWindows()
 }
 
@@ -245,24 +246,25 @@ func (a *App) dialogHere(s *Session) bool {
 // window, on tab, and the one that maximizes it or restores the
 // terminal. A new tab has none, nor has a local terminal, whose pages
 // but Commands have nothing to show, nor a panel window.
-func (a *App) panelCornerButtons(c *ui.Context, tab int) {
+func (a *App) panelCornerButtons(tab int) {
 	s := a.current()
 	if a.drawing != nil || s == nil || s.isNewTab() || s.isLocal() {
 		return
 	}
-	if widgets.IconButton(c, "external-link", locales.OpenPanelWindow()).Clicked() {
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+	if widgets.IconButton("external-link", locales.OpenPanelWindow()).Clicked() {
 		a.openPanelWindow(s, tab)
 		return
 	}
 	if s.panelMax {
-		if widgets.IconButton(c, "minimize-2", locales.RestorePanel()).Clicked() {
+		widgets.IconButton("minimize-2", locales.RestorePanel()).OnClick(func() {
 			a.setPanelMaximized(s, false)
-		}
+		})
 		return
 	}
-	if widgets.IconButton(c, "maximize-2", locales.MaximizePanel()).Clicked() {
+	widgets.IconButton("maximize-2", locales.MaximizePanel()).OnClick(func() {
 		a.setPanelMaximized(s, true)
-	}
+	})
 }
 
 // panelTabNames are the names of the tabs of the bottom panel, by their
@@ -297,33 +299,37 @@ func listLabel(s *Session) string {
 // name. A click brings its window to the front: the row takes the click
 // itself, so the list never selects it. It does not drag: its session
 // takes it along. It reports whether the user closed it.
-func (a *App) panelRow(c *ui.Context, p *Session) (row ui.Element, closed bool) {
-	row = ui.Row(c).Gap(8).Padding(5, 4, 5, 8+panelIndent).Radius(5).AlignItems(ui.Center).
-		Tooltip(panelLabel(p)).Role(ui.RoleButton).Label(panelLabel(p)).Cursor(ui.CursorPointer)
+func (a *App) panelRow(p *Session) (row ui.Element, closed bool) {
+	row = ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8+panelIndent), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer)).Tooltip(panelLabel(p)).Role(ui.RoleButton).Label(panelLabel(p))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := row.Hovered()
 	if hovered {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(colors.line)
 	}
 	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.ShowPanelWindow()).Chosen() {
+		m.Item(locales.ShowPanelWindow()).OnClick(func() {
 			a.plat.FocusWindow(panelKind(p))
-		}
+		})
 		m.Separator()
-		if m.Item(locales.Close()).Danger().Chosen() {
+		// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(locales.Close()).Danger().OnClick(func() {
 			closed = true
-		}
+		})
 	})
 	row.Children(func() {
-		ui.Icon(c, icons.Get("external-link")).FontSize(14).Shrink(0)
-		ui.Text(c, panelTabName(p)).SingleLine().Grow(1).MinWidth(0)
-		closeBtn := widgets.IconButton(c, "x", locales.Close()).Size(20, 20)
+		ui.Icon(icons.Get("external-link")).Style(style.FontSize(14), style.NoShrink(true))
+		ui.Text(panelTabName(p)).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		closeBtn := widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20))
 		if !hovered {
+			// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
 			closeBtn.Invisible()
 		}
-		if closeBtn.Clicked() {
+		closeBtn.OnClick(func() {
 			closed = true
-		}
+		})
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if row.Clicked() && !closed {
 		a.plat.FocusWindow(panelKind(p))
 	}

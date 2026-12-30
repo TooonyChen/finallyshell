@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -27,6 +28,7 @@ var keysSpec = WindowSpec{
 	Modal:  true,
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // keyManagerState is the key manager window's.
 type keyManagerState struct {
 	list ui.ListState
@@ -69,7 +71,7 @@ func keyColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "name", Title: locales.KeyColName(), MinWidth: 140},
 		{ID: "type", Title: locales.KeyColType(), Width: 110},
-		{ID: "bits", Title: locales.KeyColBits(), Width: 80, Align: ui.End},
+		{ID: "bits", Title: locales.KeyColBits(), Width: 80, Align: s.End},
 	}
 }
 
@@ -84,7 +86,7 @@ func keyBits(k *config.SSHKey) string {
 // keyManagerView is the key manager's window: the list of keys with
 // Import…, Edit and Delete beside it, the chosen key's details under it,
 // and where the keys are kept, with Close, at the bottom.
-func (a *App) keyManagerView(c *ui.Context) {
+func (a *App) keyManagerView() {
 	k := &a.keyUI
 	keys := a.keys.Sorted()
 	k.row = -1
@@ -94,91 +96,101 @@ func (a *App) keyManagerView(c *ui.Context) {
 		}
 	}
 	var chosen *config.SSHKey
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Grow(1).MinHeight(0).Gap(12).Padding(14, 16, 10, 16).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(8).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Gap(12), s.Padding(14, 16, 10, 16), s.Align(s.Stretch)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(8)).Children(func() {
 				k.list.Selected = &k.row
 				k.list.Label = func(i int) string { return keys[i].Name }
-				table := ui.Table(c, &k.list, keyColumns(), len(keys), func(row, col int) {
+				// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+				table := ui.Table(&k.list, keyColumns(), len(keys), func(row, col int) {
 					key := keys[row]
 					switch col {
 					case 0:
-						ui.Text(c, key.Name).SingleLine().MinWidth(0)
+						ui.Text(key.Name).Style(s.SingleLine(true), s.MinWidth(0))
 					case 1:
-						ui.Text(c, key.Type).SingleLine()
+						ui.Text(key.Type).Style(s.SingleLine(true))
 					case 2:
-						ui.Spacer(c)
-						ui.Text(c, keyBits(key)).SingleLine()
+						ui.Spacer()
+						ui.Text(keyBits(key)).Style(s.SingleLine(true))
 					}
-				}).Grow(1).MinHeight(0).Border(1, theme.Border).Radius(4)
+				}).Style(s.Grow(1), s.MinHeight(0), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(4))
 				table.Children(func() {
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if len(keys) == 0 {
-						ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-							widgets.Muted(c, locales.KeysEmpty()).TextAlign(ui.Center).Padding(12)
+						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+							widgets.Muted(locales.KeysEmpty()).Style(s.TextAlign(s.Center), s.Padding(12))
 						})
 					}
 				})
 				if k.row >= 0 && k.row < len(keys) {
 					k.sel, chosen = keys[k.row].ID, keys[k.row]
 				}
+				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 				if table.Submitted() && chosen != nil {
 					a.openKeyDialog(chosen)
 				}
-				a.keyDetail(c, chosen)
+				a.keyDetail(chosen)
 			})
-			ui.Column(c).Gap(8).Width(110).Shrink(0).AlignSelf(ui.Start).Children(func() {
+			ui.Column().Style(s.Gap(8), s.Width(110), s.NoShrink(true), s.AlignSelf(s.Start)).Children(func() {
 				noStore := a.secretsUnavailable()
-				if ui.Button(c, locales.KeyImportButton()).Disabled(noStore || k.busy).Clicked() {
+				ui.Button(locales.KeyImportButton()).Disabled(noStore || k.busy).OnClick(func() {
 					a.openKeyDialog(nil)
-				}
-				if ui.Button(c, locales.Edit()).Disabled(chosen == nil || k.busy).Clicked() && chosen != nil {
+				})
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Button(locales.Edit()).Disabled(chosen == nil || k.busy).Clicked() && chosen != nil {
 					a.openKeyDialog(chosen)
 				}
-				if ui.Button(c, locales.Delete()).Disabled(chosen == nil || k.busy).Clicked() && chosen != nil {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Button(locales.Delete()).Disabled(chosen == nil || k.busy).Clicked() && chosen != nil {
 					k.question = &keyQuestion{key: chosen, users: a.keyUsers(chosen)}
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if k.busy {
-					ui.Spinner(c).AlignSelf(ui.Center)
+					ui.Spinner().Style(s.AlignSelf(s.Center))
 				}
 			})
 		})
-		ui.Row(c).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
+		ui.Row().Style(s.Gap(12), s.Padding(10, 16), s.Align(s.Center), s.BorderColor(theme.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case k.err != nil:
-				ui.Text(c, k.err()).TextColor(theme.Danger).Grow(1).MinWidth(0)
+				ui.Text(k.err()).Style(s.TextColor(theme.Danger), s.Grow(1), s.MinWidth(0))
 			case a.secretsUnavailable():
-				ui.Text(c, locales.KeysNoStore(storeName())).TextColor(theme.Danger).FontSize(12).Grow(1).MinWidth(0)
+				ui.Text(locales.KeysNoStore(storeName())).Style(s.TextColor(theme.Danger), s.FontSize(12), s.Grow(1), s.MinWidth(0))
 			default:
-				widgets.Muted(c, locales.KeysStoredNote(storeName())).FontSize(12).Grow(1).MinWidth(0)
+				widgets.Muted(locales.KeysStoredNote(storeName())).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0))
 			}
-			if ui.Button(c, locales.Close()).Clicked() {
+			ui.Button(locales.Close()).OnClick(func() {
 				a.closeWindow(WindowKeys)
-			}
+			})
 		})
 	})
-	a.keyQuestionView(c)
+	a.keyQuestionView()
 }
 
 // keyDetail is the line under the list for the key chosen: its
 // fingerprint, whether it has a passphrase, how many hosts use it.
-func (a *App) keyDetail(c *ui.Context, key *config.SSHKey) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(20).Children(func() {
+func (a *App) keyDetail(key *config.SSHKey) {
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinHeight(20)).Children(func() {
 		if key == nil {
 			return
 		}
 		muted := theme.TextMuted
-		ui.Text(c, shortFingerprint(key.Fingerprint)).Font(monoFamily).FontSize(12).TextColor(muted).SingleLine().
+		ui.Text(shortFingerprint(key.Fingerprint)).Style(s.Font(monoFamily), s.FontSize(12), s.TextColor(muted), s.SingleLine(true)).
 			Tooltip(key.Fingerprint)
-		dot := func() { ui.Text(c, "·").TextColor(muted) }
+		dot := func() { ui.Text("·").Style(s.TextColor(muted)) }
 		dot()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if key.Encrypted {
-			ui.Icon(c, icons.Get("lock")).FontSize(12).TextColor(muted)
-			ui.Text(c, locales.KeyHasPassphrase()).FontSize(12).TextColor(muted).SingleLine()
+			ui.Icon(icons.Get("lock")).Style(s.FontSize(12), s.TextColor(muted))
+			ui.Text(locales.KeyHasPassphrase()).Style(s.FontSize(12), s.TextColor(muted), s.SingleLine(true))
 		} else {
-			ui.Text(c, locales.KeyNoPassphrase()).FontSize(12).TextColor(muted).SingleLine()
+			ui.Text(locales.KeyNoPassphrase()).Style(s.FontSize(12), s.TextColor(muted), s.SingleLine(true))
 		}
 		dot()
-		ui.Text(c, locales.KeyUsedBy(len(a.keyUsers(key)))).FontSize(12).TextColor(muted).SingleLine().MinWidth(0)
+		ui.Text(locales.KeyUsedBy(len(a.keyUsers(key)))).Style(s.FontSize(12), s.TextColor(muted), s.SingleLine(true), s.MinWidth(0))
 	})
 }
 
@@ -187,35 +199,39 @@ const monoFamily = config.DefaultTermFontFamily
 
 // keyQuestionView asks before deleting a key, naming the hosts that use
 // it, which cannot log in without it.
-func (a *App) keyQuestionView(c *ui.Context) {
+func (a *App) keyQuestionView() {
 	k := &a.keyUI
 	q := k.question
 	if q == nil {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(420).Gap(12).Children(func() {
-			ui.Text(c, locales.DeleteKeyTitle(q.key.Name)).FontSize(15).Bold()
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(s.Width(420), s.Gap(12)).Children(func() {
+			ui.Text(locales.DeleteKeyTitle(q.key.Name)).Style(s.FontSize(15), s.FontWeight(s.Bold))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(q.users) > 0 {
-				ui.Column(c).Gap(4).Children(func() {
-					ui.Text(c, locales.DeleteKeyInUse(len(q.users)))
+				ui.Column().Style(s.Gap(4)).Children(func() {
+					ui.Text(locales.DeleteKeyInUse(len(q.users)))
 					var names []string
 					for _, h := range q.users {
 						names = append(names, h.Title())
 					}
-					ui.Text(c, strings.Join(names, locales.ListSeparator())).Font(monoFamily).FontSize(12)
+					ui.Text(strings.Join(names, locales.ListSeparator())).Style(s.Font(monoFamily), s.FontSize(12))
 				})
 			}
-			widgets.Muted(c, locales.DeleteKeyBody(storeName()))
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if ui.Button(c, locales.Cancel()).Clicked() {
+			widgets.Muted(locales.DeleteKeyBody(storeName()))
+			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				ui.Button(locales.Cancel()).OnClick(func() {
 					open = false
-				}
-				if ui.PrimaryButton(c, locales.Delete()).Clicked() {
+				})
+				ui.PrimaryButton(locales.Delete()).OnClick(func() {
 					open = false
 					a.deleteKey(q.key)
-				}
+				})
 			})
 		})
 	})

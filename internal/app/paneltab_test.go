@@ -359,11 +359,11 @@ func TestPanelWindowDialogs(t *testing.T) {
 	a.active = 1
 	web.panelMax = true
 	put := false
-	ui.NewTester(func(c *ui.Context) {
+	ui.NewTester(func() {
 		if !put {
 			put = true
 			a.drawing = a.panelRowOf(web)
-			a.putInBar(c, web, "uptime")
+			a.putInBar(web, "uptime")
 			a.drawing = nil
 		}
 	}, 10, 10).Frame()

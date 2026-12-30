@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -10,9 +9,13 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): ui.OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
 // fileState is the file panel of a session.
 type fileState struct {
 	cwd         string
@@ -240,7 +243,7 @@ func entryKind(e remotefs.Entry) string {
 func fileColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "name", Title: locales.ColName(), MinWidth: 160, Sortable: true},
-		{ID: "size", Title: locales.ColSize(), Width: 90, Align: ui.End, Sortable: true},
+		{ID: "size", Title: locales.ColSize(), Width: 90, Align: style.End, Sortable: true},
 		{ID: "type", Title: locales.ColType(), Width: 90, Sortable: true},
 		{ID: "modified", Title: locales.ColModified(), Width: 140, Sortable: true},
 		{ID: "perms", Title: locales.ColPermissions(), Width: 120, Sortable: true},
@@ -249,94 +252,109 @@ func fileColumns() []ui.TableColumn {
 }
 
 // filePanel browses the active session's server over SFTP.
-func (a *App) filePanel(c *ui.Context) {
+func (a *App) filePanel() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return
 	}
 	if s.isLocal() {
-		localUnavailable(c)
+		localUnavailable()
 		return
 	}
 	f := &s.files
 	f.moveHint, f.moveRow = "", ""
-	defer a.moveFrameDone(c, f)
-	ui.Column(c.Key(s.ID)).Grow(1).Children(func() {
-		toolbar := ui.Row(c).Padding(4, 8).Gap(4).BorderWidth(0, 0, 1, 0).BorderColor(colors.line)
+	defer a.moveFrameDone(f)
+	ui.Column().Key(s.ID).Style(style.Grow(1)).Children(func() {
+		toolbar := ui.Row().Style(style.Padding(4, 8), style.Gap(4), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0))
 		if a.settings.FilePathBreadcrumbs {
-			toolbar.AlignItems(ui.Center)
+			// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+			toolbar.AlignItems(style.Center)
 		}
 		toolbar.Children(func() {
-			a.filePathBar(c, s)
-			a.fileSearchField(c, s)
-			up := widgets.IconButton(c, "arrow-up", locales.ParentFolder())
+			a.filePathBar(s)
+			a.fileSearchField(s)
+			up := widgets.IconButton("arrow-up", locales.ParentFolder())
 			if f.cwd != "" && a.moveTarget(up, s, path.Dir(f.cwd)) {
 				moveHighlight(up)
 			}
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if up.Clicked() && f.cwd != "" {
 				a.openDir(s, path.Dir(f.cwd))
 			}
-			if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() && f.cwd != "" {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() && f.cwd != "" {
 				a.openDir(s, f.cwd)
 			}
-			if widgets.IconButton(c, "house", locales.HomeFolder()).Clicked() && s.sftp != nil {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if widgets.IconButton("house", locales.HomeFolder()).Clicked() && s.sftp != nil {
 				if home, err := s.sftp.Getwd(); err == nil {
 					a.openDir(s, home)
 				}
 			}
-			a.followButton(c, s)
-			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
+			a.followButton(s)
+			ui.Box().Style(style.Width(1), style.Height(16), style.Background(colors.line), style.Margin(0, 4))
 			// Their context menus also have the archive transfers.
 			uploadMenu := func(m *ui.Menu) {
 				t := fileTarget{place: fileMenuTable, s: s, in: f.cwd}
-				a.fileMenu(m, c, t, []string{"uploadFiles", "uploadFolder", "uploadArchive"}, "")
+				a.fileMenu(m, t, []string{"uploadFiles", "uploadFolder", "uploadArchive"}, "")
 			}
-			if widgets.IconButton(c, "upload", locales.UploadFiles()).ContextMenu(uploadMenu).Clicked() {
+			widgets.IconButton("upload", locales.UploadFiles()).ContextMenu(uploadMenu).OnClick(func() {
 				a.pickAndUpload(s, f.cwd, false)
-			}
-			if widgets.IconButton(c, "folder-up", locales.UploadFolder()).ContextMenu(uploadMenu).Clicked() {
+			})
+			widgets.IconButton("folder-up", locales.UploadFolder()).ContextMenu(uploadMenu).OnClick(func() {
 				a.pickAndUpload(s, f.cwd, true)
-			}
+			})
 			names := f.chosenNames()
-			dl := widgets.IconButton(c, "download", locales.Download())
+			dl := widgets.IconButton("download", locales.Download())
 			dl.ContextMenu(func(m *ui.Menu) {
-				a.fileMenu(m, c, tableFileTarget(s), []string{"download", "downloadTo", "downloadArchive"}, "")
+				a.fileMenu(m, tableFileTarget(s), []string{"download", "downloadTo", "downloadArchive"}, "")
 			})
 			if len(names) == 0 {
-				dl.Opacity(0.4)
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				dl.Style(ui.LiveOpacity(0.4))
 			}
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if dl.Clicked() && len(names) > 0 {
 				a.download(s, names, "")
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if f.loading || f.moving {
-				ui.Spinner(c)
+				ui.Spinner()
 			}
-			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
-			a.downloadsButton(c)
+			ui.Box().Style(style.Width(1), style.Height(16), style.Background(colors.line), style.Margin(0, 4))
+			a.downloadsButton()
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.err != nil {
-			ui.Text(c, fileErrorText(f.err)).TextColor(theme.Danger).Padding(4, 10)
+			ui.Text(fileErrorText(f.err)).Style(style.TextColor(theme.Danger), style.Padding(4, 10))
 		}
-		split := ui.Split(c, &a.treeWidth, func() { a.dirTree(c, s) }, func() { a.fileTable(c, s) }).SplitReset(defaultTreeWidth).Grow(1)
-		a.splitMoved(c, split, &a.treeWidth, treeLimits)
+		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
+		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+		split := ui.Split(&a.treeWidth, func() { a.dirTree(s) }, func() { a.fileTable(s) }).SplitReset(defaultTreeWidth).Style(style.Grow(1))
+		a.splitMoved(split, &a.treeWidth, treeLimits)
 	})
 }
 
 // dropZone makes e take files dropped from the system's file manager, to
 // upload them into dir, and outlines it while they are over it.
 func (a *App) dropZone(e ui.Element, s *Session, dir string) {
+	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
 	if files := e.DroppedFiles(); len(files) > 0 && dir != "" {
 		a.upload(s, files, dir)
 	}
+	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
 	if e.FileDragOver() && dir != "" {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		e.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
 	}
 }
 
-func (a *App) dirTree(c *ui.Context, s *Session) {
+func (a *App) dirTree(s *Session) {
 	f := &s.files
 	f.tree.List.Selected = &f.treeRow
-	tree := ui.Outline(c, &f.tree, []string{"/"}, func(dir string) []string {
+	// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
+	tree := ui.Outline(&f.tree, []string{"/"}, func(dir string) []string {
 		subs, loaded := f.subdirs[dir]
 		if !loaded {
 			if f.tree.Open.Has(dir) {
@@ -349,25 +367,27 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 		}
 		return subs
 	}, func(dir string) {
-		row := ui.Row(c).Gap(5).Grow(1).Radius(4)
+		row := ui.Row().Style(style.Gap(5), style.Grow(1), style.Radius(4))
 		a.dropZone(row, s, dir)
 		if a.moveTarget(row, s, dir) {
 			moveHighlight(row)
 		}
 		a.fileMenuOn(row, func(m *ui.Menu) {
-			a.fileContextMenu(m, c, treeFileTarget(s, dir))
+			a.fileContextMenu(m, treeFileTarget(s, dir))
 		})
 		row.Children(func() {
 			name := path.Base(dir)
 			// "/" is a folder like any other, not a workspace's root,
 			// which themes give an icon of its own.
-			a.fileIcon(c, name, true, f.tree.Open.Has(dir), false)
-			t := ui.Text(c, name).SingleLine()
+			a.fileIcon(name, true, f.tree.Open.Has(dir), false)
+			t := ui.Text(name).Style(style.SingleLine(true))
 			if dir == f.cwd {
+				// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
 				t.Bold()
 			}
 		})
-	}).Fill()
+	}).Style(style.Width(style.Fill), style.Height(style.Fill))
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if tree.Changed() {
 		if dir := f.tree.Item(f.treeRow); dir != "" && dir != f.cwd {
 			a.openDir(s, dir)
@@ -375,7 +395,8 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 	}
 }
 
-func (a *App) fileTable(c *ui.Context, s *Session) {
+func (a *App) fileTable(s *Session) {
+	c := ui.Current()
 	f := &s.files
 	entries := f.rows()
 	f.table.Selected = &f.row
@@ -387,27 +408,30 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 	f.table.Key = func(i int) any { return entries[i].Name }
 	f.table.Label = func(i int) string { return entries[i].Name }
 	f.table.DragRows = a.fileMoveRows(s, entries)
-	zone := ui.Column(c).Fill()
+	zone := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.dropZone(zone, s, f.cwd)
+	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
 	over := zone.FileDragOver() && f.cwd != ""
 	zone.Children(func() {
-		t := ui.Table(c, &f.table, fileColumns(), len(entries), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := ui.Table(&f.table, fileColumns(), len(entries), func(row, col int) {
 			e := entries[row]
 			if e.IsDir() {
 				// A folder, or a link to one, takes rows dropped on it.
-				a.folderCell(c, s, e, col, func() { a.fileCell(c, f, e, col) })
+				a.folderCell(s, e, col, func() { a.fileCell(f, e, col) })
 				return
 			}
-			a.fileCell(c, f, e, col)
-		}).Grow(1)
-		if f.focusTable && f.table.Focus(c) {
+			a.fileCell(f, e, col)
+		}).Style(style.Grow(1))
+		if f.focusTable && f.table.Focus() {
 			f.focusTable = false
 		}
 		if len(entries) == 0 && len(f.entries) > 0 {
 			// The search hides every row: say so, under the header.
-			widgets.Muted(c, locales.NoMatchingFiles()).Attach(ui.AnchorTop, ui.AnchorTop).Top(40)
+			widgets.Muted(locales.NoMatchingFiles()).Style(style.Attach(style.AnchorTop, style.AnchorTop), style.Top(40))
 		}
 		// A double click or Enter opens a folder, or a file in the editor.
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		if t.Submitted() && f.row >= 0 && f.row < len(entries) {
 			if e := entries[f.row]; e.IsDir() {
 				a.openDir(s, path.Join(f.cwd, e.Name))
@@ -416,55 +440,58 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			}
 		}
 		// Handle the shortcut only with the table's focus.
-		if s.sftp != nil && f.cwd != "" && f.table.Shortcut(c, ui.Cmd, ui.KeyV) && !c.ShortcutRepeated() {
-			a.pasteRemoteFiles(c, s, f.cwd)
+		if s.sftp != nil && f.cwd != "" && f.table.Shortcut(ui.Cmd, ui.KeyV) && !c.ShortcutRepeated() {
+			a.pasteRemoteFiles(s, f.cwd)
 		}
 		// F2 renames the row chosen; Delete, or Cmd+Backspace as in
 		// Finder, deletes those chosen.
-		rename := f.table.Shortcut(c, 0, ui.KeyF2)
-		del := f.table.Shortcut(c, 0, ui.KeyDelete)
-		del = f.table.Shortcut(c, ui.Cmd, ui.KeyBackspace) || del
+		rename := f.table.Shortcut(0, ui.KeyF2)
+		del := f.table.Shortcut(0, ui.KeyDelete)
+		del = f.table.Shortcut(ui.Cmd, ui.KeyBackspace) || del
 		if e, ok := f.entry(f.chosenNames()); ok && rename {
 			a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
 		}
 		if del && f.chosen.Len() > 0 {
 			a.deleteChosen(s, false)
 		}
-		if f.table.Shortcut(c, ui.Cmd, ui.KeyC) && !c.ShortcutRepeated() {
+		if f.table.Shortcut(ui.Cmd, ui.KeyC) && !c.ShortcutRepeated() {
 			a.copyRemoteFiles(s, f.chosenNames())
 		}
 		a.fileMenuOn(t, func(m *ui.Menu) {
-			a.fileContextMenu(m, c, tableFileTarget(s))
+			a.fileContextMenu(m, tableFileTarget(s))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if hint := f.moveHint; hint != "" {
-			ui.Text(c, locales.DropToMove(hint)).Padding(6, 12).Radius(6).
-				Background(theme.Accent).TextColor(theme.AccentText).
-				Attach(ui.AnchorBottom, ui.AnchorBottom).Bottom(12)
+			ui.Text(locales.DropToMove(hint)).Style(style.Padding(6, 12), style.Radius(6), style.Background(theme.Accent), style.TextColor(theme.AccentText), style.Attach(
+
+				style.AnchorBottom, style.AnchorBottom), style.Bottom(12))
 		} else if over {
-			ui.Text(c, locales.DropToUpload(f.cwd)).Padding(6, 12).Radius(6).
-				Background(theme.Accent).TextColor(theme.AccentText).
-				Attach(ui.AnchorBottom, ui.AnchorBottom).Bottom(12)
+			ui.Text(locales.DropToUpload(f.cwd)).Style(style.Padding(6, 12), style.Radius(6), style.Background(theme.Accent), style.TextColor(theme.AccentText), style.Attach(
+
+				style.AnchorBottom, style.AnchorBottom), style.Bottom(12))
 		}
 	})
 }
 
 // fileCell builds the cell of e in the column col of the file table.
-func (a *App) fileCell(c *ui.Context, f *fileState, e remotefs.Entry, col int) {
+func (a *App) fileCell(f *fileState, e remotefs.Entry, col int) {
 	switch col {
 	case 0:
 		// A chosen row keeps the table's text color, which shows on
 		// the accent.
 		chosen := f.chosen.Has(e.Name)
-		ui.Row(c).Gap(6).Children(func() {
-			a.entryIcon(c, e)
-			name := ui.Text(c, e.Name).SingleLine()
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			a.entryIcon(e)
+			name := ui.Text(e.Name).Style(style.SingleLine(true))
 			if e.Broken && !chosen {
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				name.TextColor(theme.Danger)
 			}
 			if e.Target != "" {
 				// As ls -l shows it; cut before the name.
-				target := ui.Text(c, "→ "+e.Target).SingleLine().Shrink(1).MinWidth(0)
+				target := ui.Text("→ "+e.Target).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				if !chosen {
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					target.TextColor(theme.TextMuted)
 				}
 			}
@@ -472,15 +499,15 @@ func (a *App) fileCell(c *ui.Context, f *fileState, e remotefs.Entry, col int) {
 	case 1:
 		// A broken link has no file to measure.
 		if !e.IsDir() && !e.Broken {
-			ui.Text(c, formatSize(e.Size))
+			ui.Text(formatSize(e.Size))
 		}
 	case 2:
-		ui.Text(c, entryKind(e)).SingleLine()
+		ui.Text(entryKind(e)).Style(style.SingleLine(true))
 	case 3:
-		ui.Text(c, e.ModTime.Format("2006/01/02 15:04")).SingleLine()
+		ui.Text(e.ModTime.Format("2006/01/02 15:04")).Style(style.SingleLine(true))
 	case 4:
-		ui.Text(c, e.Mode.Perm().String()).Font("monospace")
+		ui.Text(e.Mode.Perm().String()).Style(style.Font("monospace"))
 	case 5:
-		ui.Text(c, fmt.Sprintf("%d/%d", e.UID, e.GID))
+		ui.Textf("%d/%d", e.UID, e.GID)
 	}
 }

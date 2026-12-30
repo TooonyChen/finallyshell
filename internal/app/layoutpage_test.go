@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -320,7 +321,7 @@ func chooseOption(t *testing.T, tt *ui.Tester, label, option string) {
 	}
 	tt.ClickAt(center(sel.Bounds))
 	tt.Frame()
-	for _, role := range []ui.Role{ui.RoleOption, ui.RoleMenuItemRadio, ui.RoleMenuItem} {
+	for _, role := range []ui.AccessRole{ui.RoleOption, ui.RoleMenuItemRadio, ui.RoleMenuItem} {
 		if r, ok := tt.AccessByRole(role, option); ok {
 			tt.ClickAt(center(r.Bounds))
 			tt.Frame()
@@ -639,7 +640,7 @@ const widerFont = 1.2
 
 // textWidthAt is the width of s in the theme's font at size.
 func textWidthAt(s string, size float32) float32 {
-	w, _ := ui.ShapeText(s, ui.Font{Family: lightTheme.Font, Size: size}, 0).Size()
+	w, _ := ui.ShapeText(s, style.Of(style.Font(lightTheme.Font), style.FontSize(size)), 0).Size()
 	return w
 }
 

@@ -11,7 +11,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
-	"github.com/egoist/mygo/ui"
+
 	"golang.org/x/crypto/ssh"
 )
 
@@ -268,13 +268,13 @@ func (s *Session) shellDir() string {
 
 // followButton is the file panel's toggle for following the terminal's
 // directory, for every session.
-func (a *App) followButton(c *ui.Context, s *Session) {
+func (a *App) followButton(s *Session) {
 	on := !a.settings.NoFollowTerminalDir
-	b := widgets.ToggleIconButton(c, "folder-sync", locales.FollowTerminalDir(), on)
-	if b.Clicked() {
+	b := widgets.ToggleIconButton("folder-sync", locales.FollowTerminalDir(), on)
+	b.OnClick(func() {
 		a.changeSettings(func() { a.settings.NoFollowTerminalDir = on })
 		if !on { // turned on: go where the shell is now
 			a.followShellDir(s)
 		}
-	}
+	})
 }

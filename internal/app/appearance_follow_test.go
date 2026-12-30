@@ -11,6 +11,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,7 +43,7 @@ func TestTerminalReloadsCustomScheme(t *testing.T) {
 			choose("Nord")
 			write("#405060")
 			choose("Audit Custom")
-			if a.termTheme.Background != ui.Hex("#405060") || a.cachedTheme("Audit Custom").Background != ui.Hex("#405060") {
+			if a.termTheme.Background != style.Hex("#405060") || a.cachedTheme("Audit Custom").Background != style.Hex("#405060") {
 				t.Error("switching back reused the custom theme's old colors")
 			}
 			choose("Nord")
@@ -64,7 +65,7 @@ func TestTerminalReloadsCustomScheme(t *testing.T) {
 func TestColorsPageStartsWithWindowAppearance(t *testing.T) {
 	a, _ := testApp(t)
 	a.changeTerminalSettings(func() { a.settings.TermFollowAppearance = true })
-	tt := ui.NewTesterWith(func(c *ui.Context) { useTheme(c); a.colorsPage(c) }, 760, 800, ui.TesterOptions{Dark: true})
+	tt := ui.NewTesterWith(func() { useTheme(); a.colorsPage() }, 760, 800, ui.TesterOptions{Dark: true})
 	tt.Frame()
 	if !a.look.themeDark {
 		t.Fatal("the dark window initially edits the light scheme")
@@ -92,7 +93,7 @@ func TestTerminalReloadsSharedScheme(t *testing.T) {
 	})
 	write("#405060")
 	a.changeTerminalSettings(func() { a.settings.TermDarkTheme = "Shared Custom" })
-	if a.termTheme.Background != ui.Hex("#405060") || a.termDarkTheme != a.termTheme {
+	if a.termTheme.Background != style.Hex("#405060") || a.termDarkTheme != a.termTheme {
 		t.Error("selecting the light scheme for dark windows reused stale colors")
 	}
 	a.changeTerminalSettings(func() { a.settings.TermDarkTheme = "Nord" })
@@ -230,9 +231,9 @@ func TestTerminalFollowsWindowAppearance(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	conn := lookTerminal(t, a, s)
 	view := func(term *terminal.Terminal) *ui.Tester {
-		return ui.NewTester(func(c *ui.Context) {
-			useTheme(c)
-			a.terminalBackdrop(c, 0).Fill().Children(func() { terminal.View(c, term).Fill() })
+		return ui.NewTester(func() {
+			useTheme()
+			a.terminalBackdrop(0).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)) })
 		}, 600, 300)
 	}
 	tt := view(s.term())

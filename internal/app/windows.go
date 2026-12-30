@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -83,11 +84,13 @@ var macOS = runtime.GOOS == "darwin"
 // key of closing a tab when the user moved it. The app's menu bar has no
 // File menu, whose Close Window would take Cmd+W (see main.go), so the
 // window takes it. Elsewhere Escape and the system close it.
-func (a *App) closeWindowShortcut(c *ui.Context) bool {
+func (a *App) closeWindowShortcut() bool {
+	c := ui.Current()
 	if !macOS {
 		return false
 	}
 	closeTab := a.shortcut(scCloseTab)
+	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	return c.Shortcut(ui.Super, ui.KeyW) ||
 		!closeTab.none() && closeTab != (keyCombo{ui.Super, ui.KeyW}) && c.Shortcut(closeTab.Mods, closeTab.Key)
 }
@@ -100,7 +103,7 @@ var sheets = runtime.GOOS == "darwin"
 // the front when it is open already. The view is the window's alone: it
 // has the app's theme, and Escape closes the window unless something in
 // it takes the key first.
-func (a *App) openWindow(spec WindowSpec, view func(c *ui.Context)) {
+func (a *App) openWindow(spec WindowSpec, view func()) {
 	if a.windows[spec.Kind] {
 		a.plat.FocusWindow(spec.Kind)
 		return
@@ -114,18 +117,20 @@ func (a *App) openWindow(spec WindowSpec, view func(c *ui.Context)) {
 	spec.Width, spec.Height = max(spec.Width, spec.MinWidth), max(spec.Height, spec.MinHeight)
 	a.windows[spec.Kind] = true
 	kind, title, sheet, ownKeys, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Closed
-	a.plat.OpenWindow(spec, func(c *ui.Context) {
-		useTheme(c)
-		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut(c)) {
+	a.plat.OpenWindow(spec, func() {
+		c := ui.Current()
+		useTheme()
+		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
+		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut()) {
 			a.closeWindow(kind)
 		}
 		if !sheet {
-			view(c)
+			view()
 			return
 		}
-		ui.Column(c).Fill().Children(func() {
-			ui.Text(c, title()).Bold().TextAlign(ui.Center).Padding(10, 16, 2, 16).Shrink(0)
-			ui.Column(c).Grow(1).MinHeight(0).Children(func() { view(c) })
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 		})
 	}, func() {
 		delete(a.windows, kind)

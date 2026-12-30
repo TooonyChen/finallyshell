@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -57,7 +58,7 @@ func clickSend(t *testing.T, tt *ui.Tester, name string) {
 
 // clickRole clicks the element of the role and name, which must be
 // enabled, and draws a frame.
-func clickRole(t *testing.T, tt *ui.Tester, role ui.Role, name string) {
+func clickRole(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	t.Helper()
 	b, ok := tt.AccessByRole(role, name)
 	if !ok {
@@ -115,7 +116,7 @@ func TestCmdEditorToggle(t *testing.T) {
 
 	const y = 700
 	handle := func() float32 {
-		x, _ := handleNear(t, tt, winW-a.quickUI.box.width+20, y, -0.5, 0, ui.CursorResizeEW)
+		x, _ := handleNear(t, tt, winW-a.quickUI.box.width+20, y, -0.5, 0, style.CursorResizeEW)
 		return x
 	}
 	drag := func(by float32) {
@@ -438,7 +439,9 @@ func TestCmdEditorSearchPlaceholder(t *testing.T) {
 			}
 			// Its text in the field's room, at the default sizes.
 			var w float32
-			ui.NewTester(func(c *ui.Context) {
+			ui.NewTester(func() {
+				c := ui.Current()
+				// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 				w, _ = c.MeasureText(0, ui.Span{Text: f.Placeholder})
 			}, 100, 100).Frame()
 			if w == 0 || w > f.Bounds.W {
@@ -647,7 +650,7 @@ func TestCmdEditorRightColumn(t *testing.T) {
 
 	// The divider: dragged down, saved, read back.
 	x := left + a.rightWidth/2
-	_, y := handleNear(t, tt, x, head.Y-6, 0, -0.5, ui.CursorResizeNS)
+	_, y := handleNear(t, tt, x, head.Y-6, 0, -0.5, style.CursorResizeNS)
 	tt.Press(x, y)
 	for i := float32(1); i <= 4; i++ {
 		tt.Move(x, y+50*i/4)
@@ -697,9 +700,10 @@ func TestCmdEditorShots(t *testing.T) {
 			p.SetLocale(lang)
 			demoQuick(a, lang != "en")
 			a.active, a.bottomTab = 0, tabCommands
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				a.View(c)
+				a.View()
 			}, winW, winH)
 			tt.SetLocale(lang)
 			p.tt = tt

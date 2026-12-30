@@ -35,9 +35,10 @@ func archiveFixture(t *testing.T) (*App, *fakePlatform, *Session, string, *ui.Te
 	s.sftp = localSFTP(t)
 	s.files = fileState{}
 	s.files.init()
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
+		a.View()
 	}, 1280, 820)
 	p.tt = tt
 	a.openDir(s, remote)

@@ -17,6 +17,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -33,6 +34,7 @@ const (
 
 var nextSessionID atomic.Int64
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Session is one open tab: a connection to a host, its shell, the
 // server's stats and its files. A new tab has no Host yet: it shows the
 // start page (see start.go). A local terminal has none either: it runs a
@@ -472,7 +474,7 @@ func (s *Session) stopConnection(keepDisplay bool) {
 	}
 }
 
-func (s *Session) statusColor(t *ui.Theme) ui.Color {
+func (s *Session) statusColor(t *ui.Theme) style.Color {
 	switch s.status {
 	case statusConnected:
 		return t.Success

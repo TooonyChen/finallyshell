@@ -581,9 +581,10 @@ func TestManagerMenu(t *testing.T) {
 			managerHosts(a)
 			a.openManager()
 			w := p.windows[WindowManager]
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				w.view(c)
+				w.view()
 			}, w.spec.Width, w.spec.Height)
 			tt.SetScale(2)
 			tt.SetLocale(lang)

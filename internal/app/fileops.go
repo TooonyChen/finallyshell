@@ -12,6 +12,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -281,15 +282,16 @@ func stemLength(name string, dir bool) int {
 }
 
 // fileDialogView draws the file dialog, as a modal of the main window.
-func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
+func (a *App) fileDialogView(d *fileDialog) {
 	if d.op == opChmod {
-		a.filePermissionsView(c, d)
+		a.filePermissionsView(d)
 		return
 	}
-	ui.Column(c).Width(400).Gap(12).Children(func() {
-		ui.Text(c, d.title()).FontSize(16).Bold()
+	ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
+		ui.Text(d.title()).Style(style.FontSize(16), style.FontWeight(style.Bold))
 		submit := false
 		empty := false
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.op == opDelete {
 			empty = len(d.names) == 0
 			if !d.skipConfirmation {
@@ -297,38 +299,42 @@ func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
 				if d.dirs {
 					body = locales.DeleteFoldersBody(len(d.names))
 				}
-				ui.Text(c, body)
+				ui.Text(body)
 				if d.quick {
-					ui.Text(c, locales.SftpQuickDeleteWarning())
+					ui.Text(locales.SftpQuickDeleteWarning())
 				}
 			}
 		} else {
 			before := d.name
-			in := ui.TextInput(c, &d.name).Label(locales.FolderName()).AutoFocus()
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
+			in := ui.TextInput(&d.name).Label(locales.FolderName()).AutoFocus()
 			if d.selectStem {
 				d.selectStem = false
 				in.SetTextSelection(0, stemLength(d.name, d.isDir))
 			}
+			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 			submit = in.Submitted()
 			if d.name != before {
 				d.err = nil
 			}
 			empty = strings.TrimSpace(d.name) == ""
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil {
-			ui.Text(c, fileOpErrorText(d.err)).TextColor(theme.Danger).MaxLines(3)
+			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.busy {
-				ui.Spinner(c)
+				ui.Spinner()
 				if d.op == opDelete {
-					widgets.Muted(c, locales.DeletingFiles())
+					widgets.Muted(locales.DeletingFiles())
 				}
 			}
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			ui.Spacer()
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.closeFileDialog(d)
-			}
+			})
 			if d.skipConfirmation && (d.busy || empty) {
 				return
 			}
@@ -342,9 +348,10 @@ func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
 					ok = locales.Retry()
 				}
 			}
-			if ui.PrimaryButton(c, ok).Disabled(d.busy || empty).Clicked() {
+			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.PrimaryButton(ok).Disabled(d.busy || empty).OnClick(func() {
 				submit = true
-			}
+			})
 		})
 		if submit && !empty && a.fileDlg == d {
 			a.runFileDialog(d)
@@ -365,6 +372,7 @@ func (a *App) fileDeleteMenu(m *ui.Menu, s *Session, selected, shortcut bool, ru
 				run(false)
 			}
 			fast := selected && s.client != nil
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if m.Item(locales.SftpQuickDelete()).ID("file:fastDelete").Disabled(!fast).Chosen() && fast {
 				run(true)
 			}

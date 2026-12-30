@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // Limits on what a theme reads, against broken or hostile packages.
@@ -67,7 +67,7 @@ type iconDef struct {
 	file     []byte // an image's file, nil for a character
 	glyph    rune
 	font     string // the font's id
-	color    ui.Color
+	color    style.Color
 	hasColor bool
 	scale    float32 // 0 for the font's
 }
@@ -296,10 +296,10 @@ func parseCharacter(s string) (rune, bool) {
 }
 
 // parseColor reads a CSS color as "#rgb", "#rrggbb" or "#rrggbbaa".
-func parseColor(s string) (ui.Color, bool) {
+func parseColor(s string) (style.Color, bool) {
 	s = strings.TrimSpace(s)
 	if !strings.HasPrefix(s, "#") {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	h := s[1:]
 	if len(h) == 3 || len(h) == 4 {
@@ -311,12 +311,12 @@ func parseColor(s string) (ui.Color, bool) {
 		h = b.String()
 	}
 	if len(h) != 6 && len(h) != 8 {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	if _, err := strconv.ParseUint(h, 16, 32); err != nil {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
-	return ui.Hex("#" + h), true
+	return style.Hex("#" + h), true
 }
 
 // parseSize reads a CSS font size as a share of the explorer's: "150%",

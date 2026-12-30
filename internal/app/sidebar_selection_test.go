@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -28,11 +29,14 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					if lang == "zh-Hans" {
 						label = "其他输入框"
 					}
-					tt := ui.NewTester(func(c *ui.Context) {
-						useTheme(c)
-						ui.Row(c).Fill().AlignItems(ui.Stretch).Background(theme.Background).Children(func() {
-							ui.Column(c).Width(320).Shrink(0).Children(func() { a.sessionPanel(c) })
-							ui.Column(c).Grow(1).Padding(16).Children(func() { ui.TextInput(c, &text).Label(label) })
+					tt := ui.NewTester(func() {
+						useTheme()
+						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(theme.Background)).Children(func() {
+							ui.Column().Style(s.Width(320), s.NoShrink(true)).Children(func() { a.sessionPanel() })
+							ui.Column().Style(s.Grow(1), s.Padding(16)).Children(func() {
+								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
+								ui.TextInput(&text).Label(label)
+							})
 						})
 					}, 640, 360)
 					p.tt = tt

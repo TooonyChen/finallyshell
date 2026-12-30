@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -33,7 +34,7 @@ func (a *App) openFind() {
 // keyboard back to the terminal, view. It comes after the terminal's view
 // in the frame, which drives the search, so that the count it shows is
 // the frame's.
-func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
+func (a *App) findBar(p *pane, view ui.Element) {
 	f := &p.find
 	if !f.open {
 		return
@@ -43,14 +44,18 @@ func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
 	f.match = max(st.Selected-1, 0)
 	before := f.match
 	var bar ui.Element
-	ui.Box(c.Key(f.opened)).Absolute().Top(0).Right(16).Width(460).MaxWidthPercent(92).ZIndex(2).
-		Radius(0, 0, 6, 6).Clip().Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-		bar = ui.FindBar(c, &f.open, &f.query, st.Total, &f.match)
+	ui.Box().Key(f.opened).Style(style.Position(style.Absolute), style.Top(0), style.Right(16), style.Width(460), style.MaxWidth(style.Percent(92)), style.ZIndex(2), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)}), style.Radius(0, 0, 6, 6)).Children(func() {
+		// TODO(mygo 1.0): ui.FindBar takes a signal in 1.0, not a pointer: keep f.open in a *ui.Signal and pass it
+		// TODO(mygo 1.0): ui.FindBar takes a signal in 1.0, not a pointer: keep f.query in a *ui.Signal and pass it
+		// TODO(mygo 1.0): ui.FindBar takes a signal in 1.0, not a pointer: keep f.match in a *ui.Signal and pass it
+		bar = ui.FindBar(&f.open, &f.query, st.Total, &f.match)
 	})
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	moved := bar.Changed()
 	switch {
 	case !f.open:
 		term.EndSearch()
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		view.Focus()
 	case f.query != st.Text:
 		term.Search(f.query) // "" ends it

@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,7 +25,7 @@ func pixel(tt *ui.Tester, x, y, scale int) color.NRGBA {
 	return color.NRGBAModel.Convert(tt.Image().At(x*scale, y*scale)).(color.NRGBA)
 }
 
-func sameColor(got color.NRGBA, want ui.Color) bool {
+func sameColor(got color.NRGBA, want style.Color) bool {
 	return got.R == want.R && got.G == want.G && got.B == want.B
 }
 

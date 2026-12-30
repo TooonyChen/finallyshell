@@ -24,7 +24,7 @@ func TestFilePathBar(t *testing.T) {
 	if err := os.WriteFile(path.Join(child, "readme.txt"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	view := func(c *ui.Context) { a.filePathBar(c, s) }
+	view := func() { a.filePathBar(s) }
 	tt := ui.NewTester(view, 1000, 70)
 	p.tt = tt
 	click := func(label string) {

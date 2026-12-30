@@ -79,20 +79,28 @@ func (a *App) placeRow(row ui.Element, i int) {
 // pointer has the row's background. Let go over nothing, it moves to
 // another window, once the list is built (dropOutside). The row being
 // renamed does not drag: a press in its field selects text.
-func (a *App) dragRow(c *ui.Context, row ui.Element, s *Session, active bool) {
+func (a *App) dragRow(row ui.Element, s *Session, active bool) {
+	c := ui.Current()
 	if a.renaming(s) {
 		return
 	}
 	row.Drag(sessionDrag{s})
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	if row.Dragging() {
-		row.Opacity(0.4)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		row.Style(ui.LiveOpacity(0.4))
 		if active {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			row.Background(theme.Accent)
 		} else {
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			row.Background(theme.Surface).Border(1, theme.Border)
 		}
 	}
+	// TODO(mygo 1.0): DragMissed() is gone: use .OnDragMissed(func(at ui.Point) { … })
 	if at, ok := row.DragMissed(); ok {
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		w, h := c.Size()
 		win := a.mainWin
 		a.afterList = func() { a.dropOutside(win, s, at, w, h) }
@@ -103,12 +111,14 @@ func (a *App) dragRow(c *ui.Context, row ui.Element, s *Session, active bool) {
 // place the pointer let it go, or shows that place while a row is dragged
 // over it. Call it once the rows are built.
 func (a *App) takeListDrop(list ui.Element) {
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 	if v, ok := ui.Drop[sessionDrag](list); ok {
 		if i := slices.Index(a.sessions, v.s); i >= 0 {
 			a.moveSessions([]int{i}, a.dropAt(list))
 		}
 		return
 	}
+	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 	if v, ok := ui.DragOver[sessionDrag](list); ok && slices.Contains(a.sessions, v.s) {
 		a.listDrop.to = a.dropAt(list)
 	}
@@ -120,6 +130,7 @@ func (a *App) takeListDrop(list ui.Element) {
 // panel row rather than between it and its session, as moveSessions
 // moves it.
 func (a *App) dropAt(list ui.Element) int {
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	px, py, _ := list.PointerPosition()
 	_, y := list.LocalToWindow(px, py)
 	n := len(a.sessions)
@@ -222,10 +233,10 @@ func rectHas(r ui.Rect, p ui.Point) bool {
 // chooseRow chooses row i of the session list, as a click on it does,
 // and gives the list the keyboard: the row drags its session, so the
 // press is the row's, not the list's (dragRow).
-func (a *App) chooseRow(c *ui.Context, i int) {
+func (a *App) chooseRow(i int) {
 	a.sessList.Choose(i)
 	a.sessList.ScrollIntoView(i)
-	if !a.sessList.FocusWithin(c) {
-		a.sessList.Focus(c)
+	if !a.sessList.FocusWithin() {
+		a.sessList.Focus()
 	}
 }

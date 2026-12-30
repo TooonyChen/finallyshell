@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -154,7 +155,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 
 	x := left + a.rightWidth/2
 	handle := func() float32 {
-		_, y := handleNear(t, tt, x, find(t, tt, locales.TabFiles()).Y, 0, -0.5, ui.CursorResizeNS)
+		_, y := handleNear(t, tt, x, find(t, tt, locales.TabFiles()).Y, 0, -0.5, s.CursorResizeNS)
 		return y
 	}
 	y := handle()

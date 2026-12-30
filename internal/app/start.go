@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,6 +26,7 @@ import (
 // last one is closed, the terminal area shows the page too, and
 // connecting there opens a tab.
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // startState is what a start page keeps: its search and the row chosen.
 type startState struct {
 	query string
@@ -160,18 +162,18 @@ func hostMatches(h *config.Host, words []string) bool {
 type startKey struct{ id int64 }
 
 // startPage is the page of the new tab tab, or of no tab for nil.
-func (a *App) startPage(c *ui.Context, tab *Session) {
+func (a *App) startPage(tab *Session) {
 	st, key := &a.start, startKey{}
 	if tab != nil {
 		st, key = &tab.start, startKey{tab.ID}
 	}
-	ui.Column(c.Key(key)).Fill().Background(theme.Background).Children(func() {
+	ui.Column().Key(key).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
 		if len(a.hosts.Live()) == 0 {
-			a.startEmpty(c, tab)
+			a.startEmpty(tab)
 			return
 		}
-		ui.Column(c).Fill().MaxWidth(820).AlignSelf(ui.Center).Padding(24, 28, 16, 28).Gap(12).Children(func() {
-			a.quickConnect(c, tab, st)
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MaxWidth(820), style.AlignSelf(style.Center), style.Padding(24, 28, 16, 28), style.Gap(12)).Children(func() {
+			a.quickConnect(tab, st)
 		})
 	})
 }
@@ -179,38 +181,38 @@ func (a *App) startPage(c *ui.Context, tab *Session) {
 // startEmpty is the page while there are no hosts at all. The connection
 // manager's button is there too, as it is where a new user imports the
 // hosts of another client. A local terminal opens from it too, in tab.
-func (a *App) startEmpty(c *ui.Context, tab *Session) {
-	ui.Column(c).Fill().Center().Gap(12).Children(func() {
-		ui.Icon(c, icons.Get("server")).FontSize(40).TextColor(theme.TextMuted)
-		ui.Text(c, locales.NoHostsTitle()).FontSize(16)
-		widgets.Muted(c, locales.NoHostsBody()).TextAlign(ui.Center).MaxWidth(480)
-		ui.Column(c).Gap(8).Width(200).Children(func() {
-			if ui.PrimaryButton(c, locales.NewConnection()).AutoFocus().Clicked() {
+func (a *App) startEmpty(tab *Session) {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12)).Children(func() {
+		ui.Icon(icons.Get("server")).Style(style.FontSize(40), style.TextColor(theme.TextMuted))
+		ui.Text(locales.NoHostsTitle()).Style(style.FontSize(16))
+		widgets.Muted(locales.NoHostsBody()).Style(style.TextAlign(style.Center), style.MaxWidth(480))
+		ui.Column().Style(style.Gap(8), style.Width(200)).Children(func() {
+			ui.PrimaryButton(locales.NewConnection()).AutoFocus().OnClick(func() {
 				a.startNewConnection()
-			}
-			if ui.Button(c, locales.ConnectionManager()).Clicked() {
+			})
+			ui.Button(locales.ConnectionManager()).OnClick(func() {
 				a.showManager(false)
-			}
-			if localButton(c).Clicked() {
+			})
+			localButton().OnClick(func() {
 				a.openLocal(tab)
-			}
+			})
 		})
 	})
 }
 
 // localButton is the start page's button that opens a local terminal.
-func localButton(c *ui.Context) ui.Element {
-	b := ui.Button(c, "").Label(locales.LocalTerminal()).Tooltip(locales.LocalTerminalTip()).Gap(6).Shrink(0)
+func localButton() ui.Element {
+	b := ui.Button("").Label(locales.LocalTerminal()).Tooltip(locales.LocalTerminalTip()).Style(style.Gap(6), style.NoShrink(true))
 	b.Children(func() {
-		ui.Icon(c, icons.Get("square-terminal")).FontSize(14)
-		ui.Text(c, locales.LocalTerminal()).SingleLine()
+		ui.Icon(icons.Get("square-terminal")).Style(style.FontSize(14))
+		ui.Text(locales.LocalTerminal()).Style(style.SingleLine(true))
 	})
 	return b
 }
 
 // quickConnect is the list of hosts to connect to from tab, with its
 // search, and the buttons under it: a local terminal opens from it too.
-func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
+func (a *App) quickConnect(tab *Session, st *startState) {
 	rows := quickRows(quickHosts(a.hosts, st.query))
 	hostAt := hostRows(rows)
 	if st.row >= len(rows) {
@@ -224,9 +226,11 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 	}
 	var connect *config.Host
 	var local bool // Local terminal clicked
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.QuickConnect()).FontSize(16).Bold().Grow(1)
-		search := ui.SearchField(c, &st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Width(300).AutoFocus()
+	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+		ui.Text(locales.QuickConnect()).Style(style.FontSize(16), style.FontWeight(style.Bold), style.Grow(1))
+		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.query in a *ui.Signal and pass it
+		search := ui.SearchField(&st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(300)).AutoFocus()
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if search.Changed() {
 			rows = quickRows(quickHosts(a.hosts, st.query))
 			hostAt = hostRows(rows)
@@ -241,20 +245,22 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 		// Up and Down choose a host from the search, past the headers;
 		// Enter connects it, or the first.
 		at := slices.Index(hostAt, st.row)
+		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 		switch {
 		case search.Shortcut(0, ui.KeyDown):
 			st.row = hostAt[min(at+1, len(hostAt)-1)]
 		case search.Shortcut(0, ui.KeyUp):
 			st.row = hostAt[max(at-1, 0)]
 		}
-		if search.Submitted() {
+		// TODO(mygo 1.0): this handler changes connect, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		search.OnSubmit(func() {
 			connect = rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host
-		}
+		})
 	})
-	ui.Column(c).Grow(1).MinHeight(0).Border(1, theme.Border).Radius(6).Clip().Children(func() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6), style.Overflow(style.Clip)).Children(func() {
 		// The list pads its rows by 4 more.
-		ui.Row(c).Gap(12).Padding(6, 16).Background(colors.tableHead).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border).Children(func() {
-			quickColumns(c, theme.TextMuted, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
+		ui.Row().Style(style.Gap(12), style.Padding(6, 16), style.Background(colors.tableHead), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			quickColumns(theme.TextMuted, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
 		})
 		st.list.Selected = &st.row
 		st.list.Key = func(i int) any {
@@ -270,51 +276,56 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 			return rows[i].host.Title()
 		}
 		st.list.Header = func(i int) bool { return rows[i].host == nil }
-		list := ui.List(c, &st.list, len(rows), func(i int) {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		list := ui.List(&st.list, len(rows), func(i int) {
 			h := rows[i].host
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h == nil {
-				ui.Text(c, rows[i].header.String()).FontSize(12).Bold().TextColor(theme.TextMuted).Padding(8, 12, 4, 12).Background(theme.Background)
+				ui.Text(rows[i].header.String()).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(theme.TextMuted), style.Padding(8, 12, 4, 12), style.Background(theme.Background))
 				return
 			}
 			color := theme.Text
 			if i == st.row {
 				color = theme.AccentText
 			}
-			row := ui.Row(c).Gap(12).Padding(7, 12).Cursor(ui.CursorPointer).AlignItems(ui.Center)
-			if row.Clicked() {
+			row := ui.Row().Style(style.Gap(12), style.Padding(7, 12), style.Cursor(style.CursorPointer), style.Align(style.Center))
+			row.OnClick(func() {
 				connect = h
-			}
+			})
 			row.Children(func() {
-				ui.Row(c).Gap(8).Grow(3).Basis(0).MinWidth(0).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(color.Alpha(0.7))
-					ui.Text(c, h.Title()).SingleLine().TextColor(color).Grow(1).MinWidth(0)
+				ui.Row().Style(style.Gap(8), style.Grow(3), style.Basis(0), style.MinWidth(0), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(color.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(icons.Get("server")).Style(style.FontSize(14), style.TextColor(color.Alpha(0.7)))
+					ui.Text(h.Title()).Style(style.SingleLine(true), style.TextColor(color), style.Grow(1), style.MinWidth(0))
 				})
 				addr := h.Addr
 				if h.PortOr22() != 22 {
 					addr += ":" + strconv.Itoa(h.PortOr22())
 				}
-				quickColumns(c, color, "", addr, h.User)
+				quickColumns(color, "", addr, h.User)
 			})
-		}).Grow(1).Padding(4).Children(func() {
+		}).Style(style.Grow(1), style.Padding(4)).Children(func() {
 			// Only a search lists nothing: with no hosts, the page is
 			// startEmpty.
 			if len(rows) == 0 {
-				widgets.Muted(c, locales.NoMatchingHosts()).Padding(12, 10)
+				widgets.Muted(locales.NoMatchingHosts()).Style(style.Padding(12, 10))
 			}
 		})
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		if list.Submitted() && st.row >= 0 && st.row < len(rows) && rows[st.row].host != nil {
 			connect = rows[st.row].host
 		}
 	})
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		if ui.Button(c, locales.ClearRecents()).Disabled(len(a.hosts.Recent(1)) == 0).Clicked() {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Button(locales.ClearRecents()).Disabled(len(a.hosts.Recent(1)) == 0).OnClick(func() {
 			a.clearRecents()
-		}
-		widgets.Muted(c, locales.WelcomeHint(a.shortcutLabel(scManager))).FontSize(12).Grow(1).TextAlign(ui.End)
-		local = localButton(c).Clicked()
-		if ui.Button(c, locales.ConnectionManager()).Clicked() {
+		})
+		widgets.Muted(locales.WelcomeHint(a.shortcutLabel(scManager))).Style(style.FontSize(12), style.Grow(1), style.TextAlign(style.End))
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		local = localButton().Clicked()
+		ui.Button(locales.ConnectionManager()).OnClick(func() {
 			a.openManager()
-		}
+		})
 	})
 	switch {
 	case connect != nil:
@@ -326,10 +337,10 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 
 // quickColumns lays out the columns of a quick connect row, past the
 // first for name == "": the name, the host and the user.
-func quickColumns(c *ui.Context, color ui.Color, name, host, user string) {
+func quickColumns(color style.Color, name, host, user string) {
 	if name != "" {
-		ui.Text(c, name).SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
+		ui.Text(name).Style(style.SingleLine(true), style.TextColor(color), style.Grow(3), style.Basis(0), style.MinWidth(0))
 	}
-	ui.Text(c, host).SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
-	ui.Text(c, user).SingleLine().TextColor(color).Grow(2).Basis(0).MinWidth(0)
+	ui.Text(host).Style(style.SingleLine(true), style.TextColor(color), style.Grow(3), style.Basis(0), style.MinWidth(0))
+	ui.Text(user).Style(style.SingleLine(true), style.TextColor(color), style.Grow(2), style.Basis(0), style.MinWidth(0))
 }

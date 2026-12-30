@@ -14,6 +14,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -123,9 +124,9 @@ func TestDragSplitDividers(t *testing.T) {
 			// The pointer shows that it resizes over the handle.
 			x, y := d.at()
 			tt.Move(x, y)
-			want := ui.CursorResizeEW
+			want := style.CursorResizeEW
 			if d.vertical {
-				want = ui.CursorResizeNS
+				want = style.CursorResizeNS
 			}
 			if got := tt.Cursor(); got != want {
 				t.Fatalf("cursor over the divider at (%.1f, %.1f) is %v, want %v", x, y, got, want)
@@ -392,7 +393,7 @@ type tabDivider struct {
 
 // handleNear finds a divider's handle from (x, y), moving the pointer by
 // (dx, dy) until it shows cursor, and returns the handle's middle.
-func handleNear(t *testing.T, tt *ui.Tester, x, y, dx, dy float32, cursor ui.Cursor) (float32, float32) {
+func handleNear(t *testing.T, tt *ui.Tester, x, y, dx, dy float32, cursor style.CursorShape) (float32, float32) {
 	t.Helper()
 	x0, y0 := x, y
 	for range 200 {
@@ -492,7 +493,7 @@ func TestProcessesSplitSizesPersist(t *testing.T) {
 			at: func() (float32, float32) {
 				// Above the details' tabs.
 				box, _ := tt.Find("7267-java")
-				return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+				return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 			},
 			saved:    func(s config.Settings) float32 { return s.ProcListPercent },
 			restored: func(b *App) float32 { return b.processes.listPct },
@@ -502,7 +503,7 @@ func TestProcessesSplitSizesPersist(t *testing.T) {
 			at: func() (float32, float32) {
 				// Left of the environment's title.
 				box, _ := tt.Find(locales.ProcEnvironment())
-				return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, ui.CursorResizeEW)
+				return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, style.CursorResizeEW)
 			},
 			saved:    func(s config.Settings) float32 { return s.ProcFieldsPercent },
 			restored: func(b *App) float32 { return b.processes.fieldsPct },
@@ -522,7 +523,7 @@ func TestNetworkSplitSizePersists(t *testing.T) {
 		at: func() (float32, float32) {
 			// Above the count of the connections, right of the tabs.
 			box, _ := tt.Find("4 connections")
-			return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+			return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 		},
 		saved:    func(s config.Settings) float32 { return s.NetListPercent },
 		restored: func(b *App) float32 { return b.network.listPct },

@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -198,7 +199,7 @@ func TestArrangementDividers(t *testing.T) {
 			if na.l.inColumn(-1) {
 				ds = append(ds, divider{
 					name: "left column", by: 40, size: func() float32 { return a.sideWidth }, reset: defaultSideWidth,
-					find: func() (float32, float32) { return handleNear(t, tt, a.sideWidth-20, y, 0.5, 0, ui.CursorResizeEW) },
+					find: func() (float32, float32) { return handleNear(t, tt, a.sideWidth-20, y, 0.5, 0, s.CursorResizeEW) },
 					want: func(b float32) float32 { return b + 40 },
 				})
 			}
@@ -206,7 +207,7 @@ func TestArrangementDividers(t *testing.T) {
 				ds = append(ds, divider{
 					name: "right column", by: -40, size: func() float32 { return a.rightWidth }, reset: defaultRightWidth,
 					find: func() (float32, float32) {
-						return handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, ui.CursorResizeEW)
+						return handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, s.CursorResizeEW)
 					},
 					want: func(b float32) float32 { return b + 40 },
 				})
@@ -214,7 +215,7 @@ func TestArrangementDividers(t *testing.T) {
 			pctDivider := func(name string, pct *float32, reset float32, x func() float32) divider {
 				return divider{
 					name: name, by: 40, vert: true, size: func() float32 { return *pct }, reset: reset,
-					find: func() (float32, float32) { return handleNear(t, tt, x(), *pct/100*room-20, 0, 0.5, ui.CursorResizeNS) },
+					find: func() (float32, float32) { return handleNear(t, tt, x(), *pct/100*room-20, 0, 0.5, s.CursorResizeNS) },
 					want: func(b float32) float32 { return b + 40*100/room },
 				}
 			}
@@ -369,7 +370,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 	narrow := func(t *testing.T, a *App, tt *ui.Tester) {
 		t.Helper()
 		const y = 300
-		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, ui.CursorResizeEW)
+		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, s.CursorResizeEW)
 		tt.Press(x, y)
 		for i := float32(1); i <= 4; i++ {
 			tt.Move(x+2000*i/4, y)
@@ -389,7 +390,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 			t.Errorf("drawn %v, kept %v: narrower than the panel's %v", m.rightW, a.rightWidth, panelColumnMinWidth)
 		}
 		// As drawn: the column's divider is that far from the edge.
-		x, _ := handleNear(t, tt, winW-panelColumnMinWidth+20, 300, -0.5, 0, ui.CursorResizeEW)
+		x, _ := handleNear(t, tt, winW-panelColumnMinWidth+20, 300, -0.5, 0, s.CursorResizeEW)
 		if w := winW - x; w < panelColumnMinWidth-1 {
 			t.Errorf("the column is %v wide on screen", w)
 		}

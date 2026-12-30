@@ -16,6 +16,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
@@ -66,6 +67,7 @@ func (a *App) netAPI() networkAPI {
 	return a.network.api
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // netState is a session's Network tab: the sockets, the table's filter,
 // sort and choice, and the tabs opened below it.
 type netState struct {
@@ -89,6 +91,7 @@ type netState struct {
 	tab  int
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // netTab is a tab below the table: a row's connections, or a trace.
 type netTab struct {
 	key   string // the row's, for connections
@@ -155,17 +158,17 @@ func (a *App) noteIPv6(snap monitor.NetSnapshot) {
 // netColumns are the table's columns; their IDs are the sort's.
 func netColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "pid", Title: locales.ColPID(), Width: 70, Align: ui.End, Sortable: true},
+		{ID: "pid", Title: locales.ColPID(), Width: 70, Align: style.End, Sortable: true},
 		{ID: "name", Title: locales.ColProcName(), Width: 130, Sortable: true},
 		{ID: "listen", Title: locales.ColNetListen(), Width: 130, Sortable: true},
-		{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: ui.End, Sortable: true},
+		{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: style.End, Sortable: true},
 		{ID: "proto", Title: locales.ColNetProto(), Width: 70, Sortable: true},
-		{ID: "ips", Title: locales.ColNetRemoteIPs(), Width: 84, Align: ui.End, Sortable: true},
-		{ID: "conns", Title: locales.ColNetConns(), Width: 96, Align: ui.End, Sortable: true},
-		{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: ui.End, Sortable: true},
-		{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: ui.End, Sortable: true},
-		{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: ui.End, Sortable: true},
-		{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: ui.End, Sortable: true},
+		{ID: "ips", Title: locales.ColNetRemoteIPs(), Width: 84, Align: style.End, Sortable: true},
+		{ID: "conns", Title: locales.ColNetConns(), Width: 96, Align: style.End, Sortable: true},
+		{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: style.End, Sortable: true},
+		{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: style.End, Sortable: true},
+		{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: style.End, Sortable: true},
+		{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: style.End, Sortable: true},
 	}
 }
 
@@ -266,71 +269,76 @@ func (ns *netState) group(key string) (monitor.NetGroup, bool) {
 
 // networkPanel is the "Network" tab: the active session's listening
 // sockets and processes with connections, and the tabs opened below.
-func (a *App) networkPanel(c *ui.Context) {
+func (a *App) networkPanel() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return
 	}
 	if s.isLocal() {
-		localUnavailable(c)
+		localUnavailable()
 		return
 	}
 	a.pollNetwork(s)
 	a.geoTick()
 	ns := &s.net
-	ui.Column(c.Key(s.ID)).Grow(1).MinHeight(0).Children(func() {
+	ui.Column().Key(s.ID).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		if s.status != statusConnected {
-			a.statusBanner(c, s)
+			a.statusBanner(s)
 		}
-		a.netToolbar(c, s)
-		a.geoBar(c)
+		a.netToolbar(s)
+		a.geoBar()
 		if len(ns.tabs) == 0 {
-			a.netList(c, s)
+			a.netList(s)
 			return
 		}
-		split := ui.SplitVerticalPercent(c, &a.network.listPct, func() { a.netList(c, s) }, func() { a.netTabs(c, s) }).
-			SplitReset(defaultNetListPct).Grow(1)
-		a.splitMoved(c, split, &a.network.listPct, netListLimits)
+		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.network.listPct in a *ui.Signal and pass it
+		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+		split := ui.SplitVerticalPercent(&a.network.listPct, func() { a.netList(s) }, func() { a.netTabs(s) }).
+			SplitReset(defaultNetListPct).Style(style.Grow(1))
+		a.splitMoved(split, &a.network.listPct, netListLimits)
 	})
 }
 
-func (a *App) netToolbar(c *ui.Context, s *Session) {
+func (a *App) netToolbar(s *Session) {
 	ns := &s.net
-	ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.SearchField(c, &ns.filter).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Width(320).Shrink(1).MinWidth(120)
+	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep ns.filter in a *ui.Signal and pass it
+		ui.SearchField(&ns.filter).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case !execAllowed(s.Host):
-			widgets.Muted(c, locales.MonitorOff())
+			widgets.Muted(locales.MonitorOff())
 		case errors.Is(ns.err, monitor.ErrNotLinux):
-			widgets.Muted(c, locales.ProcOnlyLinux())
+			widgets.Muted(locales.ProcOnlyLinux())
 		case ns.err != nil:
 			msg := locales.NetListFailed(describeProcError(ns.err))
-			ui.Text(c, msg).TextColor(theme.Danger).SingleLine().Shrink(1).MinWidth(0).Tooltip(msg)
+			ui.Text(msg).Style(style.TextColor(theme.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
 		case s.status == statusConnected && !ns.loaded:
-			ui.Spinner(c).Label(locales.ProcReading())
-			widgets.Muted(c, locales.ProcReading())
+			ui.Spinner().Label(locales.ProcReading())
+			widgets.Muted(locales.ProcReading())
 		case ns.loaded:
 			n, shown := len(ns.snap.Groups), len(ns.shown())
 			text := locales.NetCount(n)
 			if shown != n {
 				text = locales.NetCountFiltered(shown, n)
 			}
-			widgets.Muted(c, text).SingleLine()
+			widgets.Muted(text).Style(style.SingleLine(true))
 			if ns.snap.Unknown > 0 && !ns.snap.Root {
-				widgets.Muted(c, "· "+locales.NetNeedsRoot()).SingleLine().Shrink(1).MinWidth(0)
+				widgets.Muted("· "+locales.NetNeedsRoot()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			}
 		}
-		ui.Spacer(c)
-		if execAllowed(s.Host) && widgets.IconButton(c, "route", locales.TraceRouteTo()).Clicked() && canTrace(s) {
+		ui.Spacer()
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if execAllowed(s.Host) && widgets.IconButton("route", locales.TraceRouteTo()).Clicked() && canTrace(s) {
 			a.openTraceDialog(s, "")
 		}
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			ns.poll.pollNow()
-		}
+		})
 	})
 }
 
-func (a *App) netList(c *ui.Context, s *Session) {
+func (a *App) netList(s *Session) {
 	ns := &s.net
 	view := ns.shown()
 	if errors.Is(ns.err, monitor.ErrNotLinux) {
@@ -345,11 +353,12 @@ func (a *App) netList(c *ui.Context, s *Session) {
 	ns.table.CellMenu = func(m *ui.Menu, row, col int) {
 		if row >= 0 && row < len(view) {
 			ns.key = view[row].Key()
-			a.netMenu(c, m, s, view[row])
+			a.netMenu(m, s, view[row])
 		}
 	}
 	connected := s.status == statusConnected
-	t := ui.Table(c, &ns.table, netColumns(), len(view), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	t := ui.Table(&ns.table, netColumns(), len(view), func(row, col int) {
 		g := view[row]
 		text := ""
 		switch col {
@@ -382,14 +391,16 @@ func (a *App) netList(c *ui.Context, s *Session) {
 		case 10:
 			text = netBytes(g.HasBytes, g.Received)
 		}
-		ui.Text(c, text).SingleLine()
-	}).Grow(1).Label(locales.TabNetwork())
+		ui.Text(text).Style(style.SingleLine(true))
+	}).Style(style.Grow(1)).Label(locales.TabNetwork())
 	if !connected {
-		t.Opacity(0.5) // the last read, from before the connection ended
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		t.Style(ui.LiveOpacity(0.5)) // the last read, from before the connection ended
 	}
 	if ns.row >= 0 && ns.row < len(view) {
 		ns.key = view[ns.row].Key()
 	}
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 	if t.Submitted() && ns.row >= 0 && ns.row < len(view) {
 		a.openNetTab(s, view[ns.row])
 	}
@@ -426,21 +437,24 @@ func netBytes(known bool, n uint64) string {
 }
 
 // netMenu is the context menu of a row of the table.
-func (a *App) netMenu(c *ui.Context, m *ui.Menu, s *Session, g monitor.NetGroup) {
-	if m.Item(locales.NetOpenConns()).Chosen() {
+func (a *App) netMenu(m *ui.Menu, s *Session, g monitor.NetGroup) {
+	c := ui.Current()
+	m.Item(locales.NetOpenConns()).OnClick(func() {
 		a.openNetTab(s, g)
-	}
+	})
 	m.Separator()
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if g.PID != 0 && m.Item(locales.ProcCopyPID()).Chosen() {
 		c.WriteClipboard(strconv.Itoa(g.PID))
 	}
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if g.Listen && m.Item(locales.NetCopyAddress()).Chosen() {
 		c.WriteClipboard(g.Local.String())
 	}
 	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
+	m.Item(locales.Refresh()).OnClick(func() {
 		s.net.poll.pollNow()
-	}
+	})
 }
 
 // openNetTab opens g's connections in a tab below the table, or chooses
@@ -472,16 +486,30 @@ func (a *App) closeNetTab(s *Session, i int) {
 }
 
 // netTabs is the strip of the tabs opened, and the chosen one.
-func (a *App) netTabs(c *ui.Context, s *Session) {
+func (a *App) netTabs(s *Session) {
 	ns := &s.net
 	ns.tab = min(max(ns.tab, 0), len(ns.tabs)-1)
 	closed := -1
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Background(colors.sidebar).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).PaddingX(4).Shrink(0).Children(func() {
-			tabs := ui.TabsBase(c, &ns.tab, len(ns.tabs))
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep ns.tab in a *ui.Signal and pass it
+			tabs := ui.TabsBase(&ns.tab)
+			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, t := range ns.tabs {
-					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(5, 6, 4, 10).
+					// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
+					// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
+					tab := tabs.Tab().Row().Gap(6).AlignItems(style.Center).Padding(5, 6, 4, 10).
 						MinWidth(0).Shrink(1).Tooltip(t.label()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 					selected := i == ns.tab
 					if selected {
@@ -490,28 +518,29 @@ func (a *App) netTabs(c *ui.Context, s *Session) {
 					hovered := tab.Hovered()
 					tab.Children(func() {
 						if selected {
-							ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(2).Background(theme.Accent)
+							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
 						}
-						name := ui.Text(c, t.label()).SingleLine().Shrink(1).MinWidth(0).FontSize(12.5)
+						name := ui.Text(t.label()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5))
 						if !selected {
+							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 							name.TextColor(theme.TextMuted)
 						}
-						if procTabClose(c, hovered || selected) {
+						if procTabClose(hovered || selected) {
 							closed = i
 						}
 					})
 				}
 			})
 			if t := ns.tabs[ns.tab]; t.trace != nil {
-				a.traceTools(c, s, t)
+				a.traceTools(s, t)
 			} else {
-				a.connTools(c, s, t)
+				a.connTools(s, t)
 			}
 		})
 		if t := ns.tabs[ns.tab]; t.trace != nil {
-			a.traceView(c, s, t)
+			a.traceView(s, t)
 		} else {
-			a.connView(c, s, t)
+			a.connView(s, t)
 		}
 	})
 	if closed >= 0 {
@@ -528,12 +557,12 @@ func (a *App) connColumns() []ui.TableColumn {
 	}
 	return append(cols,
 		ui.TableColumn{ID: "ip", Title: locales.ColNetIP(), Width: 170, Sortable: true},
-		ui.TableColumn{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: ui.End, Sortable: true},
+		ui.TableColumn{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: style.End, Sortable: true},
 		ui.TableColumn{ID: "state", Title: locales.ColNetState(), Width: 92, Sortable: true},
-		ui.TableColumn{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: ui.End, Sortable: true},
-		ui.TableColumn{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: ui.End, Sortable: true},
-		ui.TableColumn{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: ui.End, Sortable: true},
-		ui.TableColumn{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: ui.End, Sortable: true},
+		ui.TableColumn{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: style.End, Sortable: true},
+		ui.TableColumn{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: style.End, Sortable: true},
+		ui.TableColumn{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: style.End, Sortable: true},
+		ui.TableColumn{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: style.End, Sortable: true},
 	)
 }
 
@@ -587,21 +616,21 @@ func (a *App) conns(t *netTab, g monitor.NetGroup) []monitor.Socket {
 
 // connTools are the count of a row's connections, at the end of the tab
 // strip.
-func (a *App) connTools(c *ui.Context, s *Session, t *netTab) {
+func (a *App) connTools(s *Session, t *netTab) {
 	g, _ := s.net.group(t.key)
-	ui.Row(c.Key(t)).Gap(4).AlignItems(ui.Center).PaddingX(6).Shrink(0).Children(func() {
+	ui.Row().Key(t).Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 6, 0, 6), style.NoShrink(true)).Children(func() {
 		n := len(g.Conns)
 		text := locales.NetConnCount(n)
 		if n > netConnLimit {
 			text = locales.NetConnCountLimited(netConnLimit, n)
 		}
-		widgets.Muted(c, text).FontSize(12).SingleLine()
+		widgets.Muted(text).Style(style.FontSize(12), style.SingleLine(true))
 	})
 }
 
 // connView is the connections of a row: those to a listening socket, or
 // those a process opened.
-func (a *App) connView(c *ui.Context, s *Session, t *netTab) {
+func (a *App) connView(s *Session, t *netTab) {
 	g, _ := s.net.group(t.key)
 	view := a.conns(t, g)
 	if len(view) > netConnLimit {
@@ -617,10 +646,11 @@ func (a *App) connView(c *ui.Context, s *Session, t *netTab) {
 	t.table.CellMenu = func(m *ui.Menu, row, col int) {
 		if row >= 0 && row < len(view) {
 			t.sel = view[row].Remote
-			a.connMenu(c, m, s, view[row])
+			a.connMenu(m, s, view[row])
 		}
 	}
-	tbl := ui.Table(c.Key(t), &t.table, cols, len(view), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	tbl := ui.Table(&t.table, cols, len(view), func(row, col int) {
 		x := view[row]
 		var text string
 		switch cols[col].ID {
@@ -641,10 +671,12 @@ func (a *App) connView(c *ui.Context, s *Session, t *netTab) {
 		case "down":
 			text = netBytes(x.HasBytes, x.Received)
 		}
-		ui.Text(c, text).SingleLine().Tooltip(text)
-	}).Grow(1).Label(t.title)
+		ui.Text(text).Style(style.SingleLine(true)).Tooltip(text)
+	}).Key(t).
+		Style(style.Grow(1)).Label(t.title)
 	if s.status != statusConnected {
-		tbl.Opacity(0.5)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		tbl.Style(ui.LiveOpacity(0.5))
 	}
 	if t.row >= 0 && t.row < len(view) {
 		t.sel = view[t.row].Remote
@@ -652,18 +684,21 @@ func (a *App) connView(c *ui.Context, s *Session, t *netTab) {
 }
 
 // connMenu is the context menu of a connection.
-func (a *App) connMenu(c *ui.Context, m *ui.Menu, s *Session, x monitor.Socket) {
+func (a *App) connMenu(m *ui.Menu, s *Session, x monitor.Socket) {
+	c := ui.Current()
 	ip := x.Remote.Addr()
-	if m.Item(locales.NetCopyIP()).Chosen() {
+	m.Item(locales.NetCopyIP()).OnClick(func() {
 		c.WriteClipboard(ip.String())
-	}
-	if m.Item(locales.NetCopyAddress()).Chosen() {
+	})
+	m.Item(locales.NetCopyAddress()).OnClick(func() {
 		c.WriteClipboard(x.Remote.String())
-	}
+	})
 	m.Separator()
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).Chosen() && canTrace(s) {
 		a.startTrace(s, ip.String())
 	}
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if a.settings.GeoOnline && a.locationsShown() && !geo.IsLAN(ip) && m.Item(locales.GeoLookUpOnline()).Chosen() {
 		a.lookUpOnline(ip)
 	}

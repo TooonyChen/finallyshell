@@ -505,9 +505,11 @@ func (a *App) keyOptions(o *terminal.Options) {
 }
 
 // shortcuts takes the window's keys, which come before the terminal's.
-func (a *App) shortcuts(c *ui.Context) {
+func (a *App) shortcuts() {
+	c := ui.Current()
 	pressed := func(id shortcutID) bool {
 		k := a.shortcut(id)
+		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 		return !k.none() && c.Shortcut(k.Mods, k.Key)
 	}
 	cur := a.current()
@@ -580,6 +582,7 @@ func (a *App) reconnectShortcut(el ui.Element, s *Session) {
 	if s.isNewTab() || s.status == statusConnected || s.status == statusConnecting || s.findOpen() {
 		return
 	}
+	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 	if k := a.shortcut(scReconnect); !k.none() && el.Shortcut(k.Mods, k.Key) {
 		a.reconnect(s)
 	}

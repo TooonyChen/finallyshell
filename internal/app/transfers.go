@@ -15,6 +15,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -88,6 +89,7 @@ func (t *transferJob) name() string {
 
 func (t *transferJob) finished() bool { return t.state >= transferDone }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 type transferQueue struct {
 	jobs    []*transferJob
 	running int
@@ -462,22 +464,23 @@ func (a *App) clearFinished() {
 // transferPanel is the Transfers tab: the transfers of every session,
 // whichever tab is shown, a local terminal's too. Each row acts on its
 // own transfer's session (transferRow), never on the tab shown.
-func (a *App) transferPanel(c *ui.Context) {
+func (a *App) transferPanel() {
 	q := &a.transfers
-	ui.Column(c).Grow(1).Children(func() {
-		ui.Row(c).Padding(4, 8).Gap(8).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Spacer(c)
-			if ui.Button(c, locales.ClearFinished()).Disabled(len(q.jobs) == a.transfers.active()).Clicked() {
+	ui.Column().Style(style.Grow(1)).Children(func() {
+		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Spacer()
+			ui.Button(locales.ClearFinished()).Disabled(len(q.jobs) == a.transfers.active()).OnClick(func() {
 				a.clearFinished()
-			}
+			})
 		})
 		jobs := q.jobs
 		q.list.Key = func(i int) any { return jobs[i].id }
-		ui.List(c, &q.list, len(jobs), func(i int) {
-			a.transferRow(c, jobs[i])
-		}).Grow(1).Children(func() {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		ui.List(&q.list, len(jobs), func(i int) {
+			a.transferRow(jobs[i])
+		}).Style(style.Grow(1)).Children(func() {
 			if len(jobs) == 0 {
-				widgets.Muted(c, locales.TransfersEmpty()).Padding(12)
+				widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(12))
 			}
 		})
 	})
@@ -486,8 +489,8 @@ func (a *App) transferPanel(c *ui.Context) {
 // transferRow is a transfer in the Transfers tab and in the Downloads
 // popover: its name, where it goes, its progress or how it ended, and
 // what can be done with it.
-func (a *App) transferRow(c *ui.Context, t *transferJob) {
-	row := ui.Row(c).Gap(10).Padding(6, 10).BorderWidth(0, 0, 1, 0).BorderColor(colors.rowLine)
+func (a *App) transferRow(t *transferJob) {
+	row := ui.Row().Style(style.Gap(10), style.Padding(6, 10), style.BorderColor(colors.rowLine), style.BorderWidth(0, 0, 1, 0))
 	row.Children(func() {
 		ic, dirLabel, dest := icons.Get("upload"), locales.UploadDirection(), t.sess.label()+":"+t.dstDir
 		if t.dir == download {
@@ -500,15 +503,16 @@ func (a *App) transferRow(c *ui.Context, t *transferJob) {
 		if t.copyID != 0 {
 			detail = locales.CopyToClipboard() + " · " + t.sess.label()
 		}
-		ui.Icon(c, ic).FontSize(16).TextColor(theme.TextMuted)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(c).Gap(8).Children(func() {
-				ui.Text(c, t.name()).SingleLine().Shrink(1).MinWidth(0)
-				widgets.Muted(c, detail).FontSize(11.5).SingleLine().Grow(1).MinWidth(0)
+		ui.Icon(ic).Style(style.FontSize(16), style.TextColor(theme.TextMuted))
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+			ui.Row().Style(style.Gap(8)).Children(func() {
+				ui.Text(t.name()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				widgets.Muted(detail).Style(style.FontSize(11.5), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			})
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch t.state {
 			case transferWaiting:
-				widgets.Muted(c, locales.TransferWaiting()).FontSize(11.5)
+				widgets.Muted(locales.TransferWaiting()).Style(style.FontSize(11.5))
 			case transferRunning:
 				frac := -1.0
 				if t.total > 0 {
@@ -516,42 +520,44 @@ func (a *App) transferRow(c *ui.Context, t *transferJob) {
 				} else if t.total == 0 {
 					frac = 1
 				}
-				ui.Progress(c, frac).Label(t.name())
+				ui.ProgressBar(frac).Label(t.name())
 				if t.total >= 0 {
-					widgets.Muted(c, t.progressText()).FontSize(11.5).SingleLine()
+					widgets.Muted(t.progressText()).Style(style.FontSize(11.5), style.SingleLine(true))
 				}
 				if t.current != "" {
-					t.currentLine(c)
+					t.currentLine()
 				}
 			case transferDone:
-				ui.Text(c, locales.TransferDone()).FontSize(11.5).TextColor(theme.Success)
-				skippedLinesOf(c, t.skipped)
+				ui.Text(locales.TransferDone()).Style(style.FontSize(11.5), style.TextColor(theme.Success))
+				skippedLinesOf(t.skipped)
 			case transferCanceled:
-				widgets.Muted(c, locales.TransferCanceled()).FontSize(11.5)
+				widgets.Muted(locales.TransferCanceled()).Style(style.FontSize(11.5))
 			case transferFailed:
-				ui.Text(c, locales.TransferFailed(transferErrorText(t.err))).FontSize(11.5).TextColor(theme.Danger).MaxLines(2)
+				ui.Text(locales.TransferFailed(transferErrorText(t.err))).Style(style.FontSize(11.5), style.TextColor(theme.Danger), style.MaxLines(2))
 			}
 		})
 		switch {
 		case !t.finished():
-			if widgets.IconButton(c, "x", locales.Cancel()).Clicked() {
+			widgets.IconButton("x", locales.Cancel()).OnClick(func() {
 				a.cancelTransfer(t)
-			}
+			})
 		case t.state == transferFailed || t.state == transferCanceled:
-			if a.canRetryOverSFTP(t) && smallButton(c, locales.RetryOverSftp()).Clicked() {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if a.canRetryOverSFTP(t) && smallButton(locales.RetryOverSftp()).Clicked() {
 				a.retryOverSFTP(t)
 			}
 			ok := a.canRetry(t)
-			if widgets.IconButton(c, "rotate-cw", locales.Retry()).Disabled(!ok).Clicked() && ok {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if widgets.IconButton("rotate-cw", locales.Retry()).Disabled(!ok).Clicked() && ok {
 				a.retry(t)
 			}
 		case t.state == transferDone && t.local != "":
-			if widgets.IconButton(c, "external-link", locales.OpenFile()).Clicked() {
+			widgets.IconButton("external-link", locales.OpenFile()).OnClick(func() {
 				a.openDownload(t)
-			}
-			if widgets.IconButton(c, "folder", locales.ShowInFolder()).Clicked() {
+			})
+			widgets.IconButton("folder", locales.ShowInFolder()).OnClick(func() {
 				a.plat.ShowInFolder(t.local)
-			}
+			})
 		}
 	})
 }

@@ -331,7 +331,8 @@ func TestOpenInNewWindow(t *testing.T) {
 			unreachable(a)
 			a.NewTab()
 			tt.Frame()
-			connMenu(t, tt, "raspberry", locales.OpenInNewWindow())
+			// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+			connMenu(tt, "raspberry", locales.OpenInNewWindow())
 			if len(a.wins) != 2 {
 				t.Fatalf("%d windows", len(a.wins))
 			}
@@ -416,9 +417,10 @@ func TestSessionWindowScreenshots(t *testing.T) {
 			saveShot(t, two, "session-window-second-"+lang+".png")
 
 			// The menu, drawn in the window as a popover.
-			mt := ui.NewTester(func(c *ui.Context) {
+			mt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				a.View(c)
+				a.View()
 			}, 1280, 820)
 			mt.SetScale(2)
 			mt.SetLocale(lang)

@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -101,7 +102,7 @@ func TestRightPanelWidth(t *testing.T) {
 	// handle is the middle of the divider's handle, found from inside the
 	// column.
 	handle := func() float32 {
-		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, ui.CursorResizeEW)
+		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, style.CursorResizeEW)
 		return x
 	}
 	drag := func(by float32) {
@@ -278,7 +279,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 				name: "list", vertical: true, size: &a.processes.listPct, def: defaultProcListPct,
 				at: func() (float32, float32) {
 					box, _ := tt.Find("7267-java")
-					return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+					return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 				},
 				saved:    func(s config.Settings) float32 { return s.ProcListPercent },
 				restored: func(b *App) float32 { return b.processes.listPct },
@@ -287,7 +288,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 				name: "fields", size: &a.processes.fieldsPct, def: defaultProcFieldsPct,
 				at: func() (float32, float32) {
 					box, _ := tt.Find(locales.ProcEnvironment())
-					return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, ui.CursorResizeEW)
+					return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, style.CursorResizeEW)
 				},
 				saved:    func(s config.Settings) float32 { return s.ProcFieldsPercent },
 				restored: func(b *App) float32 { return b.processes.fieldsPct },
@@ -305,7 +306,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 			name: "list", vertical: true, size: &b.network.listPct, def: defaultNetListPct,
 			at: func() (float32, float32) {
 				box, _ := nt.Find("4 connections")
-				return handleNear(t, nt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+				return handleNear(t, nt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 			},
 			saved:    func(s config.Settings) float32 { return s.NetListPercent },
 			restored: func(b *App) float32 { return b.network.listPct },

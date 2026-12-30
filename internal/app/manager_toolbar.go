@@ -3,6 +3,7 @@ package app
 import (
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,7 +25,7 @@ const managerToolbarMargin = 1.15
 
 // themeTextWidth is how wide s is in the theme's font.
 func themeTextWidth(s string) float32 {
-	w, _ := ui.ShapeText(s, ui.Font{Family: theme.Font, Size: theme.FontSize}, 0).Size()
+	w, _ := ui.ShapeText(s, style.Of(style.Font(theme.Font), style.FontSize(theme.FontSize)), 0).Size()
 	return w
 }
 

@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -93,9 +94,9 @@ func (a *App) saveKeyChoice(h *config.Host, ed *connEditor) {
 // this computer does not have is a warning, not an error that keeps OK
 // from saving: on a device the host was synced to, the rest of the host
 // can still be edited, and saving keeps its reference (saveKeyChoice).
-func (a *App) keySelectField(c *ui.Context, ed *connEditor) {
+func (a *App) keySelectField(ed *connEditor) {
 	a.refreshKeyChoice(ed)
-	f := ui.Field(c, locales.FieldKey(), func() { a.keySelect(c, ed) })
+	f := ui.Field(locales.FieldKey(), func() { a.keySelect(ed) })
 	switch {
 	case ed.key.missing:
 		f.Error(locales.ErrKeyNotHereEditor(shortFingerprint(ed.key.fingerprint)))
@@ -105,7 +106,7 @@ func (a *App) keySelectField(c *ui.Context, ed *connEditor) {
 }
 
 // keySelect is the select of the keys by name, then "Key file".
-func (a *App) keySelect(c *ui.Context, ed *connEditor) {
+func (a *App) keySelect(ed *connEditor) {
 	keys := a.keyChoices()
 	cur := ed.key.id
 	switch {
@@ -114,33 +115,53 @@ func (a *App) keySelect(c *ui.Context, ed *connEditor) {
 	case cur == "":
 		cur = keyValueFile
 	}
-	sel := ui.SelectBase(c, &cur)
+	// TODO(mygo 1.0): ui.SelectBase takes a signal in 1.0, not a pointer: keep cur in a *ui.Signal and pass it
+	sel := ui.SelectBase(&cur)
 	border := theme.Border
 	if ed.key.missing {
 		border = theme.Danger
 	}
+	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 	trig := sel.Trigger.Label(locales.FieldKey()).Width(300).Padding(theme.Space(1.5), theme.Space(2.5)).Gap(theme.Space(1.5)).
-		Radius(theme.Radius).Background(theme.Surface).Border(1, border).AlignItems(ui.Center)
+		Radius(theme.Radius).Background(theme.Surface).Border(1, border).AlignItems(s.Center)
 	chosen := a.keys.Key(ed.key.id)
 	trig.Children(func() {
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case ed.key.missing:
-			ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).TextColor(theme.Danger)
-			ui.Text(c, locales.KeyNotFound()).TextColor(theme.Danger).SingleLine().MinWidth(0)
+			ui.Icon(icons.Get("triangle-alert")).Style(s.FontSize(13), s.TextColor(theme.Danger))
+			ui.Text(locales.KeyNotFound()).Style(s.TextColor(theme.Danger), s.SingleLine(true), s.MinWidth(0))
 		case chosen != nil:
-			ui.Text(c, chosen.Name).SingleLine().MinWidth(0).Shrink(1)
-			ui.Text(c, chosen.Type).FontSize(12).TextColor(theme.TextMuted).SingleLine().Shrink(0)
+			ui.Text(chosen.Name).Style(s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+			ui.Text(chosen.Type).Style(s.FontSize(12), s.TextColor(theme.TextMuted), s.SingleLine(true), s.NoShrink(true))
 		default:
-			ui.Text(c, locales.KeyFileChoice()).SingleLine().MinWidth(0)
+			ui.Text(locales.KeyFileChoice()).Style(s.SingleLine(true), s.MinWidth(0))
 		}
-		ui.Spacer(c)
-		ui.Icon(c, icons.Get("chevron-down")).FontSize(13).TextColor(theme.TextMuted)
+		ui.Spacer()
+		ui.Icon(icons.Get("chevron-down")).Style(s.FontSize(13), s.TextColor(theme.TextMuted))
 	})
 	sel.Popup(func(panel ui.Element) {
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 		panel.Margin(theme.Space(1), 0, 0, 0).Padding(theme.Space(1)).Radius(theme.Radius+2).Background(theme.Background).
-			Border(1, theme.Border).Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.18)).Width(300)
-		item := func(value string, fill func(fg, muted ui.Color)) {
-			it := sel.Item(value).Padding(theme.Space(1.5), theme.Space(2.5)).Radius(theme.Radius).Gap(8).AlignItems(ui.Center)
+			Border(1, theme.Border).Shadow(0, 6, 20, 0, s.RGBA(0, 0, 0, 0.18)).Width(300)
+		item := func(value string, fill func(fg, muted s.Color)) {
+			// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			it := sel.Item(value).Padding(theme.Space(1.5), theme.Space(2.5)).Radius(theme.Radius).Gap(8).AlignItems(s.Center)
 			fg, muted := theme.Text, theme.TextMuted
 			switch {
 			case it.Highlighted():
@@ -151,18 +172,20 @@ func (a *App) keySelect(c *ui.Context, ed *connEditor) {
 			}
 			it.Children(func() { fill(fg, muted) })
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, k := range keys {
-			item(k.ID, func(fg, muted ui.Color) {
-				ui.Text(c, k.Name).TextColor(fg).SingleLine().MinWidth(0).Shrink(1)
-				ui.Spacer(c)
-				ui.Text(c, k.Type+" "+keyBits(k)).FontSize(12).TextColor(muted).SingleLine().Shrink(0)
+			item(k.ID, func(fg, muted s.Color) {
+				ui.Text(k.Name).Style(s.TextColor(fg), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+				ui.Spacer()
+				ui.Text(k.Type+" "+keyBits(k)).Style(s.FontSize(12), s.TextColor(muted), s.SingleLine(true), s.NoShrink(true))
 			})
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(keys) > 0 {
-			ui.Divider(c).Margin(theme.Space(1), theme.Space(2))
+			ui.Divider().Style(s.Margin(theme.Space(1), theme.Space(2)))
 		}
-		item(keyValueFile, func(fg, _ ui.Color) {
-			ui.Text(c, locales.KeyFileChoice()).TextColor(fg).SingleLine()
+		item(keyValueFile, func(fg, _ s.Color) {
+			ui.Text(locales.KeyFileChoice()).Style(s.TextColor(fg), s.SingleLine(true))
 		})
 	})
 	if !trig.Changed() {

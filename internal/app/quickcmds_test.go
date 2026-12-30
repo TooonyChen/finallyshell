@@ -12,6 +12,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -528,9 +529,10 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
 		demoQuick(a, lang != "en")
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
-			a.View(c)
+			a.View()
 		}, 1280, 820)
 		tt.SetLocale(lang)
 		p.tt = tt
@@ -708,7 +710,7 @@ func quickFitCheck(t *testing.T, tt *ui.Tester, cmds map[string]*config.QuickCom
 	th := lightTheme
 	side, gap := th.Space(3.5)+1, th.Space(1.5) // a button's padding and border, and the gap after the name
 	textWidth := func(s, family string, size float32) float32 {
-		w, _ := ui.ShapeText(s, ui.Font{Family: family, Size: size}, 0).Size()
+		w, _ := ui.ShapeText(s, style.Of(style.Font(family), style.FontSize(size)), 0).Size()
 		return w
 	}
 	previews, badges = map[string]bool{}, map[string]bool{}
@@ -840,7 +842,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			// unless it is within a few DIPs of the edge.
 			th := lightTheme
 			width := func(s string, size float32) float32 {
-				w, _ := ui.ShapeText(s, ui.Font{Family: th.Font, Size: size}, 0).Size()
+				w, _ := ui.ShapeText(s, style.Of(style.Font(th.Font), style.FontSize(size)), 0).Size()
 				return w
 			}
 			clean, _ := tt.AccessByRole(ui.RoleButton, cmds["clean"].Title())

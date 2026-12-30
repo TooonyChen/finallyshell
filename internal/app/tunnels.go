@@ -9,9 +9,11 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // tunnelState is a session's tunnels, as the "Tunnels" tab shows them:
 // those of its host when it last connected.
 type tunnelState struct {
@@ -145,61 +147,63 @@ func tunnelStatusColumns() []ui.TableColumn {
 		{ID: "status", Title: locales.ColTunnelStatus(), MinWidth: 180},
 		{ID: "connections", Title: locales.ColTunnelConnections(), Width: 120},
 		{ID: "traffic", Title: locales.ColTunnelTraffic(), Width: 150},
-		{ID: "action", Title: "", Width: 80, Align: ui.Center, Fixed: true},
+		{ID: "action", Title: "", Width: 80, Align: style.Center, Fixed: true},
 	}
 }
 
 // tunnelPanel is the "Tunnels" tab: the active session's tunnels, their
 // state and what they carried, with a button to start or stop each.
-func (a *App) tunnelPanel(c *ui.Context) {
+func (a *App) tunnelPanel() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return
 	}
 	if s.isLocal() {
-		localUnavailable(c)
+		localUnavailable()
 		return
 	}
 	ts := &s.tunnels
 	connected := s.status == statusConnected && s.client != nil
-	ui.Column(c.Key(s.ID)).Grow(1).Children(func() {
-		ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
+	ui.Column().Key(s.ID).Style(style.Grow(1)).Children(func() {
+		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case !connected:
-				widgets.Muted(c, locales.TunnelsOffline()).Grow(1)
+				widgets.Muted(locales.TunnelsOffline()).Style(style.Grow(1))
 			case len(ts.runs) == 0:
-				widgets.Muted(c, locales.TunnelsNone()).Grow(1)
+				widgets.Muted(locales.TunnelsNone()).Style(style.Grow(1))
 			default:
-				ui.Spacer(c)
+				ui.Spacer()
 			}
-			if ui.Button(c, locales.TunnelsConfigure()).Clicked() {
+			ui.Button(locales.TunnelsConfigure()).OnClick(func() {
 				a.editTunnels(s.Host)
-			}
+			})
 		})
 		runs := ts.runs
 		ts.table.Key = func(i int) any { return runs[i] }
 		ts.table.Label = func(i int) string { return tunnelKindLabel(runs[i].spec.Kind) + " " + runs[i].spec.ListenAddr() }
-		ui.Table(c, &ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
-			a.tunnelCell(c, s, runs[row], col, connected)
-		}).Grow(1)
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		ui.Table(&ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
+			a.tunnelCell(s, runs[row], col, connected)
+		}).Style(style.Grow(1))
 	})
 }
 
-func (a *App) tunnelCell(c *ui.Context, s *Session, run *tunnelRun, col int, connected bool) {
+func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected bool) {
 	t := &run.spec
 	switch col {
 	case 0:
-		ui.Text(c, tunnelKindLabel(t.Kind)).SingleLine()
+		ui.Text(tunnelKindLabel(t.Kind)).Style(style.SingleLine(true))
 	case 1:
 		addr := t.ListenAddr()
 		if run.fwd != nil {
 			addr = run.fwd.Addr().String()
 		}
-		ui.Text(c, addr).SingleLine()
+		ui.Text(addr).Style(style.SingleLine(true))
 	case 2:
-		ui.Text(c, tunnelTarget(t)).SingleLine()
+		ui.Text(tunnelTarget(t)).Style(style.SingleLine(true))
 	case 3:
-		ui.Column(c).Gap(2).MinWidth(0).Children(func() {
+		ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
 			color, text := theme.TextMuted, locales.TunnelStopped()
 			switch {
 			case run.starting:
@@ -209,36 +213,41 @@ func (a *App) tunnelCell(c *ui.Context, s *Session, run *tunnelRun, col int, con
 			case run.err != nil:
 				color, text = theme.Danger, describeTunnelError(run.err)
 			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				widgets.StatusDot(c, color)
-				st := ui.Text(c, text).MaxLines(2).Shrink(1).MinWidth(0).Tooltip(text)
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				widgets.StatusDot(color)
+				st := ui.Text(text).Style(style.MaxLines(2), style.Shrink(1), style.MinWidth(0)).Tooltip(text)
 				if run.err != nil && !run.starting {
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					st.TextColor(theme.Danger)
 				}
 			})
 			if run.fwd != nil {
 				if err := run.fwd.DialErr(); err != nil {
 					msg := locales.TunnelDialFailed(err.Error())
-					widgets.Muted(c, msg).FontSize(11.5).SingleLine().Tooltip(msg)
+					widgets.Muted(msg).Style(style.FontSize(11.5), style.SingleLine(true)).Tooltip(msg)
 				}
 			}
 		})
 	case 4:
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if run.fwd != nil {
 			st := run.fwd.Stats()
-			ui.Text(c, locales.TunnelConnectionsCount(int(st.Active), int(st.Total))).SingleLine()
+			ui.Text(locales.TunnelConnectionsCount(int(st.Active), int(st.Total))).Style(style.SingleLine(true))
 		}
 	case 5:
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if run.fwd != nil {
 			st := run.fwd.Stats()
-			ui.Text(c, locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down))).SingleLine()
+			ui.Text(locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down))).Style(style.SingleLine(true))
 		}
 	case 6:
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if run.fwd != nil || run.starting {
-			if ui.Button(c, locales.TunnelStop()).Clicked() {
+			ui.Button(locales.TunnelStop()).OnClick(func() {
 				run.stop()
-			}
-		} else if ui.Button(c, locales.TunnelStart()).Disabled(!connected).Clicked() && connected {
+			})
+		} else if ui.Button(locales.TunnelStart()).Disabled(!connected).Clicked() && connected {
 			a.startTunnel(s, run)
 		}
 	}

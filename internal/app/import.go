@@ -17,6 +17,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -49,6 +50,7 @@ var importSpec = WindowSpec{
 	Modal:  true,
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // importState is the import window's, while it is open.
 type importState struct {
 	source   importSource // the source chosen
@@ -230,7 +232,7 @@ func importColumns(passwords bool) []ui.TableColumn {
 }
 
 // importView is the import window.
-func (a *App) importView(c *ui.Context) {
+func (a *App) importView() {
 	st := a.imp
 	if st == nil {
 		return
@@ -242,71 +244,76 @@ func (a *App) importView(c *ui.Context) {
 			chosen++
 		}
 	}
-	ui.Column(c).Fill().Gap(10).Padding(12, 14).Children(func() {
-		a.importSourceRow(c, st)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(10), style.Padding(12, 14)).Children(func() {
+		a.importSourceRow(st)
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case st.src != nil:
 			if st.source.note != nil {
-				widgets.Muted(c, st.source.note()).FontSize(12)
+				widgets.Muted(st.source.note()).Style(style.FontSize(12))
 			}
-			a.importTable(c, st, statuses)
-			a.importProblems(c, st)
+			a.importTable(st, statuses)
+			a.importProblems(st)
 		default:
-			ui.Column(c).Grow(1).MinHeight(0).Justify(ui.Center).AlignItems(ui.Center).Gap(10).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Justify(style.Center), style.Align(style.Center), style.Gap(10)).Children(func() {
 				switch {
 				case st.busy:
-					ui.Spinner(c)
-					widgets.Muted(c, locales.ImportLooking())
+					ui.Spinner()
+					widgets.Muted(locales.ImportLooking())
 				case st.err != nil:
-					ui.Text(c, a.importError(st)).TextColor(theme.Danger).TextAlign(ui.Center).MaxWidth(520)
+					ui.Text(a.importError(st)).Style(style.TextColor(theme.Danger), style.TextAlign(style.Center), style.MaxWidth(520))
 					if st.path == "" { // the chooser failed: the top row has no button
-						if ui.PrimaryButton(c, st.chooseLabel()).Clicked() {
+						ui.PrimaryButton(st.chooseLabel()).OnClick(func() {
 							a.readImport(st, true)
-						}
+						})
 					}
 				case st.notFound:
-					ui.Text(c, st.source.notFound()).TextAlign(ui.Center).MaxWidth(520)
-					if ui.PrimaryButton(c, st.chooseLabel()).Clicked() {
+					ui.Text(st.source.notFound()).Style(style.TextAlign(style.Center), style.MaxWidth(520))
+					ui.PrimaryButton(st.chooseLabel()).OnClick(func() {
 						a.readImport(st, true)
-					}
+					})
 				}
 			})
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.src != nil {
-				if ui.Button(c, locales.SelectAll()).Clicked() {
+				ui.Button(locales.SelectAll()).OnClick(func() {
 					st.checkAll(statuses, true)
-				}
-				if ui.Button(c, locales.SelectNone()).Clicked() {
+				})
+				ui.Button(locales.SelectNone()).OnClick(func() {
 					st.checkAll(statuses, false)
-				}
-				widgets.Muted(c, locales.ImportChosen(chosen, len(st.rows))).SingleLine().MinWidth(0)
+				})
+				widgets.Muted(locales.ImportChosen(chosen, len(st.rows))).Style(style.SingleLine(true), style.MinWidth(0))
 			}
 			if st.source.template != nil {
-				a.importTemplateButton(c, st)
+				a.importTemplateButton(st)
 			}
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			ui.Spacer()
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.closeWindow(WindowImport)
-			}
-			if ui.PrimaryButton(c, locales.ImportCount(chosen)).Disabled(chosen == 0 || st.busy).Clicked() {
+			})
+			ui.PrimaryButton(locales.ImportCount(chosen)).Disabled(chosen == 0 || st.busy).OnClick(func() {
 				a.importChosen(st, statuses)
-			}
+			})
 		})
 	})
 }
 
 // importSourceRow is the choice of source, the file or folder read, once
 // one was found or chosen, and the button choosing another.
-func (a *App) importSourceRow(c *ui.Context, st *importState) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.ImportFrom()).SingleLine().Shrink(0)
+func (a *App) importSourceRow(st *importState) {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text(locales.ImportFrom()).Style(style.SingleLine(true), style.NoShrink(true))
 		names := make([]string, len(a.importSources))
 		for i, s := range a.importSources {
 			names[i] = s.name()
 		}
 		chosen := st.source.name()
-		if ui.Select(c, &chosen, names).Label(locales.ImportFrom()).Width(200).Changed() {
+		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Select(&chosen, names).Label(locales.ImportFrom()).Style(style.Width(200)).Changed() {
 			if i := slices.Index(names, chosen); i >= 0 {
 				a.chooseImportSource(st, a.importSources[i])
 			}
@@ -318,20 +325,22 @@ func (a *App) importSourceRow(c *ui.Context, st *importState) {
 		if path == "" { // the button is in the middle of the window
 			return
 		}
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Padding(0, 0, 0, 4).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Grow(1), style.MinWidth(0), style.Padding(0, 0, 0, 4)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.source.Folder {
-				ui.Icon(c, icons.Get("folder")).FontSize(15).TextColor(folderColor)
+				ui.Icon(icons.Get("folder")).Style(style.FontSize(15), style.TextColor(folderColor))
 			} else {
-				ui.Icon(c, icons.Get("file-text")).FontSize(15).TextColor(theme.TextMuted)
+				ui.Icon(icons.Get("file-text")).Style(style.FontSize(15), style.TextColor(theme.TextMuted))
 			}
-			ui.Text(c, tildePath(path, a.home(), runtime.GOOS)).SingleLine().MinWidth(0).Grow(1).Tooltip(path)
+			ui.Text(tildePath(path, a.home(), runtime.GOOS)).Style(style.SingleLine(true), style.MinWidth(0), style.Grow(1)).Tooltip(path)
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.busy && st.src != nil {
-			ui.Spinner(c)
+			ui.Spinner()
 		}
-		if ui.Button(c, st.chooseLabel()).Disabled(st.busy).Clicked() {
+		ui.Button(st.chooseLabel()).Disabled(st.busy).OnClick(func() {
 			a.readImport(st, true)
-		}
+		})
 	})
 }
 
@@ -377,11 +386,12 @@ func (st *importState) checkAll(statuses []importStatus, on bool) {
 	}
 }
 
-func (a *App) importTable(c *ui.Context, st *importState, statuses []importStatus) {
+func (a *App) importTable(st *importState, statuses []importStatus) {
 	st.list.Selected = &st.row
 	st.list.Label = func(row int) string { return st.rows[row].e.Host.Title() }
 	cols := importColumns(slices.ContainsFunc(st.rows, func(r importRow) bool { return r.e.Password != "" }))
-	table := ui.Table(c, &st.list, cols, len(st.rows), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	table := ui.Table(&st.list, cols, len(st.rows), func(row, col int) {
 		r, s := &st.rows[row], statuses[row]
 		h := r.e.Host
 		color := theme.Text
@@ -391,16 +401,22 @@ func (a *App) importTable(c *ui.Context, st *importState, statuses []importStatu
 		if row == st.row {
 			color = theme.AccentText
 		}
-		text := func(v string) ui.Element { return ui.Text(c, v).SingleLine().TextColor(color).MinWidth(0) }
+		text := func(v string) ui.Element {
+			return ui.Text(v).Style(style.SingleLine(true), style.TextColor(color), style.MinWidth(0))
+		}
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch cols[col].ID {
 		case "check":
 			checked := r.checked && !s.skipped()
-			if ui.Checkbox(c, &checked, "").Label(h.Title()).Disabled(s.skipped()).Changed() {
+			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep checked in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if ui.Checkbox(&checked, "").Label(h.Title()).Disabled(s.skipped()).Changed() {
 				r.checked = checked
 			}
 		case "name":
-			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(color.Alpha(0.75))
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(color.Alpha(0.75)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(icons.Get("server")).Style(style.FontSize(14), style.TextColor(color.Alpha(0.75)))
 				text(h.Title())
 			})
 		case "host":
@@ -440,15 +456,16 @@ func (a *App) importTable(c *ui.Context, st *importState, statuses []importStatu
 			}
 			text(strings.Join(notes, locales.ListSeparator())).Tooltip(strings.Join(notes, "\n"))
 		}
-	}).Grow(1).MinHeight(0).Border(1, theme.Border).Radius(4)
+	}).Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(4))
 	table.Children(func() {
 		if len(st.rows) == 0 {
-			widgets.Muted(c, locales.ImportNothing()).Padding(12)
+			widgets.Muted(locales.ImportNothing()).Style(style.Padding(12))
 		}
 	})
 	// Enter, a double click or Space checks the row chosen, or unchecks it.
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 	if st.row >= 0 && st.row < len(st.rows) && !statuses[st.row].skipped() &&
-		(table.Submitted() || st.list.Shortcut(c, 0, ui.KeySpace)) {
+		(table.Submitted() || st.list.Shortcut(0, ui.KeySpace)) {
 		st.rows[st.row].checked = !st.rows[st.row].checked
 	}
 }
@@ -469,20 +486,20 @@ func (st *importState) jumpImported(j *importer.Entry, statuses []importStatus, 
 }
 
 // importProblems lists the files, or lines, not imported from, and why.
-func (a *App) importProblems(c *ui.Context, st *importState) {
+func (a *App) importProblems(st *importState) {
 	failed, skipped := st.problemCounts()
 	if failed+skipped == 0 {
 		return
 	}
-	ui.Column(c).Gap(4).Shrink(0).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).TextColor(theme.TextMuted)
-			widgets.Muted(c, locales.ImportProblems(failed, skipped)).SingleLine().MinWidth(0)
+	ui.Column().Style(style.Gap(4), style.NoShrink(true)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
+			widgets.Muted(locales.ImportProblems(failed, skipped)).Style(style.SingleLine(true), style.MinWidth(0))
 		})
-		ui.Scroll(c).MaxHeight(78).Children(func() {
-			ui.Column(c).Gap(2).Padding(0, 0, 0, 19).Children(func() {
+		ui.ScrollView().Style(style.MaxHeight(78)).Children(func() {
+			ui.Column().Style(style.Gap(2), style.Padding(0, 0, 0, 19)).Children(func() {
 				for _, p := range st.src.Problems {
-					widgets.Muted(c, locales.ProblemLine(p.File, importProblemText(p, st.source.name()))).FontSize(12).SingleLine().MinWidth(0).Tooltip(p.Detail)
+					widgets.Muted(locales.ProblemLine(p.File, importProblemText(p, st.source.name()))).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(p.Detail)
 				}
 			})
 		})
@@ -491,15 +508,16 @@ func (a *App) importProblems(c *ui.Context, st *importState) {
 
 // importTemplateButton is "Save template…", for a source with a template,
 // and where it was saved, or why not.
-func (a *App) importTemplateButton(c *ui.Context, st *importState) {
-	if ui.Button(c, locales.SaveTemplate()).Disabled(st.saving).Clicked() {
+func (a *App) importTemplateButton(st *importState) {
+	ui.Button(locales.SaveTemplate()).Disabled(st.saving).OnClick(func() {
 		a.saveImportTemplate(st)
-	}
+	})
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case st.saveErr != nil:
-		ui.Text(c, locales.TemplateSaveFailed(st.saveErr.Error())).TextColor(theme.Danger).FontSize(12).SingleLine().MinWidth(0).Tooltip(st.saveErr.Error())
+		ui.Text(locales.TemplateSaveFailed(st.saveErr.Error())).Style(style.TextColor(theme.Danger), style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(st.saveErr.Error())
 	case st.saved != "":
-		widgets.Muted(c, locales.TemplateSaved(tildePath(st.saved, a.home(), runtime.GOOS))).FontSize(12).SingleLine().MinWidth(0).Tooltip(st.saved)
+		widgets.Muted(locales.TemplateSaved(tildePath(st.saved, a.home(), runtime.GOOS))).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(st.saved)
 	}
 }
 

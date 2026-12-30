@@ -310,7 +310,7 @@ func TestSelectedConnectionsMenuScreenshots(t *testing.T) {
 				a, p := testApp(t)
 				p.SetLocale(lang)
 				managerHosts(a)
-				var view func(*ui.Context)
+				var view func()
 				name := "connections-selected-"
 				if manager {
 					a.openManager()
@@ -322,9 +322,10 @@ func TestSelectedConnectionsMenuScreenshots(t *testing.T) {
 					a.left.page = leftConnections
 					view = a.View
 				}
-				tt := ui.NewTester(func(c *ui.Context) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetMenuPresentation(ui.PopoverMenus)
-					view(c)
+					view()
 				}, 1000, 720)
 				tt.SetScale(2)
 				tt.SetLocale(lang)

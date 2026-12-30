@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -110,30 +111,34 @@ func agentIcon(ag *monitor.Agent) *ui.SVG {
 // sessionName is the name line of s's row: its name, and after it the
 // logo of the agent running in its focused pane's shell, and how many
 // panes it has, which the name is cut before.
-func (a *App) sessionName(c *ui.Context, s *Session, active bool) {
+func (a *App) sessionName(s *Session, active bool) {
 	ag := a.shownAgent(s)
 	if ag == nil && !s.split() {
-		rowName(c, s.label(), active)
+		rowName(s.label(), active)
 		return
 	}
-	ui.Row(c).Gap(5).AlignItems(ui.Center).MinWidth(0).Children(func() {
-		rowName(c, s.label(), active).MinWidth(0).Shrink(1)
+	ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+		rowName(s.label(), active).Style(style.MinWidth(0), style.Shrink(1))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ag != nil {
-			ui.Icon(c, agentIcon(ag)).FontSize(14).Shrink(0).Label(ag.Name).Tooltip(ag.Name)
+			ui.Icon(agentIcon(ag)).Style(style.FontSize(14), style.NoShrink(true)).Label(ag.Name).Tooltip(ag.Name)
 		}
-		paneBadge(c, s, active)
+		paneBadge(s, active)
 	})
 }
 
 // agentIconsOption is the Session tabs part of the Terminal page.
-func (a *App) agentIconsOption(c *ui.Context) {
-	ui.Column(c).Gap(8).Padding(16, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.TerminalSessionTabs()).Bold()
+func (a *App) agentIconsOption() {
+	ui.Column().Style(style.Gap(8), style.Padding(16, 0, 0, 0)).Children(func() {
+		ui.Text(locales.TerminalSessionTabs()).Style(style.FontWeight(style.Bold))
 		on := !a.settings.NoAgentIcons
-		if ui.Checkbox(c, &on, locales.OptionAgentIcons()).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&on, locales.OptionAgentIcons()).Changed() {
 			a.changeSettings(func() { a.settings.NoAgentIcons = !on })
 			a.applyAgentIcons()
 		}
-		widgets.Muted(c, locales.OptionAgentIconsNote()).FontSize(12).PaddingStart(18)
+		widgets.Muted(locales.OptionAgentIconsNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 }

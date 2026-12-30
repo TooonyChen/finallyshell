@@ -16,6 +16,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
@@ -86,7 +87,7 @@ type Platform interface {
 	// It calls closed once the window is gone, however it went: closed by
 	// the user, by CloseWindow, or with its parent. Titles follow the
 	// language as it changes.
-	OpenWindow(spec WindowSpec, view func(c *ui.Context), closed func())
+	OpenWindow(spec WindowSpec, view func(), closed func())
 	// RetitleWindow sets the title of the open window of kind again, from
 	// its spec's Title, as it changed.
 	RetitleWindow(kind WindowKind)
@@ -145,6 +146,8 @@ type Platform interface {
 	SetAutomaticUpdateChecks(on bool)
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // mainWin is the state of one main window: its sessions and what it
 // shows of them. The app has one for each main window (App.wins) and
 // embeds the one in use, so a.sessions, a.active and the rest are those of
@@ -211,6 +214,7 @@ type mainWin struct {
 	sendTo sendTarget
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // App is the state of the window.
 type App struct {
 	// The main window in use, and all of them, the first one first
@@ -385,31 +389,31 @@ func (a *App) current() *Session {
 }
 
 // View builds the first main window.
-func (a *App) View(c *ui.Context) { a.viewOf(a.wins[0])(c) }
+func (a *App) View() { a.viewOf(a.wins[0])() }
 
 // viewOf is the view of the main window w: View with w in use.
-func (a *App) viewOf(w *mainWin) func(c *ui.Context) {
-	return func(c *ui.Context) { a.in(w, func() { a.buildMain(c) }) }
+func (a *App) viewOf(w *mainWin) func() {
+	return func() { a.in(w, func() { a.buildMain() }) }
 }
 
 // buildMain builds the main window in use.
-func (a *App) buildMain(c *ui.Context) {
+func (a *App) buildMain() {
 	defer a.stopUnseenPolls()
-	useTheme(c)
-	a.showNotices(c)
-	a.shortcuts(c)
-	a.saveLayoutAtRest(c)
-	a.saveCmdTextAtRest(c)
-	a.syncTick(c)
+	useTheme()
+	a.showNotices()
+	a.shortcuts()
+	a.saveLayoutAtRest()
+	a.saveCmdTextAtRest()
+	a.syncTick()
 	a.leavePanelRow(-1)
 	a.retitlePanelWindows()
 	if a.fullScreen.on {
-		a.terminalArea(c)
-		a.dialogs(c)
+		a.terminalArea()
+		a.dialogs()
 		return
 	}
-	a.mainWindow(c)
-	a.dialogs(c)
+	a.mainWindow()
+	a.dialogs()
 }
 
 // cycle selects the session d rows on, around the ends, over the panel
@@ -438,7 +442,7 @@ const (
 // bottomTab is a tab of the bottom panel: its label, and its page.
 type bottomTab struct {
 	label string
-	page  func(c *ui.Context)
+	page  func()
 }
 
 // bottomTabs are the bottom panel's tabs, by their constants.
@@ -464,12 +468,12 @@ func (a *App) bottomTabs() []bottomTab {
 // bottomPanel is the files of the active session, the transfers, and
 // the session's other tabs, on the tab *tab: a.bottomTab in the main
 // window, a panel window's own in it.
-func (a *App) bottomPanel(c *ui.Context, tab *int) {
+func (a *App) bottomPanel(tab *int) {
 	tabs := a.bottomTabs()
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
-		a.panelTabRow(c, tabs, tab, false)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+		a.panelTabRow(tabs, tab, false)
 		if *tab >= 0 && *tab < len(tabs) {
-			tabs[*tab].page(c)
+			tabs[*tab].page()
 		}
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -134,13 +135,15 @@ const (
 // button, which opens the field in its place. Escape or the field's ×
 // empties it and folds it again, as the focus leaving it empty does;
 // while it filters the rows it stays open, showing that they are.
-func (a *App) fileSearchField(c *ui.Context, s *Session) {
+func (a *App) fileSearchField(s *Session) {
+	c := ui.Current()
 	f := &s.files
 	fs := &f.search
 	if !fs.open {
-		if widgets.IconButton(c, "search", locales.SearchFiles()).Clicked() {
+		// TODO(mygo 1.0): this handler changes fs.open, fs.focus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		widgets.IconButton("search", locales.SearchFiles()).OnClick(func() {
 			fs.open, fs.focus = true, true
-		}
+		})
 		return
 	}
 	t := c.Theme()
@@ -148,38 +151,51 @@ func (a *App) fileSearchField(c *ui.Context, s *Session) {
 	// but keep it.
 	// Its padding and gaps are a little tighter than a text input's, for
 	// the room it has in a narrow panel.
-	box := ui.Row(c.Key("file-search")).AlignItems(ui.Center).Gap(4).Padding(t.Space(1.5), 6).
-		Radius(t.Radius).Background(theme.Surface).Border(1, theme.Border).Cursor(ui.CursorText).
-		Grow(fileSearchGrow).MaxWidth(fileSearchWidth).MinWidth(fileSearchMinWidth)
+	// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	box := ui.Row().Key("file-search").Style(style.Align(style.Center), style.Gap(4), style.Padding(t.Space(1.5), 6), style.Radius(t.Radius), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border), style.Cursor(style.CursorText), style.Grow(fileSearchGrow), style.MaxWidth(fileSearchWidth), style.MinWidth(fileSearchMinWidth))
 	var in ui.Element
 	clear := false
 	box.Children(func() {
-		ui.Icon(c, icons.Get("search")).FontSize(13).TextColor(theme.TextMuted).Shrink(0)
-		in = ui.TextInputBase(c, &fs.text).Grow(1).MinWidth(0).
-			Placeholder(locales.SearchFiles()).Label(locales.SearchFiles())
+		ui.Icon(icons.Get("search")).Style(style.FontSize(13), style.TextColor(theme.TextMuted), style.NoShrink(true))
+		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep fs.text in a *ui.Signal and pass it
+		in = ui.TextInputBase(&fs.text).
+			Placeholder(locales.SearchFiles()).Style(style.Grow(1), style.MinWidth(0)).
+			Label(locales.SearchFiles())
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if fs.text != "" {
-			x := ui.Box(c).Size(14, 14).Center().Radius(7).Shrink(0).Cursor(ui.CursorDefault).
+			x := ui.Box().Style(style.Width(14), style.Height(14), style.Align(style.Center), style.Justify(style.Center), style.Radius(7), style.NoShrink(true), style.Cursor(style.CursorDefault)).
 				Role(ui.RoleButton).Label(locales.ClearFileSearch()).Tooltip(locales.ClearFileSearch())
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if x.Hovered() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				x.Background(theme.Text.Alpha(0.07))
 			}
-			x.Children(func() { ui.Icon(c, icons.Get("x")).FontSize(11).TextColor(theme.TextMuted) })
+			x.Children(func() { ui.Icon(icons.Get("x")).Style(style.FontSize(11), style.TextColor(theme.TextMuted)) })
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			clear = x.Clicked()
 		}
 	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case in.Focused():
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		box.Border(1, theme.Accent)
 	case box.Hovered():
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		box.Border(1, theme.Border.Mix(theme.Text, 0.25))
 	}
 	if fs.focus {
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		in.Focus()
 		fs.focus = false
 	}
-	if box.Clicked() {
+	box.OnClick(func() {
 		in.Focus()
-	}
+	})
+	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+	// TODO(mygo 1.0): FocusLeft() is gone: run the code in .OnFocusLeave(func() { … })
 	switch {
 	case clear || in.Shortcut(0, ui.KeyEscape):
 		f.closeSearch()

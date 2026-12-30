@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
 )
 
 // useUpdater adds MyGo's update window, in native UI. It checks for
@@ -21,7 +20,7 @@ import (
 // through App.SetLocale, also when the user changes it while the app runs.
 // A Language set here would keep the window in the one the app started in.
 func useUpdater() {
-	mygo.Use(native.New(updater.Options{}))
+	mygo.Use(updater.New(updater.Options{}))
 }
 
 // canUpdate is mygo.Updater.Enabled, asked once: it tries to write where

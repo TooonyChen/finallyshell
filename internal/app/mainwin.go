@@ -317,9 +317,10 @@ func (a *App) windowLabel(w *mainWin) string {
 // does: the rows after s would build with fewer sessions than the list
 // was given.
 func (a *App) moveWindowMenu(m *ui.Menu, s *Session) {
-	if m.Item(locales.MoveToNewWindow()).Chosen() {
+	// TODO(mygo 1.0): this handler changes a.afterList, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	m.Item(locales.MoveToNewWindow()).OnClick(func() {
 		a.afterList = func() { a.moveToWindow(s, nil) }
-	}
+	})
 	if len(a.wins) < 2 {
 		return
 	}
@@ -330,9 +331,9 @@ func (a *App) moveWindowMenu(m *ui.Menu, s *Session) {
 			if w == here {
 				continue
 			}
-			if m.Item(a.windowLabel(w)).ID(string(w.kind)).Chosen() {
+			m.Item(a.windowLabel(w)).ID(string(w.kind)).OnClick(func() {
 				a.afterList = func() { a.moveToWindow(s, w) }
-			}
+			})
 		}
 	})
 }

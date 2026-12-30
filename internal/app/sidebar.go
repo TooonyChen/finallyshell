@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,17 +16,17 @@ import (
 // column does: the skeleton for a new tab. Its context menu chooses the
 // parts that show (monitorparts.go). A local terminal has no server: a
 // line says what it is.
-func (a *App) monitorPanel(c *ui.Context) {
+func (a *App) monitorPanel() {
 	s := a.connSession()
 	if s != nil && s.isNewTab() {
 		s = nil
 	}
-	ui.Scroll(c).Fill().ContextMenu(a.monitorMenu).Children(func() {
+	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).ContextMenu(a.monitorMenu).Children(func() {
 		if s.isLocal() {
-			localMonitor(c)
+			localMonitor()
 			return
 		}
-		a.serverView(c, s)
+		a.serverView(s)
 	})
 }
 
@@ -33,9 +34,10 @@ func (a *App) monitorPanel(c *ui.Context) {
 // info button, and its stats, without the parts the user hid. Without a
 // session, or before the first stats, it is the skeleton FinalShell
 // shows: dashes and empty bars.
-func (a *App) serverView(c *ui.Context, s *Session) {
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).Children(func() {
-		ui.Row(c).Gap(6).Children(func() {
+func (a *App) serverView(s *Session) {
+	c := ui.Current()
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(6)).Children(func() {
 			ip := "-"
 			if s != nil {
 				ip = s.ip
@@ -43,28 +45,29 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 					ip = s.Host.Addr
 				}
 			}
-			ui.Text(c, "IP "+ip).SingleLine().Grow(1).MinWidth(0)
+			ui.Text("IP "+ip).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if s != nil {
-				cp := ui.Text(c, locales.Copy()).TextColor(theme.Accent).Cursor(ui.CursorPointer)
-				if cp.Clicked() {
+				cp := ui.Text(locales.Copy()).Style(style.TextColor(theme.Accent), style.Cursor(style.CursorPointer))
+				cp.OnClick(func() {
 					c.WriteClipboard(ip)
-				}
+				})
 			}
 		})
-		a.sysInfoButton(c, s)
+		a.sysInfoButton(s)
 		var st *monitor.Stats
 		switch {
 		case s == nil:
 		case s.status != statusConnected:
-			widgets.Muted(c, s.statusText())
+			widgets.Muted(s.statusText())
 		case !execAllowed(s.Host):
-			widgets.Muted(c, locales.MonitorOff())
+			widgets.Muted(locales.MonitorOff())
 		case !s.stats.OK:
-			widgets.Muted(c, locales.ReadingServerInfo())
+			widgets.Muted(locales.ReadingServerInfo())
 		default:
 			st = &s.stats
 		}
-		serverStats(c, st, a.monitorHidden(), a.netPicker(s), a.openProcesses)
+		serverStats(st, a.monitorHidden(), a.netPicker(s), a.openProcesses)
 	})
 }
 
@@ -72,58 +75,60 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 // hidden, or the hint to the panel's menu when every part is; net is the
 // choice of network interfaces, and a click on the process list calls
 // openProcs.
-func serverStats(c *ui.Context, st *monitor.Stats, hidden hiddenParts, net netPicker, openProcs func()) {
+func serverStats(st *monitor.Stats, hidden hiddenParts, net netPicker, openProcs func()) {
 	if hidden.none() {
-		monitorHint(c)
+		monitorHint()
 		return
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if st == nil {
 		if hidden.shows(partUptime) {
-			ui.Text(c, locales.UptimeUnknown())
-			ui.Text(c, locales.LoadAverage("-"))
+			ui.Text(locales.UptimeUnknown())
+			ui.Text(locales.LoadAverage("-"))
 		}
 		if hidden.shows(partCPU) {
-			widgets.UsageBar(c, locales.Cpu(), 0, "0%", colors.cpu)
-			widgets.UsageBar(c, locales.Memory(), 0, "0%", colors.mem)
-			widgets.UsageBar(c, locales.Swap(), 0, "0%", colors.swap)
+			widgets.UsageBar(locales.Cpu(), 0, "0%", colors.cpu)
+			widgets.UsageBar(locales.Memory(), 0, "0%", colors.mem)
+			widgets.UsageBar(locales.Swap(), 0, "0%", colors.swap)
 		}
 		if hidden.shows(partProcesses) {
-			procTable(c, nil, nil)
+			procTable(nil, nil)
 		}
 		if hidden.shows(partNetwork) {
-			netRow(c, 0, 0, "", "", nil)
-			widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatBytes)
+			netRow(0, 0, "", "", nil)
+			widgets.Sparkline(monitor.HistoryLen, nil, nil, formatBytes)
 		}
 		if hidden.shows(partLatency) {
-			latencyRow(c, "-")
-			widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatMillis)
+			latencyRow("-")
+			widgets.Sparkline(monitor.HistoryLen, nil, nil, formatMillis)
 		}
 		if hidden.shows(partDisks) {
-			diskTable(c, nil)
+			diskTable(nil)
 		}
 		return
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if hidden.shows(partUptime) {
-		ui.Text(c, locales.UptimeDays(int(st.Uptime.Hours()/24)))
-		ui.Text(c, locales.LoadAverage(fmt.Sprintf("%.2f, %.2f, %.2f", st.Load[0], st.Load[1], st.Load[2])))
+		ui.Text(locales.UptimeDays(int(st.Uptime.Hours() / 24)))
+		ui.Text(locales.LoadAverage(fmt.Sprintf("%.2f, %.2f, %.2f", st.Load[0], st.Load[1], st.Load[2])))
 	}
 	if hidden.shows(partCPU) {
-		widgets.UsageBar(c, locales.Cpu(), st.CPU/100, fmt.Sprintf("%.0f%%", st.CPU), colors.cpu)
-		widgets.UsageBar(c, locales.Memory(), ratio(st.MemUsed, st.MemTotal), usage(st.MemUsed, st.MemTotal), colors.mem)
-		widgets.UsageBar(c, locales.Swap(), ratio(st.SwapUsed, st.SwapTotal), usage(st.SwapUsed, st.SwapTotal), colors.swap)
+		widgets.UsageBar(locales.Cpu(), st.CPU/100, fmt.Sprintf("%.0f%%", st.CPU), colors.cpu)
+		widgets.UsageBar(locales.Memory(), ratio(st.MemUsed, st.MemTotal), usage(st.MemUsed, st.MemTotal), colors.mem)
+		widgets.UsageBar(locales.Swap(), ratio(st.SwapUsed, st.SwapTotal), usage(st.SwapUsed, st.SwapTotal), colors.swap)
 	}
 	if hidden.shows(partProcesses) {
-		procTable(c, st.Procs, openProcs)
+		procTable(st.Procs, openProcs)
 	}
 	if hidden.shows(partNetwork) {
-		netGraph(c, st, net)
+		netGraph(st, net)
 	}
 	if hidden.shows(partLatency) {
-		latencyRow(c, formatLatency(st.Latency))
-		widgets.Sparkline(c, monitor.HistoryLen, [][]float64{st.LatHist}, []ui.Color{latencyChart}, formatMillis)
+		latencyRow(formatLatency(st.Latency))
+		widgets.Sparkline(monitor.HistoryLen, [][]float64{st.LatHist}, []style.Color{latencyChart}, formatMillis)
 	}
 	if hidden.shows(partDisks) {
-		diskTable(c, st.Disks)
+		diskTable(st.Disks)
 	}
 }
 
@@ -131,24 +136,24 @@ func formatMillis(v float64) string { return fmt.Sprintf("%.0f", v) }
 
 // netRow is the speeds above the network graph and, at the right, label:
 // the button of the interfaces' menu when there is a menu.
-func netRow(c *ui.Context, tx, rx float64, label, tip string, menu func(m *ui.Menu)) {
-	ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, "↑"+formatBytes(tx)).TextColor(colors.tx).Shrink(0)
-		ui.Text(c, "↓"+formatBytes(rx)).TextColor(colors.rx).Shrink(0)
-		ui.Spacer(c)
+func netRow(tx, rx float64, label, tip string, menu func(m *ui.Menu)) {
+	ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+		ui.Text("↑"+formatBytes(tx)).Style(style.TextColor(colors.tx), style.NoShrink(true))
+		ui.Text("↓"+formatBytes(rx)).Style(style.TextColor(colors.rx), style.NoShrink(true))
+		ui.Spacer()
 		if menu != nil {
-			netLabelButton(c, label, tip, menu)
+			netLabelButton(label, tip, menu)
 		} else {
-			widgets.Muted(c, label)
+			widgets.Muted(label)
 		}
 	})
 }
 
-func latencyRow(c *ui.Context, latency string) {
-	ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, latency).TextColor(theme.Accent)
-		ui.Spacer(c)
-		widgets.Muted(c, locales.Latency())
+func latencyRow(latency string) {
+	ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+		ui.Text(latency).Style(style.TextColor(theme.Accent))
+		ui.Spacer()
+		widgets.Muted(locales.Latency())
 	})
 }
 
@@ -165,41 +170,42 @@ func usage(used, total uint64) string {
 
 // procTable is the processes using the most memory; a click opens the
 // process manager with open, when it is not nil.
-func procTable(c *ui.Context, procs []monitor.Proc, open func()) {
+func procTable(procs []monitor.Proc, open func()) {
 	headText := colors.procHeadText
-	table := ui.Column(c).Border(1, colors.frame).Background(colors.procTable)
+	table := ui.Column().Style(style.BorderWidth(1), style.BorderColor(colors.frame), style.Background(colors.procTable))
 	if open != nil {
-		table.Cursor(ui.CursorPointer).Tooltip(locales.OpenProcesses()).Role(ui.RoleButton).Label(locales.OpenProcesses())
-		if table.Clicked() {
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		table.Cursor(style.CursorPointer).Tooltip(locales.OpenProcesses()).Role(ui.RoleButton).Label(locales.OpenProcesses())
+		table.OnClick(func() {
 			open()
-		}
+		})
 	}
 	table.Children(func() {
-		ui.Row(c).Background(colors.procHead).PaddingX(6).Height(20).Children(func() {
-			ui.Text(c, locales.Memory()).Width(54).TextColor(headText).FontSize(12)
-			ui.Text(c, locales.Cpu()).Width(40).TextColor(headText).FontSize(12)
-			ui.Text(c, locales.Command()).TextColor(headText).FontSize(12)
+		ui.Row().Style(style.Background(colors.procHead), style.Padding(0, 6, 0, 6), style.Height(20)).Children(func() {
+			ui.Text(locales.Memory()).Style(style.Width(54), style.TextColor(headText), style.FontSize(12))
+			ui.Text(locales.Cpu()).Style(style.Width(40), style.TextColor(headText), style.FontSize(12))
+			ui.Text(locales.Command()).Style(style.TextColor(headText), style.FontSize(12))
 		})
 		for i, p := range procs {
-			ui.Row(c.Key(i)).PaddingX(6).Height(19).Children(func() {
-				ui.Text(c, formatBytes(float64(p.RSS))).Width(54).FontSize(12)
-				ui.Text(c, fmt.Sprintf("%.1f", p.CPU)).Width(40).FontSize(12)
-				ui.Text(c, p.Name).FontSize(12).SingleLine().Grow(1).MinWidth(0)
+			ui.Row().Key(i).Style(style.Padding(0, 6, 0, 6), style.Height(19)).Children(func() {
+				ui.Text(formatBytes(float64(p.RSS))).Style(style.Width(54), style.FontSize(12))
+				ui.Textf("%.1f", p.CPU).Style(style.Width(40), style.FontSize(12))
+				ui.Text(p.Name).Style(style.FontSize(12), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			})
 		}
 	})
 }
 
-func diskTable(c *ui.Context, disks []monitor.Disk) {
-	ui.Column(c).Margin(6, 0, 0, 0).Border(1, colors.frame).Background(colors.diskTable).Children(func() {
-		ui.Row(c).PaddingX(6).Height(20).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Text(c, locales.DiskPath()).Grow(1).FontSize(12)
-			ui.Text(c, locales.DiskFreeSize()).FontSize(12)
+func diskTable(disks []monitor.Disk) {
+	ui.Column().Style(style.Margin(6, 0, 0, 0), style.BorderWidth(1), style.BorderColor(colors.frame), style.Background(colors.diskTable)).Children(func() {
+		ui.Row().Style(style.Padding(0, 6, 0, 6), style.Height(20), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(locales.DiskPath()).Style(style.Grow(1), style.FontSize(12))
+			ui.Text(locales.DiskFreeSize()).Style(style.FontSize(12))
 		})
 		for i, d := range disks {
-			ui.Row(c.Key(i)).PaddingX(6).Height(19).Gap(6).Children(func() {
-				ui.Text(c, d.Mount).FontSize(12).SingleLine().Grow(1).MinWidth(0)
-				ui.Text(c, formatBytes(float64(d.Avail))+"/"+formatBytes(float64(d.Size))).FontSize(12)
+			ui.Row().Key(i).Style(style.Padding(0, 6, 0, 6), style.Height(19), style.Gap(6)).Children(func() {
+				ui.Text(d.Mount).Style(style.FontSize(12), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+				ui.Text(formatBytes(float64(d.Avail)) + "/" + formatBytes(float64(d.Size))).Style(style.FontSize(12))
 			})
 		}
 	})
@@ -207,11 +213,11 @@ func diskTable(c *ui.Context, disks []monitor.Disk) {
 
 // sessionPanel is the list of open sessions: the vertical tabs, or the
 // saved connections on the other page of the panel (conntree.go).
-func (a *App) sessionPanel(c *ui.Context) {
-	ui.Column(c).Fill().BorderWidth(1, 0, 0, 0).BorderColor(colors.frame).Children(func() {
-		a.leftPanelHeader(c)
+func (a *App) sessionPanel() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.BorderColor(colors.frame), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		a.leftPanelHeader()
 		if a.left.page == leftConnections {
-			a.connectionPage(c)
+			a.connectionPage()
 			return
 		}
 		// No Key: with one, the list follows the chosen session by it, and
@@ -236,9 +242,10 @@ func (a *App) sessionPanel(c *ui.Context) {
 		var closing *Session
 		closeAll := false
 		from := a.active
-		list := ui.List(c, &a.sessList, len(a.sessions), func(i int) {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		list := ui.List(&a.sessList, len(a.sessions), func(i int) {
 			s := a.sessions[i]
-			row, closed := a.sessionRow(c, s, i == a.active)
+			row, closed := a.sessionRow(s, i == a.active)
 			switch {
 			case closed:
 				closing = s
@@ -246,23 +253,24 @@ func (a *App) sessionPanel(c *ui.Context) {
 				chosen = i
 			}
 			a.placeRow(row, i)
-		}).Grow(1).Padding(0, 4, 4, 4).ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.CloseAllSessions()).Danger().Disabled(len(a.sessions) == 0).Chosen() {
+		}).Style(style.Grow(1), style.Padding(0, 4, 4, 4)).ContextMenu(func(m *ui.Menu) {
+			// TODO(mygo 1.0): this handler changes closeAll, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			m.Item(locales.CloseAllSessions()).Danger().Disabled(len(a.sessions) == 0).OnClick(func() {
 				closeAll = true
-			}
+			})
 			m.Separator()
 			a.layoutMenuItem(m)
 		}).Children(func() {
 			if len(a.sessions) == 0 {
-				widgets.Muted(c, locales.NoSessions()).Padding(8, 10)
+				widgets.Muted(locales.NoSessions()).Style(style.Padding(8, 10))
 			}
 		})
 		if chosen >= 0 {
-			a.chooseRow(c, chosen)
+			a.chooseRow(chosen)
 		}
 		a.takeListDrop(list)
 		a.leavePanelRow(from) // the keys move over a panel row
-		a.renameKey(c)
+		a.renameKey()
 		if later := a.afterList; later != nil {
 			a.afterList = nil
 			later()
@@ -291,59 +299,65 @@ func (a *App) sessionCount() int {
 
 // sessionRow is the tab of s, a session's or a new tab's dragging it
 // (dragRow), or a panel row. It reports whether the user closed it.
-func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element, closed bool) {
+func (a *App) sessionRow(s *Session, active bool) (row ui.Element, closed bool) {
 	if s.isPanelTab() {
-		return a.panelRow(c, s)
+		return a.panelRow(s)
 	}
-	row = ui.Row(c).Gap(8).Padding(5, 4, 5, 8).Radius(5)
+	row = ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8), style.Radius(5))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := row.Hovered()
-	a.dragRow(c, row, s, active)
+	a.dragRow(row, s, active)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.isNewTab() {
 		row.ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.Close()).Danger().Chosen() {
+			// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			m.Item(locales.Close()).Danger().OnClick(func() {
 				closed = true
-			}
+			})
 		})
 		row.Children(func() {
 			// As wide as a status dot, so that the names line up.
-			ui.Box(c).Size(8, 8).Center().Shrink(0).Children(func() {
-				ui.Icon(c, icons.Get("app-window")).FontSize(13).TextColor(rowSubColor(active))
+			ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(rowSubColor(active)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(icons.Get("app-window")).Style(style.FontSize(13), style.TextColor(rowSubColor(active)))
 			})
-			closed = rowText(c, locales.NewTab(), locales.NotConnected(), active, hovered) || closed
+			closed = rowText(locales.NewTab(), locales.NotConnected(), active, hovered) || closed
 		})
 		return row, closed
 	}
 	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.Reconnect()).Chosen() {
+		m.Item(locales.Reconnect()).OnClick(func() {
 			a.reconnect(s)
-		}
-		if m.Item(locales.DuplicateSession()).Chosen() {
+		})
+		m.Item(locales.DuplicateSession()).OnClick(func() {
 			// In a tab of its own, though a new tab is selected.
 			if s.isLocal() {
 				a.openLocal(nil)
 			} else {
 				a.openSessionIn(nil, s.Host)
 			}
-		}
+		})
 		a.moveWindowMenu(m, s)
 		m.Separator()
-		if m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).Chosen() {
+		// TODO(mygo 1.0): this handler changes s.status, s.err, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).OnClick(func() {
 			a.transfers.cancelSession(s)
 			s.stopConnection(true)
 			s.status, s.err = statusClosed, nil
-		}
+		})
 		m.Separator()
 		a.paneMenu(m, s)
 		m.Separator()
 		a.renameMenu(m, s)
 		m.Separator()
-		if m.Item(locales.Close()).Danger().Chosen() {
+		m.Item(locales.Close()).Danger().OnClick(func() {
 			closed = true
-		}
+		})
 	})
 	// DoubleClicked, not RowDoubleClicked: the row takes the press from
 	// the list's, as it drags its session and chooses it (sessionPanel).
 	renaming := a.renaming(s)
+	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 	if row.DoubleClicked() && !renaming && s.status != statusConnected && s.status != statusConnecting {
 		a.reconnect(s)
 	}
@@ -351,7 +365,7 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element
 		row.Tooltip(renamedTooltip(s))
 	}
 	row.Children(func() {
-		sessionMark(c, s, active)
+		sessionMark(s, active)
 		sub := s.target()
 		switch {
 		case s.status != statusConnected:
@@ -359,11 +373,11 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element
 		case s.isLocal() && s.programTitle() != "":
 			sub = s.programTitle() // the program's own, as a terminal app's tab
 		}
-		name := func() { a.sessionName(c, s, active) }
+		name := func() { a.sessionName(s, active) }
 		if renaming {
-			name = func() { a.renameField(c, active) }
+			name = func() { a.renameField(active) }
 		}
-		closed = rowLines(c, name, sub, active, hovered) || closed
+		closed = rowLines(name, sub, active, hovered) || closed
 	})
 	return row, closed
 }
@@ -371,34 +385,38 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element
 // rowText is the name and the line under it of a session row, and its
 // close button, which shows on the selected row and the row hovered. It
 // reports whether the button was clicked.
-func rowText(c *ui.Context, name, sub string, active, hovered bool) bool {
-	return rowLines(c, func() { rowName(c, name, active) }, sub, active, hovered)
+func rowText(name, sub string, active, hovered bool) bool {
+	return rowLines(func() { rowName(name, active) }, sub, active, hovered)
 }
 
 // rowLines is rowText with its name line built by name: the field of a
 // row being renamed (rename.go).
-func rowLines(c *ui.Context, name func(), sub string, active, hovered bool) bool {
-	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+func rowLines(name func(), sub string, active, hovered bool) bool {
+	ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 		name()
-		ui.Text(c, sub).FontSize(11.5).SingleLine().TextColor(rowSubColor(active))
+		// TODO(mygo 1.0): .TextColor(rowSubColor(active)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(sub).Style(style.FontSize(11.5), style.SingleLine(true), style.TextColor(rowSubColor(active)))
 	})
-	closeBtn := widgets.IconButton(c, "x", locales.CloseSession()).Size(20, 20)
+	closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(20), style.Height(20))
 	if !hovered && !active {
+		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
 		closeBtn.Invisible()
 	}
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	return closeBtn.Clicked()
 }
 
 // rowName is the name line of a session row.
-func rowName(c *ui.Context, name string, active bool) ui.Element {
-	t := ui.Text(c, name).SingleLine()
+func rowName(name string, active bool) ui.Element {
+	t := ui.Text(name).Style(style.SingleLine(true))
 	if active {
+		// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
 		t.Bold()
 	}
 	return t
 }
 
-func rowSubColor(active bool) ui.Color {
+func rowSubColor(active bool) style.Color {
 	if active {
 		return theme.AccentText.Alpha(0.8)
 	}

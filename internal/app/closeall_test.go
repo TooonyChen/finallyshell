@@ -276,7 +276,7 @@ func TestCloseAllShots(t *testing.T) {
 			coloredSession(t, a, "db-1", 2)
 			a.NewTab()
 			a.active = 0
-			tt := ui.NewTester(func(c *ui.Context) { c.SetMenuPresentation(ui.PopoverMenus); a.View(c) }, 1280, 820)
+			tt := ui.NewTester(func() { c := ui.Current(); c.SetMenuPresentation(ui.PopoverMenus); a.View() }, 1280, 820)
 			tt.SetLocale(lang)
 			p.tt = tt
 			tt.Frame()
