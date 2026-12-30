@@ -6,6 +6,7 @@ import (
 	"net"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -115,6 +116,14 @@ func tunnelsSettled(s *Session, n int) bool {
 	return true
 }
 
+// appGoroutines counts the goroutines, but for the helpers MyGo's renderer
+// starts as it needs them and keeps as long as the program runs.
+func appGoroutines() int {
+	buf := make([]byte, 1<<20)
+	stacks := string(buf[:runtime.Stack(buf, true)])
+	return runtime.NumGoroutine() - strings.Count(stacks, "created by github.com/egoist/mygo/internal/raster.")
+}
+
 func TestTunnelsLifecycle(t *testing.T) {
 	srv := sshtest.Start(t)
 	echo := echoServer(t)
@@ -134,7 +143,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 	a.bottomTab = 2
 	a.changed()
 	tt.Frame() // the drawing starts goroutines of its own, for good
-	base := runtime.NumGoroutine()
+	base := appGoroutines()
 	s := connectFake(t, a, p, h)
 	p.until(t, "the tunnels", func() bool { return tunnelsSettled(s, 5) })
 	runs := s.tunnels.runs
@@ -265,11 +274,11 @@ func TestTunnelsLifecycle(t *testing.T) {
 	a.CloseAll()
 	srv.Close()
 	deadline := time.Now().Add(10 * time.Second)
-	for runtime.NumGoroutine() > base {
+	for appGoroutines() > base {
 		p.drain()
 		if time.Now().After(deadline) {
 			buf := make([]byte, 1<<20)
-			t.Fatalf("%d goroutines, %d before:\n%s", runtime.NumGoroutine(), base, buf[:runtime.Stack(buf, true)])
+			t.Fatalf("%d goroutines, %d before:\n%s", appGoroutines(), base, buf[:runtime.Stack(buf, true)])
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

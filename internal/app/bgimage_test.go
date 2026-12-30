@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"hash/crc32"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"finallyshell/internal/config"
 
 	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/bmp"
 )
 
 // heldRead is a reader of background images that waits, for the paths it
@@ -297,5 +299,28 @@ func TestBackgroundTooManyPixels(t *testing.T) {
 	}
 	if msg := describeImageError(errImageTooLarge); msg == "" {
 		t.Error("no message")
+	}
+}
+
+// WebP and BMP images are backgrounds too: MyGo reads them only with the
+// decoders bgimage.go registers.
+func TestBackgroundFormats(t *testing.T) {
+	webp, err := base64.StdEncoding.DecodeString("UklGRh4AAABXRUJQVlA4TBEAAAAvAkAAAAdQjyIXpf+BiOh/AAA=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bitmap bytes.Buffer
+	if err := bmp.Encode(&bitmap, image.NewRGBA(image.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"WebP": webp, "BMP": bitmap.Bytes()} {
+		img, err := decodeBackground(data, maxBackgroundSide)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if w, h := img.Size(); w != 3 || h != 2 {
+			t.Errorf("%s: read %dx%d", name, w, h)
+		}
 	}
 }
