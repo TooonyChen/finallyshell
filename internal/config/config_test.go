@@ -20,6 +20,7 @@ func TestSettings(t *testing.T) {
 		CopyOnSelect: true, RightClick: RightClickCopyOrPaste, NoLinkClick: true, WheelLines: 5, KeepManagerOpen: true,
 		DownloadDir: "/srv/incoming", AskDownloadDir: true,
 		TermBackspace: BackspaceCtrlH, TermDelete: DeleteDEL, TermEncoding: EncodingGBK, TermCursorStyle: CursorBar,
+		QuickCommandNamesOnly: true,
 	}
 	if err := SaveSettings(want); err != nil {
 		t.Fatal(err)

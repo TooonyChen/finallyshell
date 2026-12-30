@@ -1014,6 +1014,7 @@
   "panelTabLabel": "{session} | {tab}",
   "tabCommands": "命令",
   "quickAll": "全部",
+  "quickNamesOnly": "仅显示名称",
   "quickNewCommand": "新建命令",
   "quickEditCommand": "编辑命令",
   "quickNewGroup": "新建分组",
