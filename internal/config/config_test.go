@@ -532,3 +532,21 @@ func TestKeepAliveSetting(t *testing.T) {
 		t.Errorf("without the key: %d", got.KeepAliveInterval())
 	}
 }
+
+// The selection toolbar is on unless settings.json says false, and is
+// written only when it is off.
+func TestSelectionToolbarSetting(t *testing.T) {
+	for data, off := range map[string]bool{`{}`: false, `{"selectionToolbar":true}`: false, `{"selectionToolbar":null}`: false, `{"selectionToolbar":false}`: true} {
+		var s Settings
+		if err := json.Unmarshal([]byte(data), &s); err != nil || bool(s.NoSelectionToolbar) != off {
+			t.Errorf("%s: off %v, %v; want %v", data, s.NoSelectionToolbar, err, off)
+		}
+		want := `{}`
+		if off {
+			want = data
+		}
+		if got, err := json.Marshal(s); err != nil || string(got) != want {
+			t.Errorf("%s written as %s, %v; want %s", data, got, err, want)
+		}
+	}
+}

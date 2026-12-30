@@ -1288,6 +1288,33 @@ history; it is not saved across application restarts.
 
 ![SSH output retained after reconnect](../screenshots/reconnect-history-en.png)
 
+### Toolbar next to selected text
+
+Letting go of the mouse after selecting text in a terminal shows a small
+toolbar by the end of the selection, in SSH and local terminals alike:
+
+- **Copy** copies the text and leaves it selected.
+- **Paste into terminal** types the text at the prompt, as a paste does,
+  without Enter and without changing the clipboard. Several lines go as
+  one paste to a shell that asks for it so (bracketed paste, as current
+  bash, zsh and fish do); an older shell runs each line but the last.
+- **Find** opens the [find bar](#find) on the text: its first line that is
+  not blank, when several are selected.
+
+It goes away at the next thing you do: a click on one of its buttons or
+anywhere else, a key, scrolling, changing the pane or the session, or
+output that moves the selection. Select All, a selection of blanks alone
+and programs that take the mouse themselves (vim with `mouse=a`) do not
+show it. It is under the selection, over it when there is no room or when
+you dragged upwards, always inside the terminal and off the find bar; a
+pane too small for it shows none.
+
+The toolbar never takes the keyboard. Escape hides it and still reaches
+the program: the toolbar comes up by itself, so the key is one you meant
+for the program, such as leaving insert mode in vim.
+
+Options › Terminal › Mouse turns it off.
+
 ### Find
 
 Ctrl+Shift+F (Cmd+F on macOS) opens a find bar at the top right of the
@@ -2694,6 +2721,9 @@ All of these use features of the terminal plugin itself.
 
 - Copy on select (off by default): text selected with the mouse (and with
   Select All) is copied to the clipboard.
+- Show a toolbar next to selected text (on by default): see
+  [Toolbar next to selected text](#toolbar-next-to-selected-text). It
+  works with copy on select on, too.
 - Right click: Show the context menu (the default), Paste, Copy the
   selection, Copy if text is selected, else paste, or Do nothing. When a
   program on the server takes over the mouse (vim with `mouse=a`, for
@@ -2708,14 +2738,16 @@ All of these use features of the terminal plugin itself.
   wheel only, not trackpads. On Windows, 3 means the "lines to scroll at a
   time" from the system's mouse settings, and other values scale from it.
 
-Copy on select and the scroll lines take effect at once in open terminals
-(the plugin has `SetCopyOnSelect` and `SetScrollMultiplier`). The plugin
+Copy on select, the toolbar and the scroll lines take effect at once in
+open terminals (the plugin has `SetCopyOnSelect` and
+`SetScrollMultiplier`). The plugin
 reads the right click and link options only when a terminal is created and
 has no setter for them, so open sessions pick them up after they
 reconnect. Recreating a terminal in use would lose its screen and
 scrollback, so the app does not do that.
 
-In `settings.json` these are `copyOnSelect`, `rightClick` (`paste`,
+In `settings.json` these are `copyOnSelect`, `selectionToolbar` (`false`
+when off; missing means on), `rightClick` (`paste`,
 `copy`, `copy-or-paste` or `ignore`; a missing or unknown value means the
 context menu), `noLinkClick` and `wheelLines` (missing means 3, more than 20
 means 20).

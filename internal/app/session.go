@@ -362,7 +362,7 @@ func (a *App) openPaneShell(ctx context.Context, s *Session, p *pane, client *ss
 		p.shellKey(mods, key) // for the file panel to follow a cd, and the tab its agent
 		return keys != nil && keys(mods, key)
 	}
-	topts.OnSearch = func(terminal.SearchStatus) { a.changed() }
+	a.paneOptions(p, &topts)
 	topts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
 	term, err := terminal.New(topts)
 	if err != nil {

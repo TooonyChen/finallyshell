@@ -106,6 +106,10 @@ func (a *App) mousePage() {
 			a.changeTerminalSettings(func() { a.settings.CopyOnSelect = on })
 		})
 		widgets.Muted(locales.OptionCopyOnSelectNote()).Style(style.FontSize(12), style.PaddingStart(18))
+		a.check(locales.OptionSelectionToolbar(), func() bool { return !bool(a.settings.NoSelectionToolbar) }, func(on bool) {
+			a.changeTerminalSettings(func() { a.settings.NoSelectionToolbar = config.Off(!on) })
+		})
+		widgets.Muted(locales.OptionSelectionToolbarNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
 	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {

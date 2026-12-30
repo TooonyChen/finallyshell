@@ -140,6 +140,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `downloadDir` | 下载存到的文件夹。 | 系统的下载文件夹。 |
 | `askDownloadDir` | `true` 时每次下载都问保存位置。 | 用 `downloadDir`。 |
 | `copyOnSelect` | `true` 时把鼠标选中的文字复制到剪贴板。 | 关。 |
+| `selectionToolbar` | `false` 时用鼠标选中文字后不显示复制、粘贴、查找的工具条。此项参与同步。打开时不保存这个键。 | `true` |
 | `rightClick` | `paste`、`copy`、`copy-or-paste` 或 `ignore`。 | 右键菜单（不认识的值也是）。 |
 | `noLinkClick` | `true` 时 Ctrl+单击（Cmd+单击）不打开链接。 | 打开链接。 |
 | `wheelLines` | 鼠标滚轮每格滚动行数，1 到 20（超过 20 按 20）。 | 3 |

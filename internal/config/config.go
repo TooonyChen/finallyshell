@@ -21,6 +21,21 @@ func Dir() string {
 	return filepath.Join(d, "finallyshell")
 }
 
+// Off is a setting that is on by default and turned off: true is written
+// as false, and false not at all (with omitempty).
+type Off bool
+
+func (o Off) MarshalJSON() ([]byte, error) { return json.Marshal(!bool(o)) }
+
+func (o *Off) UnmarshalJSON(data []byte) error {
+	var on bool
+	if err := json.Unmarshal(data, &on); err != nil {
+		return err
+	}
+	*o = Off(!on && string(data) != "null")
+	return nil
+}
+
 // Settings are the app's preferences.
 type Settings struct {
 	// Language is the language the user chose, as "en" or "zh-Hans", or ""
@@ -136,6 +151,9 @@ type Settings struct {
 	// CopyOnSelect copies what the mouse selects in a terminal to the
 	// clipboard as the selection ends.
 	CopyOnSelect bool `json:"copyOnSelect,omitempty"`
+	// NoSelectionToolbar keeps the toolbar of copy, paste and find from
+	// showing next to the text the mouse selects.
+	NoSelectionToolbar Off `json:"selectionToolbar,omitempty"`
 	// RightClick is what a right click in a terminal does: the context
 	// menu when "".
 	RightClick RightClick `json:"rightClick,omitempty"`

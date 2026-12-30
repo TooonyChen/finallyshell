@@ -177,6 +177,7 @@ default.
 | `downloadDir` | Folder downloads go into. | The system's Downloads folder. |
 | `askDownloadDir` | `true` asks where to save each download. | Use `downloadDir`. |
 | `copyOnSelect` | `true` copies the mouse selection to the clipboard. | Off. |
+| `selectionToolbar` | `false` keeps the toolbar of Copy, Paste and Find from showing next to text selected with the mouse. This setting is synced. Turning it on omits the key. | `true` |
 | `rightClick` | `paste`, `copy`, `copy-or-paste` or `ignore`. | The context menu (also for unknown values). |
 | `noLinkClick` | `true` keeps Ctrl+click (Cmd+click) from opening links. | Links open. |
 | `wheelLines` | Lines per mouse wheel notch, 1 to 20 (higher reads as 20). | 3 |
