@@ -243,6 +243,7 @@ func (a *App) connTreeView(m *managerState) {
 		Style(style.Grow(1), style.MinHeight(0))
 	tree.KeepAccent() // the sidebar's choice stays as clear without the keyboard
 	a.treeList(m, tree.ListElement)
+	keepList(&m.place, tree.ListElement)
 	a.treeDrop(m, tree.Element, managerItem{}, func() string { return "" })
 	a.treeEmpty(tree.Element, m, 8, func() bool { return len(a.hosts.Live()) == 0 && len(a.hosts.Folders) == 0 }, locales.ConnTreeEmpty)
 	a.newItemsMenu(tree.Element, m, func() string { return "" })

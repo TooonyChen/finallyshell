@@ -31,6 +31,7 @@ import (
 type startState struct {
 	query string
 	host  *ui.Signal[string]
+	place listPlace
 }
 
 func newStartState() startState { return startState{host: ui.NewSignal("")} }
@@ -275,6 +276,7 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 					connect(r.host)
 				}
 			}).Style(style.Grow(1), style.Padding(4))
+		keepList(&st.place, list)
 		list.Children(func() {
 			// Only a search lists nothing: with no hosts, the page is
 			// startEmpty.

@@ -130,6 +130,30 @@ func (a *App) dialog[T comparable](get func() T, close func(v T), view func(v T,
 // repaint has el paint again as the state changes, for one drawn from it.
 func (a *App) repaint(el ui.Element) { a.follow(el.Repaint) }
 
+// listPlace is where a list or a table was scrolled to, and what the user
+// did to the table's columns, while its view is gone, as on another tab.
+type listPlace struct {
+	first   func() int // the first row in view
+	columns *ui.Signal[ui.TableLayout]
+}
+
+// keepList has l, made again, go on where p says, and p follow it.
+func keepList[T any, K comparable](p *listPlace, l *ui.ListElement[T, K]) {
+	if p.first != nil {
+		l.ScrollTo(p.first(), style.Start)
+	}
+	p.first = func() int { first, _ := l.Visible(); return first }
+}
+
+// keepTable is keepList for a table, whose columns it keeps too.
+func keepTable[T any, K comparable](p *listPlace, t *ui.TableElement[T, K]) {
+	if p.columns == nil {
+		p.columns = ui.NewSignalFunc(ui.TableLayout{}, ui.TableLayout.Equal)
+	}
+	t.Columns(p.columns)
+	keepList(p, t.Rows)
+}
+
 // outside runs fn with the first main window in use and no panel window
 // view being made, as for work that comes from outside a view.
 func (a *App) outside(fn func()) {

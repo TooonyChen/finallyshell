@@ -17,7 +17,8 @@ import (
 // tunnelState is a session's tunnels, as the "Tunnels" tab shows them:
 // those of its host when it last connected.
 type tunnelState struct {
-	runs []*tunnelRun
+	runs  []*tunnelRun
+	place listPlace
 }
 
 // tunnelRun is one of a session's tunnels. The tunnel itself counts its
@@ -176,10 +177,11 @@ func (a *App) tunnelPanel() {
 			})).Style(style.Grow(1))
 			ui.Button(locales.TunnelsConfigure()).OnClick(a.on(func() { a.editTunnels(s.Host) }))
 		})
-		ui.Table(a.live(func() []*tunnelRun { return slices.Clone(ts.runs) }), func(run *tunnelRun) *tunnelRun { return run }, tunnelStatusColumns(), func(run *tunnelRun, col int) {
+		t := ui.Table(a.live(func() []*tunnelRun { return slices.Clone(ts.runs) }), func(run *tunnelRun) *tunnelRun { return run }, tunnelStatusColumns(), func(run *tunnelRun, col int) {
 			a.tunnelCell(s, run, col, connected)
 		}).RowLabel(func(run *tunnelRun) string { return tunnelKindLabel(run.spec.Kind) + " " + run.spec.ListenAddr() }).
 			Style(style.Grow(1))
+		keepTable(&ts.place, t)
 	})
 }
 

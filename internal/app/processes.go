@@ -113,6 +113,8 @@ type procState struct {
 
 	tabs []*procTab
 	tab  int
+
+	place listPlace
 }
 
 // procTab is a process opened below the list.
@@ -126,6 +128,8 @@ type procTab struct {
 	err     error
 	gen     int
 	cancel  context.CancelFunc
+
+	envPlace listPlace
 }
 
 func (t *procTab) title() string { return strconv.Itoa(t.pid) + "-" + t.name }
@@ -346,6 +350,7 @@ func (a *App) procList(s *Session) {
 		return 1
 	})))
 	t.Rows.KeepOffset(true)
+	keepTable(&ps.place, t)
 }
 
 func orDash(s string) string {
@@ -709,7 +714,7 @@ func (a *App) procEnv(t *procTab) {
 			})
 		})
 		// By place: a name may be there twice.
-		ui.Table(a.live(func() []int { return places(len(env())) }), func(i int) int { return i }, envColumns(), func(i, col int) {
+		tbl := ui.Table(a.live(func() []int { return places(len(env())) }), func(i int) int { return i }, envColumns(), func(i, col int) {
 			v := a.live(func() monitor.EnvVar { return at(env(), i) })
 			if col == 0 {
 				ui.Text(func() string { return v().Name }).Style(style.SingleLine(true))
@@ -725,6 +730,7 @@ func (a *App) procEnv(t *procTab) {
 				m.Separator()
 				m.Item(locales.EnvCopyAll()).OnClick(func() { c.WriteClipboard(envText(env())) })
 			}).Label(locales.ProcEnvironment()).Style(style.Grow(1))
+		keepTable(&t.envPlace, tbl)
 	})
 }
 

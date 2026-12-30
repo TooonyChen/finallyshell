@@ -86,6 +86,8 @@ type netState struct {
 
 	tabs []*netTab
 	tab  int
+
+	place listPlace
 }
 
 // netTab is a tab below the table: a row's connections, or a trace.
@@ -101,6 +103,8 @@ type netTab struct {
 	viewOf  []monitor.Socket
 	viewBy  ui.SortOrder
 	viewLoc bool
+
+	place listPlace
 }
 
 // connKey tells a connection from the others of its row.
@@ -415,6 +419,7 @@ func (a *App) netList(s *Session) {
 		})).
 		Label(locales.TabNetwork()).Style(style.Grow(1), style.Opacity(a.lastRead(s)))
 	t.Rows.KeepOffset(true)
+	keepTable(&ns.place, t)
 }
 
 // lastRead is the opacity of what was read from s: fainter once the
@@ -645,6 +650,7 @@ func (a *App) connView(s *Session, t *netTab) {
 			}).
 			Label(t.title).Style(style.Grow(1), style.Opacity(a.lastRead(s)))
 		tbl.Rows.KeepOffset(true)
+		keepTable(&t.place, tbl)
 	})
 }
 

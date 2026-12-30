@@ -277,6 +277,7 @@ func (a *App) sessionList() {
 	})
 	drop.onto(a.sessList.Element)
 	list := a.sessList
+	keepList(&a.sessPlace, list)
 	ui.Watch(chosen.Get, func(s, _ *Session) {
 		if i := slices.Index(a.sessions, s); i >= 0 {
 			list.ScrollTo(i, 0)

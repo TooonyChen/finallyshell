@@ -93,6 +93,7 @@ type transferQueue struct {
 	jobs    []*transferJob
 	running int
 	nextID  int64
+	place   listPlace // of the Transfers tab's list
 
 	popover downloadsPopover // the file panel's Downloads popover (downloads.go)
 	shown   taskbarState     // what the app's icon shows of them
@@ -472,8 +473,9 @@ func (a *App) transferPanel() {
 		ui.Show(a.live(func() bool { return len(q.jobs) == 0 }), func() {
 			widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(12))
 		})
-		ui.List(a.live(func() []*transferJob { return slices.Clone(q.jobs) }), func(t *transferJob) int64 { return t.id }, func(t *transferJob, _ ui.ListRow) { a.transferRow(t) }).
-			Style(style.Grow(1))
+		l := ui.List(a.live(func() []*transferJob { return slices.Clone(q.jobs) }), func(t *transferJob) int64 { return t.id }, func(t *transferJob, _ ui.ListRow) { a.transferRow(t) })
+		l.Style(style.Grow(1))
+		keepList(&q.place, l)
 	})
 }
 

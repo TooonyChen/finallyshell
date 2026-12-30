@@ -158,9 +158,10 @@ type mainWin struct {
 	active   int
 	// sessList is the session list as made, for the keyboard focus:
 	// nil until the left panel shows it.
-	sessList *ui.ListElement[*Session, *Session]
-	listDrop *listDrop  // the row dragged over that list (sessiondrag.go)
-	start    startState // the start page shown while no row is selected
+	sessList  *ui.ListElement[*Session, *Session]
+	sessPlace listPlace
+	listDrop  *listDrop  // the row dragged over that list (sessiondrag.go)
+	start     startState // the start page shown while no row is selected
 
 	rename renameState // the session row being renamed (rename.go)
 	// notices are toasts asked for outside the window's views, as by a

@@ -1,11 +1,11 @@
 package app
 
 import (
-	"fmt"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -397,8 +397,12 @@ func TestNetworkLocations(t *testing.T) {
 	tt.Frame()
 	saveShot(t, tt, "dbg-resized.png")
 	println("OW", len(tt.OwnedWrites()), len(tt.Untracked()), len(tt.StaticEffects()), len(tt.Remakes()))
-	for _, r := range tt.Untracked() { println(fmt.Sprint(r)) }
-	for _, r := range tt.OwnedWrites() { println(fmt.Sprint(r)) }
+	for _, r := range tt.Untracked() {
+		println(fmt.Sprint(r))
+	}
+	for _, r := range tt.OwnedWrites() {
+		println(fmt.Sprint(r))
+	}
 	a.setLanguage("zh-Hans")
 	a.changed()
 	tt.Frame()

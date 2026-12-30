@@ -81,6 +81,7 @@ type managerState struct {
 	// notice says how the last import went, until the manager closes.
 	notice func() string
 	over   *ui.Signal[managerItem] // the row a drag is over
+	place  listPlace
 }
 
 // newManagerState is the state of a tree of the saved hosts in the
@@ -644,6 +645,7 @@ func (a *App) managerTable() {
 		CellMenu(func(menu *ui.Menu, l treeLine[managerItem], _ int) { a.managerItemMenu(m, menu, l.it) }).
 		Style(style.Grow(1), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(4))
 	a.treeList(m, table.Rows)
+	keepTable(&m.place, table)
 	table.OnKey(func(k ui.KeyEvent) bool {
 		return m.tree.treeKey(k, m.cursor.Peek(), func(it managerItem) {
 			m.cursor.Set(it)

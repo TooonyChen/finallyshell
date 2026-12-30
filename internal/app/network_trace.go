@@ -28,7 +28,8 @@ type traceRun struct {
 	gen     int
 	cancel  context.CancelFunc
 
-	row int // the place of the hop chosen, -1 for none
+	row   int // the place of the hop chosen, -1 for none
+	place listPlace
 }
 
 func (t *traceRun) stop() {
@@ -229,7 +230,7 @@ func (a *App) traceHops(s *Session, tr *traceRun) {
 	// The rows are the hops' places, from 1, as 0 is none.
 	hop := func(i int) monitor.TraceHop { return at(tr.r.Hops, i-1) }
 	row := a.bind(func() int { return tr.row + 1 }, func(i int) { tr.row = i - 1 })
-	ui.Table(a.live(func() []int {
+	t := ui.Table(a.live(func() []int {
 		rows := places(len(tr.r.Hops))
 		for i := range rows {
 			rows[i]++
@@ -272,6 +273,7 @@ func (a *App) traceHops(s *Session, tr *traceRun) {
 			a.traceMenuItem(m, s, ip)
 		}).
 		Label(tr.target).Style(style.Grow(1))
+	keepTable(&tr.place, t)
 }
 
 // nextTraceMissing says that NextTrace is not on the server, with the

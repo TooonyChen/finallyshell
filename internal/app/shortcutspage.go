@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"runtime"
 
 	"finallyshell/internal/config"
@@ -17,6 +18,8 @@ type shortcutsPage struct {
 	// capturing shows the dialog for the action of capture.
 	capturing bool
 	capture   keyCapture
+	// row is the action chosen in the table.
+	row shortcutID
 }
 
 // keyCapture is what the dialog took: the key pressed last, for the
@@ -47,7 +50,7 @@ func (a *App) shortcutsPageView() {
 		{Title: locales.ShortcutColKey(), ID: "key", Width: 130},
 		{Title: locales.ShortcutColDefault(), ID: "default", Width: 130},
 	}
-	chosen := ui.NewSignal(shortcutActions[0].id)
+	chosen := a.bind(func() shortcutID { return cmp.Or(a.shortcutsUI.row, shortcutActions[0].id) }, func(id shortcutID) { a.shortcutsUI.row = id })
 	custom := func(id shortcutID) bool { return *actionOf(id).field(&a.settings.Shortcuts) != "" }
 	ids := make([]shortcutID, len(shortcutActions))
 	for i := range shortcutActions {
