@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,12 +21,18 @@ const (
 
 // splitLimits are the smallest sizes, in DIPs, a divider's drag leaves to
 // the pane before it (first) and the one after it (second). MyGo's own
-// limit, Space(10), is 30 DIPs with this app's theme: too little for a
-// sidebar or a terminal to show anything.
+// limit is 40 DIPs: too little for a sidebar or a terminal to show
+// anything.
 type splitLimits struct {
 	first, second float32
 	vertical      bool // the panes are stacked, the size their height
 	percent       bool // the size is first's percentage of the room
+}
+
+// swapped is l with the panes the other way round.
+func (l splitLimits) swapped() splitLimits {
+	l.first, l.second = l.second, l.first
+	return l
 }
 
 var (
@@ -91,86 +98,77 @@ func (a *App) restoreLayout() {
 	}
 }
 
-// splitMoved keeps the panes of split at least l's sizes when the user
-// moved its divider, and saves the sizes once it rests. Only a move is
-// clamped: a window too small for the size the user chose leaves it to
-// MyGo, which gives the size back when there is room again.
-func (a *App) splitMoved(c *ui.Context, split ui.Element, size *float32, l splitLimits) {
-	if !clampSplit(split, size, l) {
-		return
-	}
-	a.layoutDirty, a.layoutAt = true, c.Now()
-	c.After(layoutSaveDelay)
+// divider is a divider between two panes, first and second, side by side
+// or stacked as its limits say. The size it changes is one of the app's,
+// which shown reads and set writes.
+type splitDivider struct {
+	shown func() float32
+	set   func(v float32)
+	// reset is the size a double click puts back.
+	reset  float32
+	limits func() splitLimits
+	// end has the size be the second pane's, kept from the end edge: more
+	// room goes to the first.
+	end bool
+	// kept leaves the size to its owner, as a pane's: it is not saved
+	// with the layout.
+	kept bool
 }
 
-// clampSplit keeps the panes of split at least l's sizes when the user
-// moved its divider, and reports the move.
-func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
-	if !split.Changed() {
-		return false
-	}
-	b := split.Bounds()
-	room := b.W - 1 // less the divider's line
-	if l.vertical {
-		room = b.H - 1
-	}
-	if room > 0 {
-		v := *size
-		if l.percent {
-			v = v / 100 * room
+// split lays out first and second with the divider d between them. The
+// panes keep their least sizes as it moves; a window too small for the
+// size the user chose shows less, and gives it back when there is room
+// again. The size is saved once the divider rests.
+func (a *App) split(d splitDivider, first, second func()) *ui.SplitElement {
+	size := a.bind(d.shown, func(v float32) {
+		d.set(v)
+		if !d.kept {
+			a.layoutMoved()
 		}
-		// With no room for both, the first pane keeps its size.
-		// A size within the limits stays as it is, not converted back
-		// and forth: a double click saves the default itself.
-		if clamped := max(min(v, room-l.second), l.first); clamped != v {
-			if l.percent {
-				clamped = clamped * 100 / room
-			}
-			*size = clamped
-		}
-	}
-	return true
-}
-
-// endSplit lays out start and end side by side, end at the end, with a
-// divider between them that sizes end: its width, *size, is kept from
-// the end edge, so that more room goes to start. It returns the row
-// that holds them, to size.
-//
-// ui.Split sizes its first pane, so the split is laid out in the other
-// direction, where its first pane is the end one, and the panes are put
-// back in the window's own direction.
-func (a *App) endSplit(c *ui.Context, size *float32, reset float32, l splitLimits, start, end func()) ui.Element {
-	dir := c.Direction()
-	flipped := ui.RightToLeft
-	if dir == ui.RightToLeft {
-		flipped = ui.LeftToRight
-	}
-	pane := func(build func()) func() {
-		return func() { ui.Column(c).Direction(dir).Fill().Children(build) }
-	}
-	return ui.Row(c).Direction(flipped).Children(func() {
-		split := ui.Split(c, size, pane(end), pane(start)).SplitReset(reset).Fill()
-		a.splitMoved(c, split, size, l)
 	})
+	// The kind of split the limits are of stays; the Watch below follows
+	// the rest.
+	l := ui.Untrack(d.limits)
+	var sp *ui.SplitElement
+	switch {
+	case l.vertical && l.percent:
+		sp = ui.SplitVerticalPercent(size, first, second)
+	case l.vertical:
+		sp = ui.SplitVertical(size, first, second)
+	case l.percent:
+		sp = ui.SplitPercent(size, first, second)
+	default:
+		sp = ui.Split(size, first, second)
+	}
+	if d.end {
+		sp.Second()
+	}
+	ui.Watch(a.live(d.limits), func(l, _ splitLimits) {
+		sp.Limits(ui.SplitLimits{FirstMin: l.first, SecondMin: l.second})
+	})
+	sp.Reset(d.reset).Style(style.Width(style.Fill), style.Height(style.Fill))
+	return sp
 }
 
-// saveLayoutAtRest saves the pane sizes once the dividers stopped moving,
-// asking for the frame that does while they wait: a frame asks only for
-// the next one it needs.
-func (a *App) saveLayoutAtRest(c *ui.Context) {
-	if !a.layoutDirty {
-		return
+// layoutMoved has the pane sizes saved once they rest.
+func (a *App) layoutMoved() {
+	a.layoutDirty = true
+	if a.layoutTimer != nil {
+		a.layoutTimer()
 	}
-	if wait := layoutSaveDelay - c.Now().Sub(a.layoutAt); wait > 0 {
-		c.After(wait)
-		return
-	}
-	a.saveLayout()
+	a.layoutTimer = ui.Current().After(layoutSaveDelay, a.on(func() {
+		if a.layoutDirty {
+			a.saveLayout()
+		}
+	}))
 }
 
 func (a *App) saveLayout() {
 	a.layoutDirty = false
+	if a.layoutTimer != nil {
+		a.layoutTimer()
+		a.layoutTimer = nil
+	}
 	a.settings.SidebarWidth = a.sideWidth
 	a.settings.MonitorPercent = a.monitorPct
 	a.settings.TerminalPercent = a.terminalPct

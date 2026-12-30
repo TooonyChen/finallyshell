@@ -22,7 +22,7 @@ import (
 func TestFileSortAuditValueBoundaries(t *testing.T) {
 	for _, column := range []string{"size", "modified", "perms"} {
 		t.Run(column, func(t *testing.T) {
-			f := fileState{row: -1, entries: []remotefs.Entry{
+			f := fileState{chosen: ui.NewSet[string](), row: -1, entries: []remotefs.Entry{
 				{Name: "z", Size: math.MaxInt64, ModTime: time.Unix(60, 1), Mode: 0o777},
 				{Name: "a", Size: 0, ModTime: time.Unix(60, 0), Mode: 0},
 				{Name: "A", Size: 0, ModTime: time.Unix(60, 0), Mode: 0},
@@ -56,7 +56,7 @@ func TestFileSortAuditAllocationGrowth(t *testing.T) {
 		entries[i].Name = fmt.Sprintf("BACKUP-%08d-WEB-APPLICATION-LOG.txt", i*7919%len(entries))
 	}
 	allocs := testing.AllocsPerRun(1, func() {
-		f := fileState{row: -1, entries: slices.Clone(entries)}
+		f := fileState{chosen: ui.NewSet[string](), row: -1, entries: slices.Clone(entries)}
 		f.sort.Column = "name"
 		f.sortEntries()
 	})
@@ -82,7 +82,7 @@ func TestFileSortAuditPermutations(t *testing.T) {
 		}
 		for _, tc := range fileSortCases {
 			for _, descending := range []bool{false, true} {
-				f := fileState{row: -1, entries: slices.Clone(entries)}
+				f := fileState{chosen: ui.NewSet[string](), row: -1, entries: slices.Clone(entries)}
 				f.sort.Column, f.sort.Descending = tc.column, descending
 				f.sortEntries()
 				want := tc.asc
@@ -108,7 +108,7 @@ func TestFileSortAuditRefreshShiftAnchor(t *testing.T) {
 	if err := f.tt.Click(locales.ColSize()); err != nil {
 		t.Fatal(err)
 	}
-	f.tt.ClickAt(rowCenter(t, f.tt, "app.yaml"))
+	f.tt.ClickAt(pt(rowCenter(t, f.tt, "app.yaml")))
 	before := f.s.files.row
 	if err := os.WriteFile(filepath.Join(f.dir, "app.yaml"), bytes.Repeat([]byte("x"), 200_000), 0o640); err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestFileSortAuditRefreshShiftAnchor(t *testing.T) {
 	if f.s.files.cursorName() != "app.yaml" || f.s.files.row == before {
 		t.Fatal("refresh lost the anchor's file or did not move its row")
 	}
-	if err := f.tt.ClickWith(ui.Shift, "a.out"); err != nil {
+	if err := clickWith(f.tt, ui.Shift, "a.out"); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.s.files.chosenNames(); !slices.Equal(got, []string{"a.out", "big.log", "app.yaml"}) {
@@ -133,7 +133,7 @@ func TestFileSortAuditRemovedCursor(t *testing.T) {
 	if err := f.tt.Click(locales.ColSize()); err != nil {
 		t.Fatal(err)
 	}
-	f.tt.ClickAt(rowCenter(t, f.tt, "app.yaml"))
+	f.tt.ClickAt(pt(rowCenter(t, f.tt, "app.yaml")))
 	if err := os.Remove(filepath.Join(f.dir, "app.yaml")); err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +142,7 @@ func TestFileSortAuditRemovedCursor(t *testing.T) {
 	if f.s.files.row != -1 || len(f.s.files.chosenNames()) != 0 {
 		t.Fatalf("removed file kept a visible cursor or choice: row %d, chosen %q", f.s.files.row, f.s.files.chosenNames())
 	}
+	f.a.changed()
 	f.tt.Key(0, ui.KeyEnter)
 	f.tt.Frame()
 	if len(f.a.fe.tabs) != 0 {
@@ -171,6 +172,7 @@ func TestFileSortAuditRenameBeyondViewport(t *testing.T) {
 		t.Fatal("rename dialog did not open")
 	}
 	f.a.fileDlg.name = "zz-renamed.yaml"
+	f.a.changed()
 	if err := f.tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +184,7 @@ func TestFileSortAuditRenameBeyondViewport(t *testing.T) {
 	if _, ok := f.tt.Find("zz-renamed.yaml"); !ok {
 		t.Fatal("renamed row was not scrolled into the visible viewport")
 	}
-	f.tt.ClickAt(rowCenter(t, f.tt, "zz-renamed.yaml"))
+	f.tt.ClickAt(pt(rowCenter(t, f.tt, "zz-renamed.yaml")))
 	f.tt.Key(0, ui.KeyF2)
 	f.tt.Frame()
 	if f.a.fileDlg == nil || f.a.fileDlg.old != "zz-renamed.yaml" {
@@ -195,23 +197,23 @@ func TestFileSortAuditReorderedHeader(t *testing.T) {
 	s := fileSortSession(a)
 	a.active = 0
 	p.SetLocale("en")
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
-	tt.ClickAt(rowCenter(t, tt, "alpha.log"))
+	tt.ClickAt(pt(rowCenter(t, tt, "alpha.log")))
 	box, ok := tt.Find(locales.ColSize())
 	if !ok {
 		t.Fatal("size header not found")
 	}
 	x, y := box.X+box.W/2, box.Y+box.H/2
-	tt.Press(x, y)
+	tt.Press(pt(x, y), 0)
 	for _, dx := range []float32{5, 30, 70, 100} {
-		tt.Move(x+dx, y)
+		tt.MoveTo(pt(x+dx, y))
 	}
-	tt.Release(x+100, y)
+	tt.Release(pt(x+100, y))
 	tt.Frame()
-	if !slices.Equal(s.files.table.Columns.Order, []string{"name", "type", "size", "modified", "perms", "owner"}) || s.files.sort.Column != "name" || s.files.sort.Descending {
-		t.Fatalf("drag changed sort or did not move column: %+v, %q", s.files.sort, s.files.table.Columns.Order)
+	if !slices.Equal(s.files.columns.Peek().Order, []string{"name", "type", "size", "modified", "perms", "owner"}) || s.files.sort.Column != "name" || s.files.sort.Descending {
+		t.Fatalf("drag changed sort or did not move column: %+v, %q", s.files.sort, s.files.columns.Peek().Order)
 	}
 	if err := tt.Click(locales.ColSize()); err != nil {
 		t.Fatal(err)
@@ -237,7 +239,7 @@ func BenchmarkFileSortAuditLargeDirectory(b *testing.B) {
 				b.ResetTimer()
 				for range b.N {
 					b.StopTimer()
-					f := fileState{row: -1, entries: slices.Clone(entries)}
+					f := fileState{chosen: ui.NewSet[string](), row: -1, entries: slices.Clone(entries)}
 					f.sort.Column = column
 					b.StartTimer()
 					f.sortEntries()

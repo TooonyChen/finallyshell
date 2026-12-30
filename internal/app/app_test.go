@@ -49,7 +49,12 @@ type fakePlatform struct {
 func newFakePlatform(t *testing.T) *fakePlatform {
 	p := &fakePlatform{posts: make(chan func(), 1024), downloads: t.TempDir(), fakeSecrets: newFakeSecrets()}
 	i18n.SetLocaleFunc(func() string { return p.locale })
-	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	t.Cleanup(func() {
+		i18n.SetLocaleFunc(nil)
+		// A tester's language is the whole program's until the next one is
+		// made: leave the next test none.
+		ui.NewTester(func() {}, 1, 1).Close()
+	})
 	return p
 }
 
@@ -171,13 +176,15 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 	done := make(chan struct{})
 	defer close(done)
-	if term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}); err == nil {
+	opts := terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}
+	appKeys(a, s, &opts)
+	if term, err := terminal.New(opts); err == nil {
 		defer term.Close()
 		s.setTerm(term)
 		term.Feed([]byte("[root@web-1 ~]# ls\r\n\x1b[1;34mlogs\x1b[0m  \x1b[1;32mdeploy.sh\x1b[0m  中文文件名.txt\r\n[root@web-1 ~]# "))
 	}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"Sessions (3)", "web-1", "db-1", "IP 45.56.78.90", "Up 410 days", "java", "libacl.so.1", "Name", "Files", "Transfers"} {
@@ -188,6 +195,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	saveShot(t, tt, "en.png")
 
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	if a.settings.Language != "zh-Hans" || config.LoadSettings().Language != "zh-Hans" {
 		t.Errorf("language not kept: %+v", config.LoadSettings())
@@ -200,6 +208,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	saveShot(t, tt, "zh.png")
 
 	a.active = 2
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("重新连接") || !tt.HasText(describeError(io.ErrUnexpectedEOF)) {
 		t.Errorf("no reconnect banner; texts %q", tt.Texts())
@@ -208,7 +217,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 func TestConnectionManager(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	managerKey := a.shortcut(scManager)
 	tt.Key(managerKey.Mods, managerKey.Key) // with no hosts, on a new one
@@ -271,9 +280,10 @@ func TestDropUploadAndDownload(t *testing.T) {
 	s.files = fileState{}
 	s.files.init()
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openDir(s, remote)
+	a.changed()
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
 
 	// Drop a file and a folder from the desktop onto the file table.
@@ -285,7 +295,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	if !ok {
 		t.Fatal("no table header")
 	}
-	if !tt.DropFiles(box.X+40, box.Y+120, report, filepath.Join(local, "photos")) {
+	if !tt.DropFiles(pt(box.X+40, box.Y+120), report, filepath.Join(local, "photos")) {
 		t.Fatal("the table took no files")
 	}
 	p.until(t, "the uploads", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.active() == 0 })
@@ -303,7 +313,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	p.until(t, "the refreshed listing", func() bool { return len(s.files.entries) == 2 })
 
 	// Dropping it again asks before replacing.
-	tt.DropFiles(box.X+40, box.Y+120, report)
+	tt.DropFiles(pt(box.X+40, box.Y+120), report)
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Frame()
 	if !tt.HasText(locales.NameConflictTitle(1, s.files.cwd)) {
@@ -316,6 +326,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 
 	// Download both into the downloads folder.
 	a.download(s, []string{"photos", "report.txt"}, "")
+	a.changed()
 	p.until(t, "the downloads", func() bool { return len(a.transfers.jobs) == 5 && a.transfers.active() == 0 })
 	if data, _ := os.ReadFile(filepath.Join(p.downloads, "report.txt")); string(data) != "quarterly numbers" {
 		t.Errorf("downloaded %q", data)
@@ -325,6 +336,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	}
 
 	a.bottomTab = 1
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.TransferDone()) || !tt.HasText("report.txt") {
 		t.Errorf("transfers not listed; texts %q", tt.Texts())
@@ -349,6 +361,7 @@ func TestUploadFromDialog(t *testing.T) {
 	os.WriteFile(f, []byte("# notes"), 0o644)
 	p.opened = []string{f}
 	a.pickAndUpload(s, remote, false)
+	a.changed()
 	p.until(t, "the upload", func() bool { return len(a.transfers.jobs) == 1 && a.transfers.active() == 0 })
 	if data, _ := os.ReadFile(filepath.Join(remote, "notes.md")); string(data) != "# notes" {
 		t.Errorf("uploaded %q", data)

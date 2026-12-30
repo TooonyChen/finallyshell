@@ -16,6 +16,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
@@ -75,9 +76,7 @@ type netState struct {
 	err    error
 
 	filter string
-	table  ui.ListState
 	sort   ui.SortOrder
-	row    int
 	key    string // the row chosen, which a refresh keeps
 
 	view    []monitor.NetGroup
@@ -87,6 +86,8 @@ type netState struct {
 
 	tabs []*netTab
 	tab  int
+
+	place listPlace
 }
 
 // netTab is a tab below the table: a row's connections, or a trace.
@@ -95,16 +96,21 @@ type netTab struct {
 	title string
 	trace *traceRun // for a trace
 
-	table ui.ListState
-	sort  ui.SortOrder
-	row   int
-	sel   netip.AddrPort // the connection chosen
+	sort ui.SortOrder
+	sel  connKey // the connection chosen
 
 	view    []monitor.Socket
 	viewOf  []monitor.Socket
 	viewBy  ui.SortOrder
 	viewLoc bool
+
+	place listPlace
 }
+
+// connKey tells a connection from the others of its row.
+type connKey struct{ local, remote netip.AddrPort }
+
+func keyOf(x monitor.Socket) connKey { return connKey{x.Local, x.Remote} }
 
 // label names the tab: the row's title, or the trace's target.
 func (t *netTab) label() string {
@@ -118,7 +124,7 @@ func (t *netTab) label() string {
 func (a *App) pollNetwork(s *Session) {
 	ns := &s.net
 	api := a.netAPI()
-	polling := a.keepPolling(&ns.poll, s, netRefresh, func() pollRead {
+	a.keepPolling(&ns.poll, s, netRefresh, func() pollRead {
 		var lister monitor.NetLister
 		return func(ctx context.Context, client *ssh.Client) func() {
 			snap, err := api.list(ctx, client, &lister)
@@ -130,10 +136,13 @@ func (a *App) pollNetwork(s *Session) {
 				}
 			}
 		}
+	}, nil)
+	a.follow(func() {
+		if s.status == statusConnecting && ns.loaded {
+			ns.loaded = false
+			a.changed()
+		}
 	})
-	if !polling && s.status == statusConnecting {
-		ns.loaded = false
-	}
 }
 
 // noteIPv6 notes an IPv6 address to locate, for the question about the
@@ -155,17 +164,17 @@ func (a *App) noteIPv6(snap monitor.NetSnapshot) {
 // netColumns are the table's columns; their IDs are the sort's.
 func netColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "pid", Title: locales.ColPID(), Width: 70, Align: ui.End, Sortable: true},
+		{ID: "pid", Title: locales.ColPID(), Width: 70, Align: style.End, Sortable: true},
 		{ID: "name", Title: locales.ColProcName(), Width: 130, Sortable: true},
 		{ID: "listen", Title: locales.ColNetListen(), Width: 130, Sortable: true},
-		{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: ui.End, Sortable: true},
+		{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: style.End, Sortable: true},
 		{ID: "proto", Title: locales.ColNetProto(), Width: 70, Sortable: true},
-		{ID: "ips", Title: locales.ColNetRemoteIPs(), Width: 84, Align: ui.End, Sortable: true},
-		{ID: "conns", Title: locales.ColNetConns(), Width: 96, Align: ui.End, Sortable: true},
-		{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: ui.End, Sortable: true},
-		{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: ui.End, Sortable: true},
-		{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: ui.End, Sortable: true},
-		{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: ui.End, Sortable: true},
+		{ID: "ips", Title: locales.ColNetRemoteIPs(), Width: 84, Align: style.End, Sortable: true},
+		{ID: "conns", Title: locales.ColNetConns(), Width: 96, Align: style.End, Sortable: true},
+		{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: style.End, Sortable: true},
+		{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: style.End, Sortable: true},
+		{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: style.End, Sortable: true},
+		{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: style.End, Sortable: true},
 	}
 }
 
@@ -266,133 +275,162 @@ func (ns *netState) group(key string) (monitor.NetGroup, bool) {
 
 // networkPanel is the "Network" tab: the active session's listening
 // sockets and processes with connections, and the tabs opened below.
-func (a *App) networkPanel(c *ui.Context) {
+func (a *App) networkPanel() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return
 	}
 	if s.isLocal() {
-		localUnavailable(c)
+		localUnavailable()
 		return
 	}
 	a.pollNetwork(s)
-	a.geoTick()
+	a.follow(a.geoTick)
 	ns := &s.net
-	ui.Column(c.Key(s.ID)).Grow(1).MinHeight(0).Children(func() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.Show(a.live(func() bool { return s.status != statusConnected }), func() { a.statusBanner(s) })
+		a.netToolbar(s)
+		a.geoBar()
+		// As processPanel's: the list has all the room without tabs.
+		opened := a.live(func() bool { return len(ns.tabs) > 0 })
+		a.split(splitDivider{
+			shown:  func() float32 { return 100 - a.network.listPct },
+			set:    func(v float32) { a.network.listPct = 100 - v },
+			reset:  100 - defaultNetListPct,
+			limits: func() splitLimits { return netListLimits },
+			end:    true,
+		}, func() { a.netList(s) }, func() {
+			ui.Show(opened, func() { a.netTabs(s) })
+		}).Collapsed(func() bool { return !opened() }).Style(style.Grow(1))
+	})
+}
+
+func (a *App) netToolbar(s *Session) {
+	ns := &s.net
+	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.SearchField(a.bound(&ns.filter)).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
+		type note struct {
+			text                             string
+			failed, reading, count, needRoot bool
+		}
+		ui.DynamicOn(a.live(func() note {
+			switch {
+			case !execAllowed(s.Host):
+				return note{text: locales.MonitorOff()}
+			case errors.Is(ns.err, monitor.ErrNotLinux):
+				return note{text: locales.ProcOnlyLinux()}
+			case ns.err != nil:
+				return note{text: locales.NetListFailed(describeProcError(ns.err)), failed: true}
+			case s.status == statusConnected && !ns.loaded:
+				return note{text: locales.ProcReading(), reading: true}
+			case ns.loaded:
+				n, shown := len(ns.snap.Groups), len(ns.shown())
+				text := locales.NetCount(n)
+				if shown != n {
+					text = locales.NetCountFiltered(shown, n)
+				}
+				return note{text: text, count: true, needRoot: ns.snap.Unknown > 0 && !ns.snap.Root}
+			}
+			return note{}
+		}), func(n note) {
+			switch {
+			case n.text == "":
+			case n.failed:
+				ui.Text(n.text).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(n.text)
+			case n.reading:
+				ui.Spinner().Label(n.text)
+				widgets.Muted(n.text)
+			case n.count:
+				widgets.Muted(n.text).Style(style.SingleLine(true))
+				if n.needRoot {
+					widgets.Muted(func() string { return "· " + locales.NetNeedsRoot() }).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				}
+			default:
+				widgets.Muted(n.text)
+			}
+		})
+		ui.Spacer()
+		ui.Show(a.live(func() bool { return execAllowed(s.Host) }), func() {
+			widgets.IconButton("route", locales.TraceRouteTo()).OnClick(a.on(func() {
+				if canTrace(s) {
+					a.openTraceDialog(s, "")
+				}
+			}))
+		})
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() { ns.poll.pollNow() })
+	})
+}
+
+// netLine is a row of the table as it shows, made anew only when a read
+// changes it.
+type netLine struct {
+	key, title string
+	cells      [11]string // by the columns of netColumns
+}
+
+func netLineOf(g monitor.NetGroup) netLine {
+	listen, port := "-", "-"
+	if g.Listen {
+		listen, port = g.Local.Addr().String(), strconv.Itoa(int(g.Local.Port()))
+	}
+	return netLine{g.Key(), g.Title(), [...]string{
+		netPID(g.PID),
+		orDash(g.Name),
+		listen,
+		port,
+		netProto(g.Proto),
+		netCount(g, g.RemoteIPs),
+		netCount(g, len(g.Conns)),
+		netRate(g.HasBytes, g.SendRate),
+		netRate(g.HasBytes, g.RecvRate),
+		netBytes(g.HasBytes, g.Sent),
+		netBytes(g.HasBytes, g.Received),
+	}}
+}
+
+func (a *App) netList(s *Session) {
+	ns := &s.net
+	lines := a.live(func() []netLine {
+		if errors.Is(ns.err, monitor.ErrNotLinux) {
+			return nil
+		}
+		view := ns.shown()
+		out := make([]netLine, len(view))
+		for i, g := range view {
+			out[i] = netLineOf(g)
+		}
+		return out
+	})
+	t := ui.Table(lines, func(l netLine) string { return l.key }, netColumns(), func(l netLine, col int) {
+		ui.Text(l.cells[col]).Style(style.SingleLine(true))
+	}).RowHeight(0).Select(a.bound(&ns.key)).Sort(a.bound(&ns.sort)).
+		RowLabel(func(l netLine) string { return l.title }).
+		CellMenu(func(m *ui.Menu, l netLine, _ int) {
+			if g, ok := ns.group(l.key); ok {
+				ns.key = l.key
+				a.changed()
+				a.netMenu(m, s, g)
+			}
+		}).
+		OnActivate(a.onWith(func(l netLine) {
+			if g, ok := ns.group(l.key); ok {
+				a.openNetTab(s, g)
+			}
+		})).
+		Label(locales.TabNetwork()).Style(style.Grow(1), style.Opacity(a.lastRead(s)))
+	t.Rows.KeepOffset(true)
+	keepTable(&ns.place, t)
+}
+
+// lastRead is the opacity of what was read from s: fainter once the
+// connection ended, as it is from before that.
+func (a *App) lastRead(s *Session) func() float32 {
+	return a.live(func() float32 {
 		if s.status != statusConnected {
-			a.statusBanner(c, s)
+			return 0.5
 		}
-		a.netToolbar(c, s)
-		a.geoBar(c)
-		if len(ns.tabs) == 0 {
-			a.netList(c, s)
-			return
-		}
-		split := ui.SplitVerticalPercent(c, &a.network.listPct, func() { a.netList(c, s) }, func() { a.netTabs(c, s) }).
-			SplitReset(defaultNetListPct).Grow(1)
-		a.splitMoved(c, split, &a.network.listPct, netListLimits)
+		return 1
 	})
-}
-
-func (a *App) netToolbar(c *ui.Context, s *Session) {
-	ns := &s.net
-	ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.SearchField(c, &ns.filter).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Width(320).Shrink(1).MinWidth(120)
-		switch {
-		case !execAllowed(s.Host):
-			widgets.Muted(c, locales.MonitorOff())
-		case errors.Is(ns.err, monitor.ErrNotLinux):
-			widgets.Muted(c, locales.ProcOnlyLinux())
-		case ns.err != nil:
-			msg := locales.NetListFailed(describeProcError(ns.err))
-			ui.Text(c, msg).TextColor(theme.Danger).SingleLine().Shrink(1).MinWidth(0).Tooltip(msg)
-		case s.status == statusConnected && !ns.loaded:
-			ui.Spinner(c).Label(locales.ProcReading())
-			widgets.Muted(c, locales.ProcReading())
-		case ns.loaded:
-			n, shown := len(ns.snap.Groups), len(ns.shown())
-			text := locales.NetCount(n)
-			if shown != n {
-				text = locales.NetCountFiltered(shown, n)
-			}
-			widgets.Muted(c, text).SingleLine()
-			if ns.snap.Unknown > 0 && !ns.snap.Root {
-				widgets.Muted(c, "· "+locales.NetNeedsRoot()).SingleLine().Shrink(1).MinWidth(0)
-			}
-		}
-		ui.Spacer(c)
-		if execAllowed(s.Host) && widgets.IconButton(c, "route", locales.TraceRouteTo()).Clicked() && canTrace(s) {
-			a.openTraceDialog(s, "")
-		}
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
-			ns.poll.pollNow()
-		}
-	})
-}
-
-func (a *App) netList(c *ui.Context, s *Session) {
-	ns := &s.net
-	view := ns.shown()
-	if errors.Is(ns.err, monitor.ErrNotLinux) {
-		view = nil
-	}
-	ns.row = slices.IndexFunc(view, func(g monitor.NetGroup) bool { return g.Key() == ns.key })
-	ns.table.Selected = &ns.row
-	ns.table.Sort = &ns.sort
-	ns.table.KeepOffset = true
-	ns.table.Key = func(i int) any { return view[i].Key() }
-	ns.table.Label = func(i int) string { return view[i].Title() }
-	ns.table.CellMenu = func(m *ui.Menu, row, col int) {
-		if row >= 0 && row < len(view) {
-			ns.key = view[row].Key()
-			a.netMenu(c, m, s, view[row])
-		}
-	}
-	connected := s.status == statusConnected
-	t := ui.Table(c, &ns.table, netColumns(), len(view), func(row, col int) {
-		g := view[row]
-		text := ""
-		switch col {
-		case 0:
-			text = netPID(g.PID)
-		case 1:
-			text = orDash(g.Name)
-		case 2:
-			text = "-"
-			if g.Listen {
-				text = g.Local.Addr().String()
-			}
-		case 3:
-			text = "-"
-			if g.Listen {
-				text = strconv.Itoa(int(g.Local.Port()))
-			}
-		case 4:
-			text = netProto(g.Proto)
-		case 5:
-			text = netCount(g, g.RemoteIPs)
-		case 6:
-			text = netCount(g, len(g.Conns))
-		case 7:
-			text = netRate(g.HasBytes, g.SendRate)
-		case 8:
-			text = netRate(g.HasBytes, g.RecvRate)
-		case 9:
-			text = netBytes(g.HasBytes, g.Sent)
-		case 10:
-			text = netBytes(g.HasBytes, g.Received)
-		}
-		ui.Text(c, text).SingleLine()
-	}).Grow(1).Label(locales.TabNetwork())
-	if !connected {
-		t.Opacity(0.5) // the last read, from before the connection ended
-	}
-	if ns.row >= 0 && ns.row < len(view) {
-		ns.key = view[ns.row].Key()
-	}
-	if t.Submitted() && ns.row >= 0 && ns.row < len(view) {
-		a.openNetTab(s, view[ns.row])
-	}
 }
 
 func netPID(pid int) string {
@@ -426,21 +464,18 @@ func netBytes(known bool, n uint64) string {
 }
 
 // netMenu is the context menu of a row of the table.
-func (a *App) netMenu(c *ui.Context, m *ui.Menu, s *Session, g monitor.NetGroup) {
-	if m.Item(locales.NetOpenConns()).Chosen() {
-		a.openNetTab(s, g)
+func (a *App) netMenu(m *ui.Menu, s *Session, g monitor.NetGroup) {
+	c := ui.Current()
+	m.Item(locales.NetOpenConns()).OnClick(a.on(func() { a.openNetTab(s, g) }))
+	m.Separator()
+	if g.PID != 0 {
+		m.Item(locales.ProcCopyPID()).OnClick(func() { c.WriteClipboard(strconv.Itoa(g.PID)) })
+	}
+	if g.Listen {
+		m.Item(locales.NetCopyAddress()).OnClick(func() { c.WriteClipboard(g.Local.String()) })
 	}
 	m.Separator()
-	if g.PID != 0 && m.Item(locales.ProcCopyPID()).Chosen() {
-		c.WriteClipboard(strconv.Itoa(g.PID))
-	}
-	if g.Listen && m.Item(locales.NetCopyAddress()).Chosen() {
-		c.WriteClipboard(g.Local.String())
-	}
-	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
-		s.net.poll.pollNow()
-	}
+	m.Item(locales.Refresh()).OnClick(func() { s.net.poll.pollNow() })
 }
 
 // openNetTab opens g's connections in a tab below the table, or chooses
@@ -452,7 +487,7 @@ func (a *App) openNetTab(s *Session, g monitor.NetGroup) {
 		ns.tab = i
 		return
 	}
-	ns.tabs = append(ns.tabs, &netTab{key: key, title: g.Title(), row: -1})
+	ns.tabs = append(ns.tabs, &netTab{key: key, title: g.Title()})
 	ns.tab = len(ns.tabs) - 1
 }
 
@@ -472,51 +507,24 @@ func (a *App) closeNetTab(s *Session, i int) {
 }
 
 // netTabs is the strip of the tabs opened, and the chosen one.
-func (a *App) netTabs(c *ui.Context, s *Session) {
+func (a *App) netTabs(s *Session) {
 	ns := &s.net
-	ns.tab = min(max(ns.tab, 0), len(ns.tabs)-1)
-	closed := -1
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Background(colors.sidebar).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).PaddingX(4).Shrink(0).Children(func() {
-			tabs := ui.TabsBase(c, &ns.tab, len(ns.tabs))
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
-				for i, t := range ns.tabs {
-					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.label()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
-					selected := i == ns.tab
-					if selected {
-						tab.Background(theme.Background)
-					}
-					hovered := tab.Hovered()
-					tab.Children(func() {
-						if selected {
-							ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(2).Background(theme.Accent)
-						}
-						name := ui.Text(c, t.label()).SingleLine().Shrink(1).MinWidth(0).FontSize(12.5)
-						if !selected {
-							name.TextColor(theme.TextMuted)
-						}
-						if procTabClose(c, hovered || selected) {
-							closed = i
-						}
-					})
-				}
-			})
-			if t := ns.tabs[ns.tab]; t.trace != nil {
-				a.traceTools(c, s, t)
+	a.detailTabs(&ns.tab, func() []*netTab { return ns.tabs }, (*netTab).label,
+		func(t *netTab) { a.closeNetTab(s, slices.Index(ns.tabs, t)) },
+		func(t *netTab) {
+			if t.trace != nil {
+				a.traceTools(s, t)
 			} else {
-				a.connTools(c, s, t)
+				a.connTools(s, t)
+			}
+		},
+		func(t *netTab) {
+			if t.trace != nil {
+				a.traceView(s, t)
+			} else {
+				a.connView(s, t)
 			}
 		})
-		if t := ns.tabs[ns.tab]; t.trace != nil {
-			a.traceView(c, s, t)
-		} else {
-			a.connView(c, s, t)
-		}
-	})
-	if closed >= 0 {
-		a.closeNetTab(s, closed)
-	}
 }
 
 // connColumns are the columns of a row's connections; the Location
@@ -528,12 +536,12 @@ func (a *App) connColumns() []ui.TableColumn {
 	}
 	return append(cols,
 		ui.TableColumn{ID: "ip", Title: locales.ColNetIP(), Width: 170, Sortable: true},
-		ui.TableColumn{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: ui.End, Sortable: true},
+		ui.TableColumn{ID: "port", Title: locales.ColNetPort(), Width: 64, Align: style.End, Sortable: true},
 		ui.TableColumn{ID: "state", Title: locales.ColNetState(), Width: 92, Sortable: true},
-		ui.TableColumn{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: ui.End, Sortable: true},
-		ui.TableColumn{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: ui.End, Sortable: true},
-		ui.TableColumn{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: ui.End, Sortable: true},
-		ui.TableColumn{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: ui.End, Sortable: true},
+		ui.TableColumn{ID: "uprate", Title: locales.ColNetUpRate(), Width: 92, Align: style.End, Sortable: true},
+		ui.TableColumn{ID: "downrate", Title: locales.ColNetDownRate(), Width: 92, Align: style.End, Sortable: true},
+		ui.TableColumn{ID: "up", Title: locales.ColNetUp(), Width: 92, Align: style.End, Sortable: true},
+		ui.TableColumn{ID: "down", Title: locales.ColNetDown(), Width: 92, Align: style.End, Sortable: true},
 	)
 }
 
@@ -587,85 +595,79 @@ func (a *App) conns(t *netTab, g monitor.NetGroup) []monitor.Socket {
 
 // connTools are the count of a row's connections, at the end of the tab
 // strip.
-func (a *App) connTools(c *ui.Context, s *Session, t *netTab) {
-	g, _ := s.net.group(t.key)
-	ui.Row(c.Key(t)).Gap(4).AlignItems(ui.Center).PaddingX(6).Shrink(0).Children(func() {
-		n := len(g.Conns)
-		text := locales.NetConnCount(n)
-		if n > netConnLimit {
-			text = locales.NetConnCountLimited(netConnLimit, n)
-		}
-		widgets.Muted(c, text).FontSize(12).SingleLine()
+func (a *App) connTools(s *Session, t *netTab) {
+	ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 6, 0, 6), style.NoShrink(true)).Children(func() {
+		widgets.Muted(a.live(func() string {
+			g, _ := s.net.group(t.key)
+			n := len(g.Conns)
+			if n > netConnLimit {
+				return locales.NetConnCountLimited(netConnLimit, n)
+			}
+			return locales.NetConnCount(n)
+		})).Style(style.FontSize(12), style.SingleLine(true))
 	})
 }
 
 // connView is the connections of a row: those to a listening socket, or
 // those a process opened.
-func (a *App) connView(c *ui.Context, s *Session, t *netTab) {
-	g, _ := s.net.group(t.key)
-	view := a.conns(t, g)
-	if len(view) > netConnLimit {
-		view = view[:netConnLimit]
-	}
-	cols := a.connColumns()
-	t.row = slices.IndexFunc(view, func(x monitor.Socket) bool { return x.Remote == t.sel })
-	t.table.Selected = &t.row
-	t.table.Sort = &t.sort
-	t.table.KeepOffset = true
-	t.table.Key = func(i int) any { return view[i].Local.String() + " " + view[i].Remote.String() }
-	t.table.Label = func(i int) string { return view[i].Remote.String() }
-	t.table.CellMenu = func(m *ui.Menu, row, col int) {
-		if row >= 0 && row < len(view) {
-			t.sel = view[row].Remote
-			a.connMenu(c, m, s, view[row])
-		}
-	}
-	tbl := ui.Table(c.Key(t), &t.table, cols, len(view), func(row, col int) {
-		x := view[row]
-		var text string
-		switch cols[col].ID {
-		case "loc":
-			text = orDash(a.placeOf(x.Remote.Addr(), true))
-		case "ip":
-			text = x.Remote.Addr().String()
-		case "port":
-			text = strconv.Itoa(int(x.Remote.Port()))
-		case "state":
-			text = x.State
-		case "uprate":
-			text = netRate(x.HasBytes, x.SendRate)
-		case "downrate":
-			text = netRate(x.HasBytes, x.RecvRate)
-		case "up":
-			text = netBytes(x.HasBytes, x.Sent)
-		case "down":
-			text = netBytes(x.HasBytes, x.Received)
-		}
-		ui.Text(c, text).SingleLine().Tooltip(text)
-	}).Grow(1).Label(t.title)
-	if s.status != statusConnected {
-		tbl.Opacity(0.5)
-	}
-	if t.row >= 0 && t.row < len(view) {
-		t.sel = view[t.row].Remote
-	}
+func (a *App) connView(s *Session, t *netTab) {
+	// Whether the location data is on decides the columns.
+	ui.DynamicOn(a.live(a.locationsShown), func(bool) {
+		cols := a.connColumns()
+		tbl := ui.Table(a.live(func() []monitor.Socket {
+			g, _ := s.net.group(t.key)
+			view := a.conns(t, g)
+			return view[:min(len(view), netConnLimit)]
+		}), keyOf, cols, func(x monitor.Socket, col int) {
+			var text string
+			switch cols[col].ID {
+			case "loc":
+				place := a.live(func() string { return orDash(a.placeOf(x.Remote.Addr(), true)) })
+				ui.Text(place).Style(style.SingleLine(true)).Tooltip(place)
+				return
+			case "ip":
+				text = x.Remote.Addr().String()
+			case "port":
+				text = strconv.Itoa(int(x.Remote.Port()))
+			case "state":
+				text = x.State
+			case "uprate":
+				text = netRate(x.HasBytes, x.SendRate)
+			case "downrate":
+				text = netRate(x.HasBytes, x.RecvRate)
+			case "up":
+				text = netBytes(x.HasBytes, x.Sent)
+			case "down":
+				text = netBytes(x.HasBytes, x.Received)
+			}
+			ui.Text(text).Style(style.SingleLine(true)).Tooltip(text)
+		}).RowHeight(0).Select(a.bound(&t.sel)).Sort(a.bound(&t.sort)).
+			RowLabel(func(x monitor.Socket) string { return x.Remote.String() }).
+			CellMenu(func(m *ui.Menu, x monitor.Socket, _ int) {
+				t.sel = keyOf(x)
+				a.changed()
+				a.connMenu(m, s, x)
+			}).
+			Label(t.title).Style(style.Grow(1), style.Opacity(a.lastRead(s)))
+		tbl.Rows.KeepOffset(true)
+		keepTable(&t.place, tbl)
+	})
 }
 
 // connMenu is the context menu of a connection.
-func (a *App) connMenu(c *ui.Context, m *ui.Menu, s *Session, x monitor.Socket) {
+func (a *App) connMenu(m *ui.Menu, s *Session, x monitor.Socket) {
+	c := ui.Current()
 	ip := x.Remote.Addr()
-	if m.Item(locales.NetCopyIP()).Chosen() {
+	m.Item(locales.NetCopyIP()).OnClick(func() {
 		c.WriteClipboard(ip.String())
-	}
-	if m.Item(locales.NetCopyAddress()).Chosen() {
+	})
+	m.Item(locales.NetCopyAddress()).OnClick(func() {
 		c.WriteClipboard(x.Remote.String())
-	}
+	})
 	m.Separator()
-	if m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).Chosen() && canTrace(s) {
-		a.startTrace(s, ip.String())
-	}
-	if a.settings.GeoOnline && a.locationsShown() && !geo.IsLAN(ip) && m.Item(locales.GeoLookUpOnline()).Chosen() {
-		a.lookUpOnline(ip)
+	a.traceMenuItem(m, s, ip.String())
+	if a.settings.GeoOnline && a.locationsShown() && !geo.IsLAN(ip) {
+		m.Item(locales.GeoLookUpOnline()).OnClick(a.on(func() { a.lookUpOnline(ip) }))
 	}
 }
 

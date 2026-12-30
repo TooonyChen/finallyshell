@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,12 +20,13 @@ func layoutPageApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, 
 	demoSession(a, "web-1", "45.56.78.90")
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
-	main := ui.NewTester(a.View, winW, winH)
+	main := newTester(t, a.View, winW, winH)
 	main.SetLocale(lang)
 	p.tt = main
 	main.Frame()
 	a.openLayoutPage()
 	opt := p.show(t, WindowOptions)
+	a.changed()
 	opt.Frame()
 	return a, p, main, opt
 }
@@ -58,15 +60,15 @@ func statusText(tt *ui.Tester) string {
 func dragBlock(t *testing.T, tt *ui.Tester, b block, s config.Slot, cancel bool, shot string) string {
 	t.Helper()
 	x0, y0 := center(groupRect(t, tt, blockName(b)))
-	tt.Press(x0, y0)
-	tt.Move(x0+3, y0+3)
-	tt.Move(x0+8, y0+8)
+	tt.Press(pt(x0, y0), 0)
+	tt.MoveTo(pt(x0+3, y0+3))
+	tt.MoveTo(pt(x0+8, y0+8))
 	tt.Frame()
 	tt.Frame()
 	x1, y1 := center(groupRect(t, tt, slotName(s)))
 	for k := 1; k <= 4; k++ {
 		f := float32(k) / 4
-		tt.Move(x0+(x1-x0)*f, y0+(y1-y0)*f)
+		tt.MoveTo(pt(x0+(x1-x0)*f, y0+(y1-y0)*f))
 	}
 	tt.Frame()
 	tt.Frame()
@@ -78,7 +80,7 @@ func dragBlock(t *testing.T, tt *ui.Tester, b block, s config.Slot, cancel bool,
 		tt.Key(0, ui.KeyEscape)
 		tt.Frame()
 	}
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	tt.Frame()
 	tt.Frame()
 	return said
@@ -222,8 +224,8 @@ func TestLayoutPage(t *testing.T) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		t.Run(lang, func(t *testing.T) {
 			a, _, _, opt := layoutPageApp(t, lang)
-			if a.optionsNav.Page != pageLayout {
-				t.Fatalf("page %q", a.optionsNav.Page)
+			if a.optionsNav.Page.Peek() != pageLayout {
+				t.Fatalf("page %q", a.optionsNav.Page.Peek())
 			}
 			for _, s := range []string{locales.LayoutHint(), locales.LayoutTerminal(), locales.LayoutFixed(), locales.LayoutPresetDefault(), locales.LayoutRestoreDefaults(), locales.LayoutLocalNote()} {
 				if !opt.HasText(s) {
@@ -248,6 +250,7 @@ func TestLayoutDragEveryArrangement(t *testing.T) {
 	a, _, main, opt := layoutPageApp(t, "en")
 	for _, want := range reachableArrangements() {
 		a.setLayout(defaultArrangement)
+		a.changed()
 		opt.Frame()
 		for _, mv := range pathTo(defaultArrangement, want) {
 			dragBlock(t, opt, mv.b, mv.s, false, "")
@@ -274,13 +277,13 @@ func TestLayoutSelectEveryArrangement(t *testing.T) {
 	for b := range blockCount {
 		label := locales.LayoutPositionOf(blockName(b))
 		sel, _ := opt.AccessByRole(ui.RolePopUpButton, label)
-		opt.ClickAt(center(sel.Bounds))
+		opt.ClickAt(pt(center(sel.Bounds)))
 		opt.Frame()
 		var listed []string
 		for _, s := range allSlots {
 			if _, ok := opt.AccessByRole(ui.RoleMenuItemRadio, slotName(s)); ok {
 				listed = append(listed, slotName(s))
-			} else if _, ok := opt.AccessByRole(ui.RoleOption, slotName(s)); ok {
+			} else if _, ok := opt.AccessByRole(ui.RoleListItem, slotName(s)); ok {
 				listed = append(listed, slotName(s))
 			}
 		}
@@ -298,6 +301,7 @@ func TestLayoutSelectEveryArrangement(t *testing.T) {
 	}
 	for _, want := range reachableArrangements() {
 		a.setLayout(defaultArrangement)
+		a.changed()
 		opt.Frame()
 		for _, mv := range pathTo(defaultArrangement, want) {
 			chooseOption(t, opt, locales.LayoutPositionOf(blockName(mv.b)), slotName(mv.s))
@@ -318,11 +322,11 @@ func chooseOption(t *testing.T, tt *ui.Tester, label, option string) {
 	if !ok {
 		t.Fatalf("no select %q", label)
 	}
-	tt.ClickAt(center(sel.Bounds))
+	tt.ClickAt(pt(center(sel.Bounds)))
 	tt.Frame()
-	for _, role := range []ui.Role{ui.RoleOption, ui.RoleMenuItemRadio, ui.RoleMenuItem} {
+	for _, role := range []ui.AccessRole{ui.RoleListItem, ui.RoleMenuItemRadio, ui.RoleMenuItem} {
 		if r, ok := tt.AccessByRole(role, option); ok {
-			tt.ClickAt(center(r.Bounds))
+			tt.ClickAt(pt(center(r.Bounds)))
 			tt.Frame()
 			return
 		}
@@ -404,9 +408,9 @@ func TestLayoutDragShows(t *testing.T) {
 			a, _, _, opt := layoutPageApp(t, lang)
 			x0, y0 := center(groupRect(t, opt, blockName(blockSessions)))
 			x1, y1 := center(groupRect(t, opt, blockName(blockMonitor)))
-			opt.Press(x0, y0)
-			opt.Move(x0+3, y0+3)
-			opt.Move(x0+8, y0+8)
+			opt.Press(pt(x0, y0), 0)
+			opt.MoveTo(pt(x0+3, y0+3))
+			opt.MoveTo(pt(x0+8, y0+8))
 			opt.Frame()
 			opt.Frame()
 			for _, s := range allSlots {
@@ -419,7 +423,7 @@ func TestLayoutDragShows(t *testing.T) {
 			}
 			for k := 1; k <= 4; k++ {
 				f := float32(k) / 4
-				opt.Move(x0+(x1-x0)*f, y0+(y1-y0)*f)
+				opt.MoveTo(pt(x0+(x1-x0)*f, y0+(y1-y0)*f))
 			}
 			opt.Frame()
 			opt.Frame()
@@ -428,7 +432,7 @@ func TestLayoutDragShows(t *testing.T) {
 			}
 			saveShot(t, opt, "layout-drag-"+lang+".png")
 			opt.Key(0, ui.KeyEscape)
-			opt.Release(x1, y1)
+			opt.Release(pt(x1, y1))
 			opt.Frame()
 		})
 	}
@@ -441,6 +445,7 @@ func TestLayoutPresets(t *testing.T) {
 	a, _, main, opt := layoutPageApp(t, "en")
 	a.sideWidth, a.monitorPct, a.rightWidth, a.rightMonitorPct, a.terminalPct = 300, 40, 500, 30, 55
 	pressed := func() []string {
+		a.changed()
 		opt.Frame()
 		var on []string
 		for _, p := range layoutPresets {
@@ -480,6 +485,7 @@ func TestLayoutPresets(t *testing.T) {
 	if got := pressed(); len(got) != 0 {
 		t.Errorf("pressed %q for no preset", got)
 	}
+	a.changed()
 	if err := opt.Click(locales.LayoutRestoreDefaults()); err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +508,8 @@ func TestLayoutPresets(t *testing.T) {
 func TestLayoutContextMenus(t *testing.T) {
 	a, p, main, _ := layoutPageApp(t, "en")
 	a.closeWindow(WindowOptions)
-	a.optionsNav.Page = pageGeneral
+	a.optionsNav.Page.Set(pageGeneral)
+	a.changed()
 	main.Frame()
 	sel := func() string {
 		opt := p.show(t, WindowOptions)
@@ -513,19 +520,20 @@ func TestLayoutContextMenus(t *testing.T) {
 	openLayoutFrom := func(name string, rightClick func()) {
 		t.Helper()
 		a.closeWindow(WindowOptions)
-		a.optionsNav.Page = pageGeneral
+		a.optionsNav.Page.Set(pageGeneral)
+		a.changed()
 		main.Frame()
 		rightClick()
-		menu := main.Menu()
+		menu := menuOf(main)
 		if len(menu) == 0 || menu[len(menu)-1] != locales.LayoutMenuItem() {
 			t.Fatalf("%s: menu %q", name, menu)
 		}
-		if err := main.ChooseMenuItem(locales.LayoutMenuItem()); err != nil {
+		if err := chooseItem(main, locales.LayoutMenuItem()); err != nil {
 			t.Fatal(err)
 		}
 		main.Frame()
-		if !a.windowOpen(WindowOptions) || a.optionsNav.Page != pageLayout {
-			t.Errorf("%s: options open %v on %q", name, a.windowOpen(WindowOptions), a.optionsNav.Page)
+		if !a.windowOpen(WindowOptions) || a.optionsNav.Page.Peek() != pageLayout {
+			t.Errorf("%s: options open %v on %q", name, a.windowOpen(WindowOptions), a.optionsNav.Page.Peek())
 		}
 	}
 	monitorMenu := func() {
@@ -542,12 +550,12 @@ func TestLayoutContextMenus(t *testing.T) {
 	openLayoutFrom("panel", panelMenu)
 	openLayoutFrom("session list", func() {
 		list, _ := main.AccessByRole(ui.RoleList, "")
-		main.RightClickAt(list.Bounds.X+list.Bounds.W/2, list.Bounds.Y+list.Bounds.H-10)
+		main.RightClickAt(pt(list.Bounds.X+list.Bounds.W/2, list.Bounds.Y+list.Bounds.H-10))
 	})
 
 	// The monitor's Move to the right takes the right column's top.
 	monitorMenu()
-	if err := main.ChooseMenuItem(locales.MoveMonitorRight()); err != nil {
+	if err := chooseItem(main, locales.MoveMonitorRight()); err != nil {
 		t.Fatal(err)
 	}
 	if a.layout[blockMonitor] != slotRightTop || sel() != slotName(slotRightTop) {
@@ -555,7 +563,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	}
 	// The panel's Move to the right takes the right column's bottom.
 	panelMenu()
-	if err := main.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseItem(main, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotRightTop, slotLeftBottom, slotRightBottom}); a.layout != want {
@@ -564,9 +572,10 @@ func TestLayoutContextMenus(t *testing.T) {
 	// With the session list in the right column's top, the monitor moved
 	// right swaps with it.
 	a.setLayout(arrangement{slotLeftTop, slotRightTop, slotUnderTerminal})
+	a.changed()
 	main.Frame()
 	monitorMenu()
-	if err := main.ChooseMenuItem(locales.MoveMonitorRight()); err != nil {
+	if err := chooseItem(main, locales.MoveMonitorRight()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotRightTop, slotLeftTop, slotUnderTerminal}); a.layout != want {
@@ -576,7 +585,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	// is: they swap again.
 	main.Frame()
 	monitorMenu()
-	if err := main.ChooseMenuItem(locales.MoveMonitorLeft()); err != nil {
+	if err := chooseItem(main, locales.MoveMonitorLeft()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotLeftTop, slotRightTop, slotUnderTerminal}); a.layout != want {
@@ -586,7 +595,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	// panel takes the bottom.
 	main.Frame()
 	panelMenu()
-	if err := main.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseItem(main, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotLeftTop, slotRightTop, slotRightBottom}); a.layout != want {
@@ -594,7 +603,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	}
 	main.Frame()
 	panelMenu()
-	if err := main.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
+	if err := chooseItem(main, locales.MovePanelBottom()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotLeftTop, slotRightTop, slotUnderTerminal}); a.layout != want {
@@ -622,6 +631,7 @@ func TestLayoutScenes(t *testing.T) {
 			a, _, main, opt := layoutPageApp(t, lang)
 			for _, sc := range scenes {
 				a.setLayout(sc.l)
+				a.changed()
 				main.Frame()
 				opt.Frame()
 				checkMainShows(t, a, main, sc.l)
@@ -639,8 +649,7 @@ const widerFont = 1.2
 
 // textWidthAt is the width of s in the theme's font at size.
 func textWidthAt(s string, size float32) float32 {
-	w, _ := ui.ShapeText(s, ui.Font{Family: lightTheme.Font, Size: size}, 0).Size()
-	return w
+	return ui.ShapeText(s, style.Of(style.Font(lightTheme.Font), style.FontSize(size)), 0).Width
 }
 
 // The thumbnail's block names fit their blocks, with room for a font a
@@ -653,6 +662,7 @@ func TestLayoutThumbNamesFit(t *testing.T) {
 			a, _, _, opt := layoutPageApp(t, lang)
 			for _, l := range reachableArrangements() {
 				a.setLayout(l)
+				a.changed()
 				opt.Frame()
 				for b := range blockCount {
 					r := groupRect(t, opt, blockName(b))

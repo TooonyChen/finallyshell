@@ -21,6 +21,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -489,58 +490,49 @@ func (a *App) geoBarState() geoQuestion {
 
 // geoBar is the bar above the Network tab's table that asks to download
 // the location data, shows the download, or why it failed.
-func (a *App) geoBar(c *ui.Context) {
-	state := a.geoBarState()
-	if state == geoNoBar {
-		return
-	}
-	ui.Row(c.Key("geo-bar")).Padding(5, 8, 5, 10).Gap(8).AlignItems(ui.Center).Background(theme.Accent.Alpha(0.08)).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.Icon(c, icons.Get("map-pin")).FontSize(14).TextColor(theme.Accent).Shrink(0)
-		switch state {
-		case geoAskV4, geoAskV6:
-			v6 := state == geoAskV6
-			text := locales.GeoAskV4(geoDownloadSize(false))
-			if v6 {
-				text = locales.GeoAskV6(geoDownloadSize(true))
-			}
-			ui.Text(c, text).Shrink(1).MinWidth(0).SingleLine().Tooltip(text)
-			ui.Spacer(c)
-			if ui.PrimaryButton(c, locales.GeoDownload()).Clicked() {
-				a.downloadGeo(v6)
-			}
-			if ui.Button(c, locales.GeoNotNow()).Clicked() {
-				a.geoNotNow(v6)
-			}
-			if ui.Button(c, locales.GeoNever()).Clicked() {
-				a.geoNever(v6)
-			}
-		case geoDownloadingBar:
-			d := a.geo.dl
-			pct := 0.0
-			if d.total > 0 {
-				pct = float64(d.done) / float64(d.total)
-			}
-			ui.Text(c, locales.GeoDownloading(int(pct*100))).SingleLine().Shrink(0)
-			ui.Progress(c, pct).Width(200).Shrink(1).Label(locales.GeoDownloading(int(pct * 100)))
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.cancelGeoDownload()
-			}
-		case geoFailedBar:
-			d := a.geo.dl
-			msg := locales.GeoDownloadFailed(geoErrorText(d.err))
-			ui.Text(c, msg).TextColor(theme.Danger).Shrink(1).MinWidth(0).SingleLine().Tooltip(msg)
-			ui.Spacer(c)
-			if ui.PrimaryButton(c, locales.Retry()).Clicked() {
-				v6 := d.v6
-				a.geo.dl = nil
-				a.downloadGeo(v6)
-			}
-			if ui.Button(c, locales.GeoNotNow()).Clicked() {
-				a.geoNotNow(d.v6)
-			}
+func (a *App) geoBar() {
+	ui.DynamicOn(a.live(a.geoBarState), func(state geoQuestion) {
+		if state == geoNoBar {
+			return
 		}
+		ui.Row().Style(style.Padding(5, 8, 5, 10), style.Gap(8), style.Align(style.Center), style.Background(style.Palette.Accent.Alpha(0.08)), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Icon(icons.Get("map-pin")).Style(style.FontSize(14), style.TextColor(style.Palette.Accent), style.NoShrink(true))
+			switch state {
+			case geoAskV4, geoAskV6:
+				v6 := state == geoAskV6
+				text := locales.GeoAskV4(geoDownloadSize(false))
+				if v6 {
+					text = locales.GeoAskV6(geoDownloadSize(true))
+				}
+				ui.Text(text).Style(style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(text)
+				ui.Spacer()
+				ui.PrimaryButton(locales.GeoDownload()).OnClick(a.on(func() { a.downloadGeo(v6) }))
+				ui.Button(locales.GeoNotNow()).OnClick(a.on(func() { a.geoNotNow(v6) }))
+				ui.Button(locales.GeoNever()).OnClick(a.on(func() { a.geoNever(v6) }))
+			case geoDownloadingBar:
+				pct := a.live(func() float64 {
+					if d := a.geo.dl; d != nil && d.total > 0 {
+						return float64(d.done) / float64(d.total)
+					}
+					return 0
+				})
+				text := func() string { return locales.GeoDownloading(int(pct() * 100)) }
+				ui.Text(text).Style(style.SingleLine(true), style.NoShrink(true))
+				ui.ProgressBar(pct).Style(style.Width(200), style.Shrink(1)).Label(text)
+				ui.Spacer()
+				ui.Button(locales.Cancel()).OnClick(a.on(a.cancelGeoDownload))
+			case geoFailedBar:
+				d := a.geo.dl
+				msg := locales.GeoDownloadFailed(geoErrorText(d.err))
+				ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(msg)
+				ui.Spacer()
+				ui.PrimaryButton(locales.Retry()).OnClick(a.on(func() {
+					a.geo.dl = nil
+					a.downloadGeo(d.v6)
+				}))
+				ui.Button(locales.GeoNotNow()).OnClick(a.on(func() { a.geoNotNow(d.v6) }))
+			}
+		})
 	})
 }
 

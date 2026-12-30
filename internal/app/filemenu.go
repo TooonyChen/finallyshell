@@ -60,8 +60,8 @@ func (t fileTarget) entryPath() string {
 
 func (t fileTarget) canPaste() bool { return t.s.sftp != nil && t.in != "" }
 
-func (a *App) pasteRemoteFiles(c *ui.Context, s *Session, dir string) {
-	data := c.Services().ReadClipboardData(transfer.FileList, transfer.URIList)
+func (a *App) pasteRemoteFiles(s *Session, dir string) {
+	data := ui.Current().Clipboard().Data(transfer.FileList, transfer.URIList)
 	if files, err := data.Files(); err == nil && len(files) > 0 {
 		a.upload(s, files, dir)
 	}
@@ -74,7 +74,7 @@ type fileAction struct {
 	enabled func(fileTarget) bool
 	mods    ui.Modifiers
 	key     ui.Key
-	run     func(*App, *ui.Context, fileTarget)
+	run     func(*App, fileTarget)
 	add     func(*App, *ui.Menu, fileTarget)
 }
 
@@ -82,24 +82,24 @@ type fileAction struct {
 var fileActions = map[string]fileAction{
 	"openFolder": {
 		label: locales.OpenFolder, places: fileMenuTree,
-		run: func(a *App, _ *ui.Context, t fileTarget) { a.openDir(t.s, t.in) },
+		run: func(a *App, t fileTarget) { a.openDir(t.s, t.in) },
 	},
 	"edit": {
 		label: locales.Edit, places: fileMenuTable,
 		when: func(t fileTarget) bool { return t.entry != nil && editable(*t.entry) },
-		run:  func(a *App, _ *ui.Context, t fileTarget) { a.openRemoteFile(t.s, t.entryPath()) },
+		run:  func(a *App, t fileTarget) { a.openRemoteFile(t.s, t.entryPath()) },
 	},
 	"download": {
 		label: locales.Download, places: fileMenuTable,
 		enabled: hasFileMenuNames,
-		run: func(a *App, _ *ui.Context, t fileTarget) {
+		run: func(a *App, t fileTarget) {
 			a.downloadFrom(t.s, t.parent, t.names, "", false)
 		},
 	},
 	"downloadTo": {
 		label: locales.DownloadTo, places: fileMenuTable,
 		enabled: hasFileMenuNames,
-		run: func(a *App, _ *ui.Context, t fileTarget) {
+		run: func(a *App, t fileTarget) {
 			a.pickAndDownloadFrom(t.s, t.parent, t.names, false)
 		},
 	},
@@ -111,45 +111,45 @@ var fileActions = map[string]fileAction{
 			}
 			return t.s.files.archivable(t.names)
 		},
-		run: func(a *App, _ *ui.Context, t fileTarget) {
+		run: func(a *App, t fileTarget) {
 			a.downloadFrom(t.s, t.parent, t.names, "", true)
 		},
 	},
 	"copy": {
 		label: locales.Copy, places: fileMenuTable, mods: ui.Cmd, key: ui.KeyC,
 		enabled: func(t fileTarget) bool { return t.canPaste() && hasFileMenuNames(t) },
-		run:     func(a *App, _ *ui.Context, t fileTarget) { a.copyRemoteFiles(t.s, t.names) },
+		run:     func(a *App, t fileTarget) { a.copyRemoteFiles(t.s, t.names) },
 	},
 	"paste": {
 		label: locales.RightClickPaste, places: fileMenuTable, mods: ui.Cmd, key: ui.KeyV,
 		enabled: fileTarget.canPaste,
-		run:     func(a *App, c *ui.Context, t fileTarget) { a.pasteRemoteFiles(c, t.s, t.in) },
+		run:     func(a *App, t fileTarget) { a.pasteRemoteFiles(t.s, t.in) },
 	},
 	"uploadFiles": {
 		label: locales.UploadFiles, places: fileMenuBoth,
-		run: func(a *App, _ *ui.Context, t fileTarget) { a.pickAndUpload(t.s, t.in, false) },
+		run: func(a *App, t fileTarget) { a.pickAndUpload(t.s, t.in, false) },
 	},
 	"uploadFolder": {
 		label: locales.UploadFolder, places: fileMenuBoth,
-		run: func(a *App, _ *ui.Context, t fileTarget) { a.pickAndUpload(t.s, t.in, true) },
+		run: func(a *App, t fileTarget) { a.pickAndUpload(t.s, t.in, true) },
 	},
 	"uploadArchive": {
 		label: locales.UploadAsArchive, places: fileMenuBoth,
-		run: func(a *App, _ *ui.Context, t fileTarget) { a.pickAndUploadArchive(t.s, t.in) },
+		run: func(a *App, t fileTarget) { a.pickAndUploadArchive(t.s, t.in) },
 	},
 	"newFolder": {
 		label: locales.NewFolder, places: fileMenuBoth,
-		run: func(a *App, _ *ui.Context, t fileTarget) { a.askNew(t.s, t.in, opMkdir) },
+		run: func(a *App, t fileTarget) { a.askNew(t.s, t.in, opMkdir) },
 	},
 	"newFile": {
 		label: locales.NewFile, places: fileMenuBoth,
-		run: func(a *App, _ *ui.Context, t fileTarget) { a.askNew(t.s, t.in, opCreate) },
+		run: func(a *App, t fileTarget) { a.askNew(t.s, t.in, opCreate) },
 	},
 	"rename": {
 		label: locales.Rename, places: fileMenuBoth, key: ui.KeyF2,
 		when:    fileMenuEntryOrTable,
 		enabled: func(t fileTarget) bool { return t.place == fileMenuTree || t.entry != nil },
-		run: func(a *App, _ *ui.Context, t fileTarget) {
+		run: func(a *App, t fileTarget) {
 			a.askRename(t.s, t.entryPath(), t.place == fileMenuTree || t.entry.IsDir())
 		},
 	},
@@ -157,7 +157,7 @@ var fileActions = map[string]fileAction{
 		label: locales.ChangePermissions, places: fileMenuBoth,
 		when:    fileMenuEntryOrTable,
 		enabled: func(t fileTarget) bool { return t.place == fileMenuTree || t.entry != nil && !t.entry.Link },
-		run:     func(a *App, _ *ui.Context, t fileTarget) { a.askFilePermissions(t.s, t.entryPath()) },
+		run:     func(a *App, t fileTarget) { a.askFilePermissions(t.s, t.entryPath()) },
 	},
 	"delete": {
 		label: locales.Delete, places: fileMenuBoth,
@@ -174,7 +174,7 @@ var fileActions = map[string]fileAction{
 	},
 	"refresh": {
 		label: locales.Refresh, places: fileMenuBoth,
-		run: func(a *App, _ *ui.Context, t fileTarget) {
+		run: func(a *App, t fileTarget) {
 			if t.in == t.s.files.cwd {
 				a.openDir(t.s, t.in)
 			} else {
@@ -185,7 +185,7 @@ var fileActions = map[string]fileAction{
 	"copyPath": {
 		label: locales.CopyPath, places: fileMenuBoth,
 		when: func(t fileTarget) bool { return t.place == fileMenuTree || len(t.names) == 1 },
-		run:  func(_ *App, c *ui.Context, t fileTarget) { c.WriteClipboard(t.entryPath()) },
+		run:  func(_ *App, t fileTarget) { c := ui.Current(); c.WriteClipboard(t.entryPath()) },
 	},
 }
 
@@ -237,12 +237,12 @@ func resolveFileMenuOrder(saved config.Names) []string {
 	return order
 }
 
-func (a *App) fileContextMenu(m *ui.Menu, c *ui.Context, t fileTarget) {
+func (a *App) fileContextMenu(m *ui.Menu, t fileTarget) {
 	order := resolveFileMenuOrder(a.settings.SFTPMenuOrder)
-	a.fileMenu(m, c, t, order, a.settings.SFTPMenuHidden)
+	a.fileMenu(m, t, order, a.settings.SFTPMenuHidden)
 }
 
-func (a *App) fileMenu(m *ui.Menu, c *ui.Context, t fileTarget, order []string, hidden config.Names) {
+func (a *App) fileMenu(m *ui.Menu, t fileTarget, order []string, hidden config.Names) {
 	hiddenIDs := hidden.List()
 	any, separator := false, false
 	for _, id := range order {
@@ -258,12 +258,12 @@ func (a *App) fileMenu(m *ui.Menu, c *ui.Context, t fileTarget, order []string, 
 			m.Separator()
 			separator = false
 		}
-		a.addFileAction(m, c, t, id, action)
+		a.addFileAction(m, t, id, action)
 		any = true
 	}
 }
 
-func (a *App) addFileAction(m *ui.Menu, c *ui.Context, t fileTarget, id string, action fileAction) {
+func (a *App) addFileAction(m *ui.Menu, t fileTarget, id string, action fileAction) {
 	if action.add != nil {
 		action.add(a, m, t)
 		return
@@ -272,9 +272,7 @@ func (a *App) addFileAction(m *ui.Menu, c *ui.Context, t fileTarget, id string, 
 	if t.place == fileMenuTable && action.key != 0 {
 		item.Shortcut(action.mods, action.key)
 	}
-	if item.Disabled(action.enabled != nil && !action.enabled(t)).Chosen() {
-		action.run(a, c, t)
-	}
+	item.Disabled(action.enabled != nil && !action.enabled(t)).OnClick(a.on(func() { action.run(a, t) }))
 }
 
 func (a *App) fileMenuOn(e ui.Element, menu func(*ui.Menu)) {

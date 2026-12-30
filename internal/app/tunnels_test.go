@@ -6,6 +6,7 @@ import (
 	"net"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,8 +14,6 @@ import (
 	"finallyshell/internal/sshtest"
 	"finallyshell/internal/sshx"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // echoServer listens on the loopback and sends back what it reads.
@@ -115,6 +114,14 @@ func tunnelsSettled(s *Session, n int) bool {
 	return true
 }
 
+// appGoroutines counts the goroutines, but for the helpers MyGo's renderer
+// starts as it needs them and keeps as long as the program runs.
+func appGoroutines() int {
+	buf := make([]byte, 1<<20)
+	stacks := string(buf[:runtime.Stack(buf, true)])
+	return runtime.NumGoroutine() - strings.Count(stacks, "created by github.com/egoist/mygo/internal/raster.")
+}
+
 func TestTunnelsLifecycle(t *testing.T) {
 	srv := sshtest.Start(t)
 	echo := echoServer(t)
@@ -129,11 +136,12 @@ func TestTunnelsLifecycle(t *testing.T) {
 	a, p := testApp(t)
 	h := tunnelHost(srv, echo, taken, ports)
 	a.hosts.Add(h)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.bottomTab = 2
+	a.changed()
 	tt.Frame() // the drawing starts goroutines of its own, for good
-	base := runtime.NumGoroutine()
+	base := appGoroutines()
 	s := connectFake(t, a, p, h)
 	p.until(t, "the tunnels", func() bool { return tunnelsSettled(s, 5) })
 	runs := s.tunnels.runs
@@ -194,6 +202,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 		t.Errorf("stopped while starting: %v %v", runs[3].fwd, runs[3].err)
 	}
 	a.startTunnel(s, runs[4])
+	a.changed()
 	p.until(t, "the disabled tunnel", func() bool { return runs[4].fwd != nil })
 	echoes(t, ports[3], 0, "by hand")
 	runs[4].stop()
@@ -220,6 +229,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 	if !portFree(ports[0]) || !portFree(ports[2]) {
 		t.Error("the ports were kept")
 	}
+	a.changed()
 	p.until(t, "the server's ports", func() bool { return srv.Forwards() == 0 })
 	tt.Frame()
 	if !tt.HasText(locales.TunnelsOffline()) || !tt.HasText(locales.TabTunnels()) || tt.HasText(locales.TunnelListening()) {
@@ -229,6 +239,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 
 	// Reconnecting starts them again, on the same ports.
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "the reconnection", func() bool { return s.status == statusConnected || s.status == statusFailed })
 	p.until(t, "the tunnels again", func() bool { return tunnelsSettled(s, 5) && s.tunnels.runs[0].fwd != nil })
 	if s.tunnels.runs[0] == runs[0] {
@@ -261,11 +272,11 @@ func TestTunnelsLifecycle(t *testing.T) {
 	a.CloseAll()
 	srv.Close()
 	deadline := time.Now().Add(10 * time.Second)
-	for runtime.NumGoroutine() > base {
+	for appGoroutines() > base {
 		p.drain()
 		if time.Now().After(deadline) {
 			buf := make([]byte, 1<<20)
-			t.Fatalf("%d goroutines, %d before:\n%s", runtime.NumGoroutine(), base, buf[:runtime.Stack(buf, true)])
+			t.Fatalf("%d goroutines, %d before:\n%s", appGoroutines(), base, buf[:runtime.Stack(buf, true)])
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -295,18 +306,19 @@ func TestTunnelPanelEmpty(t *testing.T) {
 	s := demoSession(a, "web-1", "203.0.113.10")
 	a.active = 0
 	a.bottomTab = 2
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText(locales.TunnelsOffline()) {
 		t.Errorf("texts %q", tt.Texts())
 	}
 	s.client = nil
+	a.changed()
 	if err := tt.Click(locales.TunnelsConfigure()); err != nil {
 		t.Fatal(err)
 	}
-	if !a.windowOpen(WindowEditor) || a.editor.id != s.Host.ID || a.editor.nav.Page != editorTunnels {
-		t.Fatalf("editor %v on %q", a.windowOpen(WindowEditor), a.editor.nav.Page)
+	if !a.windowOpen(WindowEditor) || a.editor.id != s.Host.ID || a.editor.nav.Page.Peek() != editorTunnels {
+		t.Fatalf("editor %v on %q", a.windowOpen(WindowEditor), a.editor.nav.Page.Peek())
 	}
 }
 
@@ -332,11 +344,12 @@ func TestSSHTunnels(t *testing.T) {
 		{Kind: config.TunnelLocal, ListenPort: taken, TargetHost: "127.0.0.1", TargetPort: echo},
 		{Kind: config.TunnelRemote, ListenPort: taken, TargetHost: "127.0.0.1", TargetPort: echo},
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.bottomTab = 2
 	for round := range 2 { // as it connects, and again after disconnecting
 		a.reconnect(s)
+		a.changed()
 		p.until(t, "the tunnels", func() bool { return s.status == statusConnected && tunnelsSettled(s, 5) })
 		runs := s.tunnels.runs
 		for i, listens := range []bool{true, true, true, false, false} {
@@ -371,6 +384,7 @@ func TestSSHTunnels(t *testing.T) {
 		if !portFree(ports[0]) || !portFree(ports[2]) {
 			t.Error("the local ports were kept")
 		}
+		a.changed()
 		p.until(t, "the server to free its port", func() bool { return portFree(ports[1]) })
 	}
 
@@ -382,6 +396,7 @@ func TestSSHTunnels(t *testing.T) {
 	s.Host.Proxy = jumpTo(j.ID)
 	a.reconnect(s)
 	answerHostKeys(t, p, s)
+	a.changed()
 	p.until(t, "the tunnels through the jump host", func() bool { return s.status == statusConnected && tunnelsSettled(s, 5) })
 	if s.tunnels.runs[0].fwd == nil || s.tunnels.runs[1].fwd == nil || s.tunnels.runs[2].fwd == nil {
 		t.Fatalf("not listening: %v %v %v", s.tunnels.runs[0].err, s.tunnels.runs[1].err, s.tunnels.runs[2].err)
@@ -410,6 +425,7 @@ func TestTunnelsThroughJumpHost(t *testing.T) {
 	if answerHostKeys(t, p, s); s.status != statusConnected {
 		t.Fatal(describeError(s.err))
 	}
+	a.changed()
 	p.until(t, "the tunnels", func() bool { return tunnelsSettled(s, 5) && s.tunnels.runs[0].fwd != nil })
 	echoes(t, ports[0], 0, "jumped -L")
 	echoes(t, ports[1], 0, "jumped -R")
@@ -418,5 +434,6 @@ func TestTunnelsThroughJumpHost(t *testing.T) {
 		t.Errorf("forwards: target %d, jump host %d", target.Forwards(), jump.Forwards())
 	}
 	a.closeSession(s)
+	a.changed()
 	p.until(t, "the ports freed", func() bool { return portFree(ports[0]) && portFree(ports[2]) && target.Forwards() == 0 })
 }

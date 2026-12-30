@@ -12,6 +12,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -326,7 +327,7 @@ func TestParse(t *testing.T) {
 	if _, ok := parseCharacter(`\zz`); ok {
 		t.Error(`\zz parses`)
 	}
-	if c, ok := parseColor("#abc"); !ok || c != ui.Hex("#aabbcc") {
+	if c, ok := parseColor("#abc"); !ok || c != style.Hex("#aabbcc") {
 		t.Errorf("#abc: %v %v", c, ok)
 	}
 	if _, ok := parseColor("red"); ok {

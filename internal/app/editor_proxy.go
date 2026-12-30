@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -161,76 +162,77 @@ func jumpChoices(hosts *config.Store, id string) []jumpChoice {
 	return out
 }
 
-// proxyKinds are the kinds the Proxy page offers, in order, with their
-// labels.
-func proxyKinds() ([]config.ProxyKind, []string) {
-	return []config.ProxyKind{config.ProxyNone, config.ProxySOCKS5, config.ProxyHTTP, config.ProxyJump},
-		[]string{locales.ProxyNone(), "SOCKS5", "HTTP", locales.ProxyJumpHost()}
+// proxyKinds are the kinds the Proxy page offers, in order.
+var proxyKinds = []config.ProxyKind{config.ProxyNone, config.ProxySOCKS5, config.ProxyHTTP, config.ProxyJump}
+
+// proxyKindName is what the Proxy page calls the kind k.
+func proxyKindName(k config.ProxyKind) string {
+	switch k {
+	case config.ProxySOCKS5:
+		return "SOCKS5"
+	case config.ProxyHTTP:
+		return "HTTP"
+	case config.ProxyJump:
+		return locales.ProxyJumpHost()
+	}
+	return locales.ProxyNone()
 }
 
-// proxyPage is the editor's Proxy page. input marks a text input whose
-// Enter is OK.
-func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	pf := &ed.proxy
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldProxyType(), func() {
-			kinds, labels := proxyKinds()
-			chosen := labels[0]
-			for i, k := range kinds {
-				if k == pf.kind {
-					chosen = labels[i]
-				}
-			}
-			if ui.Select(c, &chosen, labels).Width(220).Changed() {
-				for i, l := range labels {
-					if l == chosen {
-						pf.setKind(kinds[i])
-					}
-				}
-			}
-		}).Description(proxyKindHint(pf.kind))
-		switch pf.kind {
-		case config.ProxySOCKS5, config.ProxyHTTP:
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &pf.addr).Placeholder(locales.FieldHostPlaceholder()))
-			}).Error(errs[fieldProxyAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &pf.port).Width(90))
-			}).Error(errs[fieldProxyPort])
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &pf.user).Placeholder(locales.ProxyUserPlaceholder()))
+// proxyPage is the editor's Proxy page.
+func (f editorForm) proxyPage() {
+	a, ed, pf := f.a, f.ed, &f.ed.proxy
+	kind := a.live(func() config.ProxyKind { return pf.kind })
+	ui.Form(func() {
+		ui.Field(locales.FieldProxyType(), func() {
+			a.pick(proxyKinds, proxyKindName, kind, pf.setKind).Style(s.Width(220))
+		}).Description(func() string { return proxyKindHint(kind()) })
+		ui.Show(func() bool { return kind() == config.ProxySOCKS5 || kind() == config.ProxyHTTP }, func() {
+			ui.Field(locales.FieldHost(), func() {
+				f.input(&pf.addr).Placeholder(locales.FieldHostPlaceholder())
+			}).Error(f.err(fieldProxyAddr))
+			ui.Field(locales.FieldPort(), func() {
+				f.input(&pf.port).Style(s.Width(90))
+			}).Error(f.err(fieldProxyPort))
+			ui.Field(locales.FieldUser(), func() {
+				f.input(&pf.user).Placeholder(locales.ProxyUserPlaceholder())
 			})
-			if strings.TrimSpace(pf.user) != "" {
-				ui.Field(c, locales.FieldPassword(), func() {
-					input(ui.TextInput(c, &pf.password).Password())
-				}).Description(a.rememberNote(ed.remember))
-			}
-		case config.ProxyJump:
-			choices := jumpChoices(pf.hosts, ed.id)
-			if len(choices) == 0 {
-				ui.Field(c, locales.FieldJumpHost(), func() {
-					widgets.Muted(c, locales.NoJumpHosts())
-				}).Error(errs[fieldJumpHost])
-				break
-			}
-			labels := make([]string, len(choices))
-			chosen := ""
-			for i, ch := range choices {
-				labels[i] = ch.label
-				if ch.id == pf.jump {
-					chosen = ch.label
-				}
-			}
-			ui.Field(c, locales.FieldJumpHost(), func() {
-				if ui.Select(c, &chosen, labels).Width(320).Changed() {
-					for _, ch := range choices {
-						if ch.label == chosen {
-							pf.jump = ch.id
+			ui.Show(a.live(func() bool { return strings.TrimSpace(pf.user) != "" }), func() {
+				ui.Field(locales.FieldPassword(), func() {
+					f.input(&pf.password).Password(true)
+				}).Description(a.live(func() string { return a.rememberNote(ed.remember) }))
+			})
+		})
+		ui.Show(func() bool { return kind() == config.ProxyJump }, func() {
+			choices := func() []jumpChoice { return jumpChoices(pf.hosts, ed.id) }
+			ui.Show(a.live(func() bool { return len(choices()) == 0 }), func() {
+				ui.Field(locales.FieldJumpHost(), func() {
+					widgets.Muted(locales.NoJumpHosts())
+				}).Error(f.err(fieldJumpHost))
+			}, func() {
+				ui.Field(locales.FieldJumpHost(), func() {
+					ui.Select(a.bind(func() string {
+						for _, ch := range choices() {
+							if ch.id == pf.jump {
+								return ch.label
+							}
 						}
-					}
-				}
-			}).Error(errs[fieldJumpHost]).Description(locales.JumpHostNote())
-		}
+						return ""
+					}, func(label string) {
+						for _, ch := range choices() {
+							if ch.label == label {
+								pf.jump = ch.id
+							}
+						}
+					}), a.live(func() []string {
+						var labels []string
+						for _, ch := range choices() {
+							labels = append(labels, ch.label)
+						}
+						return labels
+					})).Style(s.Width(320))
+				}).Error(f.err(fieldJumpHost)).Description(locales.JumpHostNote())
+			})
+		})
 	})
 }
 

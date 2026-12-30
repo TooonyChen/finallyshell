@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -102,8 +103,31 @@ func loadIconTheme(key, installDir, home string) (*fileicons.Theme, error) {
 
 // fileIcon shows the icon of a file or folder named name, open or not,
 // the tree's root or not, in a box of 16 DIPs as VS Code's explorer.
-func (a *App) fileIcon(c *ui.Context, name string, dir, open, root bool) {
-	drawFileIcon(c, a.iconOf(name, dir, open, root, theme.Dark), dir)
+func (a *App) fileIcon(name string, dir, open, root bool) {
+	a.fileIconOf(func() string { return name }, dir, func() bool { return open }, root)
+}
+
+// fileIconOf is fileIcon for a folder that opens and closes, or a file
+// that is renamed, where it shows.
+func (a *App) fileIconOf(name func() string, dir bool, open func() bool, root bool) {
+	// icon is the icon found, as a value, for one found again to be the
+	// same.
+	type icon struct {
+		fileicons.Icon
+		found bool
+	}
+	ui.DynamicOn(a.live(func() icon {
+		if ic := a.iconOf(name(), dir, open(), root, isDark()); ic != nil {
+			return icon{*ic, true}
+		}
+		return icon{}
+	}), func(ic icon) {
+		if ic.found {
+			drawFileIcon(&ic.Icon, dir)
+		} else {
+			drawFileIcon(nil, dir)
+		}
+	})
 }
 
 // iconOf returns the icon of a file or folder in the file panel's theme,
@@ -123,13 +147,12 @@ func (a *App) iconOf(name string, dir, open, root, dark bool) *fileicons.Icon {
 
 // entryIcon shows the icon of an entry of the file panel, with an arrow
 // at its corner for a link, as Finder and Windows Explorer show one.
-func (a *App) entryIcon(c *ui.Context, e remotefs.Entry) {
-	ui.Box(c).Shrink(0).Children(func() {
-		a.fileIcon(c, e.Name, e.IsDir(), false, false)
+func (a *App) entryIcon(e remotefs.Entry) {
+	ui.Box().Style(s.NoShrink(true)).Children(func() {
+		a.fileIcon(e.Name, e.IsDir(), false, false)
 		if e.Link {
-			ui.Box(c).Absolute().Left(-2).Bottom(-1).Size(10, 10).Center().
-				Background(theme.Background).Border(1, theme.Border).Radius(2).Children(func() {
-				ui.Icon(c, icons.Get("arrow-up-right")).FontSize(9).TextColor(theme.Text)
+			ui.Box().Style(s.Position(s.Absolute), s.Left(-2), s.Bottom(-1), s.Width(10), s.Height(10), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(2)).Children(func() {
+				ui.Icon(icons.Get("arrow-up-right")).Style(s.FontSize(9), s.TextColor(s.Palette.Text))
 			})
 		}
 	})
@@ -137,19 +160,19 @@ func (a *App) entryIcon(c *ui.Context, e remotefs.Entry) {
 
 // drawFileIcon shows ic, or the app's own icon of a folder or a file for
 // nil.
-func drawFileIcon(c *ui.Context, ic *fileicons.Icon, dir bool) {
-	ui.Box(c).Size(16, 16).Shrink(0).Center().Children(func() {
+func drawFileIcon(ic *fileicons.Icon, dir bool) {
+	ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		switch {
 		case ic == nil && dir:
-			ui.Icon(c, icons.Get("folder")).FontSize(14).TextColor(folderColor)
+			ui.Icon(icons.Get("folder")).Style(s.FontSize(14), s.TextColor(folderColor))
 		case ic == nil:
-			ui.Icon(c, icons.Get("file")).FontSize(14).TextColor(theme.TextMuted)
+			ui.Icon(icons.Get("file")).Style(s.FontSize(14), s.TextColor(s.Palette.TextMuted))
 		case ic.Image != nil:
-			ui.Image(c, ic.Image).Size(16, 16)
+			ui.Image(func() ui.ImageSource { return ic.Image }).Style(s.Width(16), s.Height(16))
 		default:
-			t := ui.Text(c, string(ic.Glyph)).Font(ic.Font).FontSize(13 * ic.Scale).SingleLine().LineHeight(1)
+			t := ui.Text(string(ic.Glyph)).Style(s.Font(ic.Font), s.FontSize(13*ic.Scale), s.SingleLine(true), s.LineHeight(1))
 			if ic.HasColor {
-				t.TextColor(ic.Color)
+				t.Style(s.TextColor(ic.Color))
 			}
 		}
 	})

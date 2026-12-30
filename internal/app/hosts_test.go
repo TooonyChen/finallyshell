@@ -203,6 +203,7 @@ func connectFake(t *testing.T, a *App, p *fakePlatform, h *config.Host) *Session
 	a.passwords[h.ID] = "secret"
 	a.openSession(h)
 	s := a.current()
+	a.changed()
 	p.until(t, "the shell", func() bool {
 		if s.hostKeyQ != nil { // the first time
 			s.hostKeyQ.Answer <- true
@@ -213,6 +214,7 @@ func connectFake(t *testing.T, a *App, p *fakePlatform, h *config.Host) *Session
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))
 	}
+	a.changed()
 	p.until(t, "the SFTP step", func() bool { return s.files.err != nil })
 	return s
 }
@@ -231,6 +233,7 @@ func TestMonitorSwitch(t *testing.T) {
 	before := time.Now()
 	sOff := connectFake(t, a, p, off)
 	start := time.Now()
+	a.changed()
 	p.until(t, "a while", func() bool { return time.Since(start) > 500*time.Millisecond })
 	if n, m := srv.keepalives.Load(), srv.execs.Load(); n != 0 || m != 0 {
 		t.Fatalf("monitor off: %d keepalives, %d execs", n, m)

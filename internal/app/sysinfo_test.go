@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"finallyshell/internal/monitor"
 	"finallyshell/locales"
@@ -42,13 +43,14 @@ func newFakeSysInfo(a *App) *fakeSysInfo {
 	return f
 }
 
-// next is the read the app started last.
+// next is the read the app started last, whose goroutine may be yet to
+// run.
 func (f *fakeSysInfo) next(t *testing.T) sysInfoRead {
 	t.Helper()
 	select {
 	case r := <-f.reads:
 		return r
-	default:
+	case <-time.After(5 * time.Second):
 		t.Fatal("no read started")
 	}
 	return sysInfoRead{}
@@ -70,12 +72,12 @@ func clickButton(t *testing.T, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no %q button; texts %q", name, tt.Texts())
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2))
 }
 
 func TestSidePanelSkeleton(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"IP -", "Up -", "Load -", "0%", locales.SystemInfo(), locales.DiskPath()} {
@@ -88,6 +90,7 @@ func TestSidePanelSkeleton(t *testing.T) {
 	}
 	saveShot(t, tt, "skeleton-en.png")
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	for _, want := range []string{"运行 -", "负载 -", "系统信息", "可用/大小"} {
 		if !tt.HasText(want) {
@@ -99,6 +102,7 @@ func TestSidePanelSkeleton(t *testing.T) {
 	// A session still connecting shows its state over the skeleton.
 	demoSession(a, "db-1", "10.0.0.12").status = statusConnecting
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("运行 -") || !tt.HasText(locales.StatusConnecting()) {
 		t.Errorf("connecting: texts %q", tt.Texts())
@@ -110,7 +114,7 @@ func TestSysInfoPopover(t *testing.T) {
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 
@@ -144,6 +148,7 @@ func TestSysInfoPopover(t *testing.T) {
 		t.Fatal("Escape left the popover open")
 	}
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	clickButton(t, tt, "系统信息")
 	f.next(t).reply <- sysInfoReply{info: debianSample(t)}
@@ -158,6 +163,7 @@ func TestSysInfoPopover(t *testing.T) {
 
 	// An error, then a retry that works.
 	a.setLanguage("en")
+	a.changed()
 	tt.Frame()
 	clickButton(t, tt, locales.SystemInfo())
 	f.next(t).reply <- sysInfoReply{err: monitor.ErrSysInfoOutput}
@@ -182,7 +188,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 
@@ -212,6 +218,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	clickButton(t, tt, locales.SystemInfo())
 	pending := f.next(t)
 	a.closeSession(web)
+	a.changed()
 	tt.Frame()
 	if a.sysInfo.open {
 		t.Fatal("open after its session closed")
@@ -228,6 +235,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	f.next(t).reply <- sysInfoReply{info: monitor.SysInfo{Hostname: "db"}}
 	demoSession(a, "web-2", "45.56.78.91")
 	a.cycle(1)
+	a.changed()
 	tt.Frame()
 	if a.sysInfo.open {
 		t.Error("open for another session")
@@ -247,7 +255,7 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	s.stats = monitor.Stats{}
 	a.active = 0
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"IP 45.56.78.90", locales.MonitorOff(), "Up -", "Load -"} {
@@ -268,6 +276,7 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("此主机已关闭服务器监控") {
 		t.Errorf("Chinese: texts %q", tt.Texts())

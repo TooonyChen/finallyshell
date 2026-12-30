@@ -43,10 +43,10 @@ func TestFileSortKeepsScrollOffset(t *testing.T) {
 	s := fileSortLongSession(a)
 	f := &s.files
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
-	if first, last := f.table.Visible(); first != 0 || last >= len(f.entries)-1 {
+	if first, last := f.table.Rows.Visible(); first != 0 || last >= len(f.entries)-1 {
 		t.Fatalf("rows %d to %d of %d in view: the list must start at its top and scroll", first, last, len(f.entries))
 	}
 	for _, tc := range []struct {
@@ -68,7 +68,7 @@ func TestFileSortKeepsScrollOffset(t *testing.T) {
 		if f.sort.Descending != tc.descending || f.entries[0].Name != tc.top {
 			t.Fatalf("%s: sort %+v, first row %q; want descending=%v, first row %q", tc.header, f.sort, f.entries[0].Name, tc.descending, tc.top)
 		}
-		if first, _ := f.table.Visible(); first != 0 {
+		if first, _ := f.table.Rows.Visible(); first != 0 {
 			t.Fatalf("%s descending=%v: row %d (%s) is at the top of the list, want row 0 (%s)", tc.header, tc.descending, first, f.entries[first].Name, tc.top)
 		}
 		if !tt.HasText(tc.top) {
@@ -79,9 +79,9 @@ func TestFileSortKeepsScrollOffset(t *testing.T) {
 	// Scrolled down, the list stays where it is and shows the rows sorted
 	// there, as the process and network tables do.
 	x, y := rowCenter(t, tt, f.entries[5].Name)
-	tt.Scroll(x, y, 0, 400)
+	tt.Scroll(pt(x, y), 0, 400)
 	tt.Frame()
-	before, _ := f.table.Visible()
+	before, _ := f.table.Rows.Visible()
 	if before == 0 {
 		t.Fatal("the wheel did not scroll the file table")
 	}
@@ -89,7 +89,7 @@ func TestFileSortKeepsScrollOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if after, _ := f.table.Visible(); after != before {
+	if after, _ := f.table.Rows.Visible(); after != before {
 		t.Fatalf("sorting moved the scrolled list from row %d to row %d", before, after)
 	}
 }
@@ -103,7 +103,7 @@ func TestFileSortInPanelViews(t *testing.T) {
 	f := &s.files
 	a.active = 0
 	a.bottomTab = tabFiles
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	inOrder := func(t *testing.T, w *ui.Tester, names ...string) {
@@ -119,6 +119,7 @@ func TestFileSortInPanelViews(t *testing.T) {
 	}
 
 	s.panelMax = true
+	a.changed()
 	tt.Frame()
 	if _, ok := tt.Find(locales.RestorePanel()); !ok {
 		t.Fatal("the panel is not maximized")
@@ -178,7 +179,7 @@ func TestFileSortFollowsPermissionChange(t *testing.T) {
 		if !found || !grouped {
 			t.Fatalf("no execute checkbox for %s", role)
 		}
-		tt.ClickAt(box.Bounds.X+box.Bounds.W/2, group.Bounds.Y+group.Bounds.H/2)
+		tt.ClickAt(pt(box.Bounds.X+box.Bounds.W/2, group.Bounds.Y+group.Bounds.H/2))
 	}
 	if got := f.a.fileDlg.perms.mode; got != 0o751 {
 		t.Fatalf("dialog mode %03o, want 751", got)
@@ -195,7 +196,7 @@ func TestFileSortFollowsPermissionChange(t *testing.T) {
 	if files.cursorName() != "app.yaml" || !files.chosen.Has("app.yaml") || files.chosen.Len() != 1 {
 		t.Fatalf("cursor %q, chosen %q", files.cursorName(), files.chosenNames())
 	}
-	if first, _ := files.table.Visible(); first != 0 {
+	if first, _ := files.table.Rows.Visible(); first != 0 {
 		t.Fatalf("row %d at the top of the list", first)
 	}
 }

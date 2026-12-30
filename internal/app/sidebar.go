@@ -2,12 +2,15 @@ package app
 
 import (
 	"fmt"
+	"slices"
 
+	"finallyshell/internal/config"
 	"finallyshell/internal/icons"
 	"finallyshell/internal/monitor"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,17 +18,21 @@ import (
 // column does: the skeleton for a new tab. Its context menu chooses the
 // parts that show (monitorparts.go). A local terminal has no server: a
 // line says what it is.
-func (a *App) monitorPanel(c *ui.Context) {
-	s := a.connSession()
-	if s != nil && s.isNewTab() {
-		s = nil
-	}
-	ui.Scroll(c).Fill().ContextMenu(a.monitorMenu).Children(func() {
-		if s.isLocal() {
-			localMonitor(c)
-			return
-		}
-		a.serverView(c, s)
+func (a *App) monitorPanel() {
+	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).ContextMenu(a.monitorMenu).Children(func() {
+		a.showing(func() *Session {
+			s := a.connSession()
+			if s != nil && s.isNewTab() {
+				return nil
+			}
+			return s
+		}, func(s *Session) {
+			if s.isLocal() {
+				localMonitor()
+				return
+			}
+			a.serverView(s)
+		})
 	})
 }
 
@@ -33,122 +40,137 @@ func (a *App) monitorPanel(c *ui.Context) {
 // info button, and its stats, without the parts the user hid. Without a
 // session, or before the first stats, it is the skeleton FinalShell
 // shows: dashes and empty bars.
-func (a *App) serverView(c *ui.Context, s *Session) {
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).Children(func() {
-		ui.Row(c).Gap(6).Children(func() {
-			ip := "-"
-			if s != nil {
-				ip = s.ip
-				if ip == "" {
-					ip = s.Host.Addr
+func (a *App) serverView(s *Session) {
+	c := ui.Current()
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			ip := func() string {
+				if s == nil {
+					return "-"
 				}
+				if s.ip == "" {
+					return s.Host.Addr
+				}
+				return s.ip
 			}
-			ui.Text(c, "IP "+ip).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(a.live(func() string { return "IP " + ip() })).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			if s != nil {
-				cp := ui.Text(c, locales.Copy()).TextColor(theme.Accent).Cursor(ui.CursorPointer)
-				if cp.Clicked() {
-					c.WriteClipboard(ip)
-				}
+				ui.Text(locales.Copy()).Style(style.TextColor(style.Palette.Accent), style.Cursor(style.CursorPointer)).
+					OnClick(func() { c.WriteClipboard(ip()) })
 			}
 		})
-		a.sysInfoButton(c, s)
-		var st *monitor.Stats
-		switch {
-		case s == nil:
-		case s.status != statusConnected:
-			widgets.Muted(c, s.statusText())
-		case !execAllowed(s.Host):
-			widgets.Muted(c, locales.MonitorOff())
-		case !s.stats.OK:
-			widgets.Muted(c, locales.ReadingServerInfo())
-		default:
-			st = &s.stats
-		}
-		serverStats(c, st, a.monitorHidden(), a.netPicker(s), a.openProcesses)
+		a.sysInfoButton(s)
+		note := a.live(func() string {
+			switch {
+			case s == nil:
+			case s.status != statusConnected:
+				return s.statusText()
+			case !execAllowed(s.Host):
+				return locales.MonitorOff()
+			case !s.stats.OK:
+				return locales.ReadingServerInfo()
+			}
+			return ""
+		})
+		ui.Show(func() bool { return note() != "" }, func() { widgets.Muted(note) })
+		a.serverStats(s)
 	})
 }
 
-// serverStats shows st, or the skeleton for nil, without the parts in
-// hidden, or the hint to the panel's menu when every part is; net is the
-// choice of network interfaces, and a click on the process list calls
-// openProcs.
-func serverStats(c *ui.Context, st *monitor.Stats, hidden hiddenParts, net netPicker, openProcs func()) {
-	if hidden.none() {
-		monitorHint(c)
-		return
+// serverStats shows the stats of s, or the skeleton without any, without
+// the parts the user hid, or the hint to the panel's menu when every part
+// is hidden. A click on the process list opens the process manager.
+func (a *App) serverStats(s *Session) {
+	type shown struct {
+		ready  bool
+		hidden config.Names
 	}
-	if st == nil {
+	ui.DynamicOn(a.live(func() shown {
+		ready := s != nil && s.status == statusConnected && execAllowed(s.Host) && s.stats.OK
+		return shown{ready, a.monitorHidden().Names}
+	}), func(at shown) {
+		hidden := a.monitorHidden()
+		if hidden.none() {
+			monitorHint()
+			return
+		}
+		// The skeleton shows zeros.
+		st, openProcs := &monitor.Stats{}, (func())(nil)
+		if at.ready {
+			st, openProcs = &s.stats, a.openProcesses
+		}
 		if hidden.shows(partUptime) {
-			ui.Text(c, locales.UptimeUnknown())
-			ui.Text(c, locales.LoadAverage("-"))
+			if at.ready {
+				ui.Text(a.live(func() string { return locales.UptimeDays(int(st.Uptime.Hours() / 24)) }))
+				ui.Text(a.live(func() string {
+					return locales.LoadAverage(fmt.Sprintf("%.2f, %.2f, %.2f", st.Load[0], st.Load[1], st.Load[2]))
+				}))
+			} else {
+				ui.Text(locales.UptimeUnknown())
+				ui.Text(func() string { return locales.LoadAverage("-") })
+			}
 		}
 		if hidden.shows(partCPU) {
-			widgets.UsageBar(c, locales.Cpu(), 0, "0%", colors.cpu)
-			widgets.UsageBar(c, locales.Memory(), 0, "0%", colors.mem)
-			widgets.UsageBar(c, locales.Swap(), 0, "0%", colors.swap)
+			// The skeleton's bars say 0% alone.
+			text := func(fn func() string) func() string {
+				if !at.ready {
+					return func() string { return "0%" }
+				}
+				return a.live(fn)
+			}
+			widgets.UsageBar(locales.Cpu(), a.live(func() float64 { return st.CPU / 100 }), text(func() string { return fmt.Sprintf("%.0f%%", st.CPU) }), colors.cpu)
+			widgets.UsageBar(locales.Memory(), a.live(func() float64 { return ratio(st.MemUsed, st.MemTotal) }), text(func() string { return usage(st.MemUsed, st.MemTotal) }), colors.mem)
+			widgets.UsageBar(locales.Swap(), a.live(func() float64 { return ratio(st.SwapUsed, st.SwapTotal) }), text(func() string { return usage(st.SwapUsed, st.SwapTotal) }), colors.swap)
 		}
 		if hidden.shows(partProcesses) {
-			procTable(c, nil, nil)
+			a.procTable(func() []monitor.Proc { return st.Procs }, openProcs)
 		}
 		if hidden.shows(partNetwork) {
-			netRow(c, 0, 0, "", "", nil)
-			widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatBytes)
+			if at.ready {
+				a.netGraph(st, s)
+			} else {
+				a.netRow(func() monitor.NetView { return monitor.NetView{} }, func() { widgets.Muted("") })
+				widgets.Sparkline(monitor.HistoryLen, nil, nil, formatBytes)
+			}
 		}
 		if hidden.shows(partLatency) {
-			latencyRow(c, "-")
-			widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatMillis)
+			latencyRow(a.live(func() string {
+				if !at.ready {
+					return "-"
+				}
+				return formatLatency(st.Latency)
+			}))
+			widgets.Sparkline(monitor.HistoryLen, a.live(func() [][]float64 {
+				if !at.ready {
+					return nil
+				}
+				return [][]float64{st.LatHist}
+			}), []style.Color{latencyChart}, formatMillis)
 		}
 		if hidden.shows(partDisks) {
-			diskTable(c, nil)
+			a.diskTable(func() []monitor.Disk { return st.Disks })
 		}
-		return
-	}
-	if hidden.shows(partUptime) {
-		ui.Text(c, locales.UptimeDays(int(st.Uptime.Hours()/24)))
-		ui.Text(c, locales.LoadAverage(fmt.Sprintf("%.2f, %.2f, %.2f", st.Load[0], st.Load[1], st.Load[2])))
-	}
-	if hidden.shows(partCPU) {
-		widgets.UsageBar(c, locales.Cpu(), st.CPU/100, fmt.Sprintf("%.0f%%", st.CPU), colors.cpu)
-		widgets.UsageBar(c, locales.Memory(), ratio(st.MemUsed, st.MemTotal), usage(st.MemUsed, st.MemTotal), colors.mem)
-		widgets.UsageBar(c, locales.Swap(), ratio(st.SwapUsed, st.SwapTotal), usage(st.SwapUsed, st.SwapTotal), colors.swap)
-	}
-	if hidden.shows(partProcesses) {
-		procTable(c, st.Procs, openProcs)
-	}
-	if hidden.shows(partNetwork) {
-		netGraph(c, st, net)
-	}
-	if hidden.shows(partLatency) {
-		latencyRow(c, formatLatency(st.Latency))
-		widgets.Sparkline(c, monitor.HistoryLen, [][]float64{st.LatHist}, []ui.Color{latencyChart}, formatMillis)
-	}
-	if hidden.shows(partDisks) {
-		diskTable(c, st.Disks)
-	}
+	})
 }
 
 func formatMillis(v float64) string { return fmt.Sprintf("%.0f", v) }
 
-// netRow is the speeds above the network graph and, at the right, label:
-// the button of the interfaces' menu when there is a menu.
-func netRow(c *ui.Context, tx, rx float64, label, tip string, menu func(m *ui.Menu)) {
-	ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, "↑"+formatBytes(tx)).TextColor(colors.tx).Shrink(0)
-		ui.Text(c, "↓"+formatBytes(rx)).TextColor(colors.rx).Shrink(0)
-		ui.Spacer(c)
-		if menu != nil {
-			netLabelButton(c, label, tip, menu)
-		} else {
-			widgets.Muted(c, label)
-		}
+// netRow is the speeds of v above the network graph and, at the right,
+// what label makes.
+func (a *App) netRow(v func() monitor.NetView, label func()) {
+	ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+		ui.Text(a.live(func() string { return "↑" + formatBytes(v().TxRate) })).Style(style.TextColor(colors.tx), style.NoShrink(true))
+		ui.Text(a.live(func() string { return "↓" + formatBytes(v().RxRate) })).Style(style.TextColor(colors.rx), style.NoShrink(true))
+		ui.Spacer()
+		label()
 	})
 }
 
-func latencyRow(c *ui.Context, latency string) {
-	ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, latency).TextColor(theme.Accent)
-		ui.Spacer(c)
-		widgets.Muted(c, locales.Latency())
+func latencyRow(latency func() string) {
+	ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+		ui.Text(latency).Style(style.TextColor(style.Palette.Accent))
+		ui.Spacer()
+		widgets.Muted(locales.Latency())
 	})
 }
 
@@ -165,113 +187,105 @@ func usage(used, total uint64) string {
 
 // procTable is the processes using the most memory; a click opens the
 // process manager with open, when it is not nil.
-func procTable(c *ui.Context, procs []monitor.Proc, open func()) {
+func (a *App) procTable(procs func() []monitor.Proc, open func()) {
 	headText := colors.procHeadText
-	table := ui.Column(c).Border(1, colors.frame).Background(colors.procTable)
+	table := ui.Column().Style(style.BorderWidth(1), style.BorderColor(colors.frame), style.Background(colors.procTable))
 	if open != nil {
-		table.Cursor(ui.CursorPointer).Tooltip(locales.OpenProcesses()).Role(ui.RoleButton).Label(locales.OpenProcesses())
-		if table.Clicked() {
-			open()
-		}
+		table.Style(style.Cursor(style.CursorPointer)).Tooltip(locales.OpenProcesses()).Role(ui.RoleButton).Label(locales.OpenProcesses()).
+			OnClick(a.on(open))
 	}
 	table.Children(func() {
-		ui.Row(c).Background(colors.procHead).PaddingX(6).Height(20).Children(func() {
-			ui.Text(c, locales.Memory()).Width(54).TextColor(headText).FontSize(12)
-			ui.Text(c, locales.Cpu()).Width(40).TextColor(headText).FontSize(12)
-			ui.Text(c, locales.Command()).TextColor(headText).FontSize(12)
+		ui.Row().Style(style.Background(colors.procHead), style.Padding(0, 6, 0, 6), style.Height(20)).Children(func() {
+			ui.Text(locales.Memory()).Style(style.Width(54), style.TextColor(headText), style.FontSize(12))
+			ui.Text(locales.Cpu()).Style(style.Width(40), style.TextColor(headText), style.FontSize(12))
+			ui.Text(locales.Command()).Style(style.TextColor(headText), style.FontSize(12))
 		})
-		for i, p := range procs {
-			ui.Row(c.Key(i)).PaddingX(6).Height(19).Children(func() {
-				ui.Text(c, formatBytes(float64(p.RSS))).Width(54).FontSize(12)
-				ui.Text(c, fmt.Sprintf("%.1f", p.CPU)).Width(40).FontSize(12)
-				ui.Text(c, p.Name).FontSize(12).SingleLine().Grow(1).MinWidth(0)
+		a.rows(func() int { return len(procs()) }, func(i int) {
+			cell := func(fn func(p monitor.Proc) string) func() string {
+				return a.live(func() string { return fn(at(procs(), i)) })
+			}
+			ui.Row().Style(style.Padding(0, 6, 0, 6), style.Height(19)).Children(func() {
+				ui.Text(cell(func(p monitor.Proc) string { return formatBytes(float64(p.RSS)) })).Style(style.Width(54), style.FontSize(12))
+				ui.Text(cell(func(p monitor.Proc) string { return fmt.Sprintf("%.1f", p.CPU) })).Style(style.Width(40), style.FontSize(12))
+				ui.Text(cell(func(p monitor.Proc) string { return p.Name })).Style(style.FontSize(12), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			})
-		}
+		})
 	})
 }
 
-func diskTable(c *ui.Context, disks []monitor.Disk) {
-	ui.Column(c).Margin(6, 0, 0, 0).Border(1, colors.frame).Background(colors.diskTable).Children(func() {
-		ui.Row(c).PaddingX(6).Height(20).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Text(c, locales.DiskPath()).Grow(1).FontSize(12)
-			ui.Text(c, locales.DiskFreeSize()).FontSize(12)
+func (a *App) diskTable(disks func() []monitor.Disk) {
+	ui.Column().Style(style.Margin(6, 0, 0, 0), style.BorderWidth(1), style.BorderColor(colors.frame), style.Background(colors.diskTable)).Children(func() {
+		ui.Row().Style(style.Padding(0, 6, 0, 6), style.Height(20), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(locales.DiskPath()).Style(style.Grow(1), style.FontSize(12))
+			ui.Text(locales.DiskFreeSize()).Style(style.FontSize(12))
 		})
-		for i, d := range disks {
-			ui.Row(c.Key(i)).PaddingX(6).Height(19).Gap(6).Children(func() {
-				ui.Text(c, d.Mount).FontSize(12).SingleLine().Grow(1).MinWidth(0)
-				ui.Text(c, formatBytes(float64(d.Avail))+"/"+formatBytes(float64(d.Size))).FontSize(12)
+		a.rows(func() int { return len(disks()) }, func(i int) {
+			disk := func() monitor.Disk { return at(disks(), i) }
+			ui.Row().Style(style.Padding(0, 6, 0, 6), style.Height(19), style.Gap(6)).Children(func() {
+				ui.Text(a.live(func() string { return disk().Mount })).Style(style.FontSize(12), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+				ui.Text(a.live(func() string {
+					d := disk()
+					return formatBytes(float64(d.Avail)) + "/" + formatBytes(float64(d.Size))
+				})).Style(style.FontSize(12))
 			})
-		}
+		})
 	})
 }
 
 // sessionPanel is the list of open sessions: the vertical tabs, or the
 // saved connections on the other page of the panel (conntree.go).
-func (a *App) sessionPanel(c *ui.Context) {
-	ui.Column(c).Fill().BorderWidth(1, 0, 0, 0).BorderColor(colors.frame).Children(func() {
-		a.leftPanelHeader(c)
-		if a.left.page == leftConnections {
-			a.connectionPage(c)
-			return
+func (a *App) sessionPanel() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.BorderColor(colors.frame), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		a.leftPanelHeader()
+		ui.Show(a.live(func() bool { return a.left.page == leftConnections }), a.connectionPage, a.sessionList)
+	})
+}
+
+// sessionList is the list of the open sessions, new tabs and panel rows,
+// and the hint without any.
+func (a *App) sessionList() {
+	// The row selected is a.active's: closeSession and moveSessions keep
+	// it on the right row. A panel row is never it (leavePanelRow).
+	chosen := a.bind(a.current, func(s *Session) {
+		if i := slices.Index(a.sessions, s); i >= 0 {
+			from := a.active
+			a.active = i
+			a.leavePanelRow(from) // the keys move over a panel row
 		}
-		// No Key: with one, the list follows the chosen session by it, and
-		// chooses none once that session is gone, even though a.active
-		// already holds the neighbor closeSession picked, which is on the
-		// same row. a.active is the app's: closeSession and moveSessions
-		// keep it on the right row.
-		a.sessList.Selected = &a.active
+	})
+	drop := newListDrop(a)
+	a.listDrop = drop
+	a.sessList = ui.List(a.live(func() []*Session { return slices.Clone(a.sessions) }), func(s *Session) *Session { return s }, func(s *Session, r ui.ListRow) {
+		// A new tab becomes a session's in its row.
+		ui.DynamicOn(a.live(func() bool { return s.isNewTab() }), func(bool) { a.sessionRow(s, r, drop) })
+	}).Select(chosen).
 		// Keep the current session visible while typing elsewhere.
-		a.sessList.KeepAccent = true
-		a.sessList.Label = func(i int) string { return listLabel(a.sessions[i]) }
-		// The rows drag themselves, to reorder and to leave the window
-		// (sessiondrag.go), and choose their session as they are clicked.
-		a.startListDrop(len(a.sessions))
-		chosen := -1
-		// A row asks to close its session, which closes once the list is
-		// built: closing it in the row would leave the rows after it to
-		// build with fewer sessions than the list was given.
-		// The same goes for "Close all", in the menu of the list's blank
-		// area, with the Layout page of the options below it: a row has
-		// its own menu, so a right click on one never shows this one.
-		var closing *Session
-		closeAll := false
-		from := a.active
-		list := ui.List(c, &a.sessList, len(a.sessions), func(i int) {
-			s := a.sessions[i]
-			row, closed := a.sessionRow(c, s, i == a.active)
-			switch {
-			case closed:
-				closing = s
-			case !s.isPanelTab() && row.Clicked():
-				chosen = i
-			}
-			a.placeRow(row, i)
-		}).Grow(1).Padding(0, 4, 4, 4).ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.CloseAllSessions()).Danger().Disabled(len(a.sessions) == 0).Chosen() {
-				closeAll = true
-			}
-			m.Separator()
-			a.layoutMenuItem(m)
-		}).Children(func() {
-			if len(a.sessions) == 0 {
-				widgets.Muted(c, locales.NoSessions()).Padding(8, 10)
-			}
+		KeepAccent().
+		RowLabel(listLabel).
+		// A row has its own menu, so a right click on one never shows this
+		// one, of the list's blank area.
+		Style(style.Grow(1), style.Padding(0, 4, 4, 4))
+	a.sessList.ContextMenu(func(m *ui.Menu) {
+		m.Item(locales.CloseAllSessions()).Danger().Disabled(len(a.sessions) == 0).OnClick(a.on(a.requestCloseAllSessions))
+		m.Separator()
+		a.layoutMenuItem(m)
+	}).OnShortcut(0, ui.KeyF2, a.on(a.renameKey))
+	a.sessList.Children(func() {
+		ui.Show(a.live(func() bool { return len(a.sessions) == 0 }), func() {
+			widgets.Muted(locales.NoSessions()).Style(style.Padding(8, 10))
 		})
-		if chosen >= 0 {
-			a.chooseRow(c, chosen)
+	})
+	drop.onto(a.sessList.Element)
+	list := a.sessList
+	keepList(&a.sessPlace, list)
+	ui.Watch(chosen.Get, func(s, _ *Session) {
+		if i := slices.Index(a.sessions, s); i >= 0 {
+			list.ScrollTo(i, 0)
 		}
-		a.takeListDrop(list)
-		a.leavePanelRow(from) // the keys move over a panel row
-		a.renameKey(c)
-		if later := a.afterList; later != nil {
-			a.afterList = nil
-			later()
-		}
-		switch {
-		case closeAll:
-			a.requestCloseAllSessions()
-		case closing != nil:
-			a.requestCloseSession(closing)
+	})
+	ui.OnCleanup(func() {
+		if a.sessList == list {
+			a.sessList = nil
 		}
 	})
 }
@@ -289,118 +303,123 @@ func (a *App) sessionCount() int {
 	return n
 }
 
-// sessionRow is the tab of s, a session's or a new tab's dragging it
-// (dragRow), or a panel row. It reports whether the user closed it.
-func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element, closed bool) {
+// sessionRow is the row of s in the session list, r its place there: a
+// session's or a new tab's, which dragging moves (sessiondrag.go), or a
+// panel row.
+func (a *App) sessionRow(s *Session, r ui.ListRow, drop *listDrop) {
 	if s.isPanelTab() {
-		return a.panelRow(c, s)
+		drop.place(a.panelRow(s), s)
+		return
 	}
-	row = ui.Row(c).Gap(8).Padding(5, 4, 5, 8).Radius(5)
-	hovered := row.Hovered()
-	a.dragRow(c, row, s, active)
+	hovered := ui.NewSignal(false)
+	active := r.Selected
+	row := ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8), style.Radius(5)).OnHover(hovered.Set).
+		OnClick(a.on(func() { a.chooseRow(s) }))
+	drop.place(row, s)
+	a.dragRow(row, s, active)
+	closing := a.on(func() { a.requestCloseSession(s) })
+	name := func() { a.sessionName(s, active) }
 	if s.isNewTab() {
 		row.ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.Close()).Danger().Chosen() {
-				closed = true
-			}
+			m.Item(locales.Close()).Danger().OnClick(closing)
 		})
 		row.Children(func() {
 			// As wide as a status dot, so that the names line up.
-			ui.Box(c).Size(8, 8).Center().Shrink(0).Children(func() {
-				ui.Icon(c, icons.Get("app-window")).FontSize(13).TextColor(rowSubColor(active))
+			ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+				ui.Icon(icons.Get("app-window")).Style(style.FontSize(13), style.TextColor(func() style.Color { return rowSubColor(active()) }))
 			})
-			closed = rowText(c, locales.NewTab(), locales.NotConnected(), active, hovered) || closed
+			rowLines(func() { rowName(locales.NewTab, active) }, locales.NotConnected, active, hovered, closing)
 		})
-		return row, closed
+		return
 	}
-	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.Reconnect()).Chosen() {
+	row.ContextMenu(func(m *ui.Menu) { a.sessionMenu(m, s, closing) })
+	// A second click on a session that ended connects it again; the row
+	// takes the press from the list, as it drags its session.
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 &&
+			!a.renaming(s) && s.status != statusConnected && s.status != statusConnecting {
 			a.reconnect(s)
-		}
-		if m.Item(locales.DuplicateSession()).Chosen() {
-			// In a tab of its own, though a new tab is selected.
-			if s.isLocal() {
-				a.openLocal(nil)
-			} else {
-				a.openSessionIn(nil, s.Host)
-			}
-		}
-		a.moveWindowMenu(m, s)
-		m.Separator()
-		if m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).Chosen() {
-			a.transfers.cancelSession(s)
-			s.stopConnection(true)
-			s.status, s.err = statusClosed, nil
-		}
-		m.Separator()
-		a.paneMenu(m, s)
-		m.Separator()
-		a.renameMenu(m, s)
-		m.Separator()
-		if m.Item(locales.Close()).Danger().Chosen() {
-			closed = true
+			a.changed()
 		}
 	})
-	// DoubleClicked, not RowDoubleClicked: the row takes the press from
-	// the list's, as it drags its session and chooses it (sessionPanel).
-	renaming := a.renaming(s)
-	if row.DoubleClicked() && !renaming && s.status != statusConnected && s.status != statusConnecting {
-		a.reconnect(s)
-	}
-	if s.name != "" && !renaming {
-		row.Tooltip(renamedTooltip(s))
-	}
+	row.Tooltip(a.live(func() string {
+		if s.name == "" || a.renaming(s) {
+			return ""
+		}
+		return renamedTooltip(s)
+	}))
 	row.Children(func() {
-		sessionMark(c, s, active)
-		sub := s.target()
-		switch {
-		case s.status != statusConnected:
-			sub = s.statusText()
-		case s.isLocal() && s.programTitle() != "":
-			sub = s.programTitle() // the program's own, as a terminal app's tab
-		}
-		name := func() { a.sessionName(c, s, active) }
-		if renaming {
-			name = func() { a.renameField(c, active) }
-		}
-		closed = rowLines(c, name, sub, active, hovered) || closed
+		sessionMark(a, s, active)
+		sub := a.live(func() string {
+			switch {
+			case s.status != statusConnected:
+				return s.statusText()
+			case s.isLocal() && s.programTitle() != "":
+				return s.programTitle() // the program's own, as a terminal app's tab
+			}
+			return s.target()
+		})
+		rowLines(func() {
+			ui.Show(a.live(func() bool { return a.renaming(s) }), func() { a.renameField(s, active) }, name)
+		}, sub, active, hovered, closing)
 	})
-	return row, closed
 }
 
-// rowText is the name and the line under it of a session row, and its
-// close button, which shows on the selected row and the row hovered. It
-// reports whether the button was clicked.
-func rowText(c *ui.Context, name, sub string, active, hovered bool) bool {
-	return rowLines(c, func() { rowName(c, name, active) }, sub, active, hovered)
+// sessionMenu is the context menu of the row of the session s, which
+// closing closes.
+func (a *App) sessionMenu(m *ui.Menu, s *Session, closing func()) {
+	m.Item(locales.Reconnect()).OnClick(a.on(func() { a.reconnect(s) }))
+	m.Item(locales.DuplicateSession()).OnClick(a.on(func() {
+		// In a tab of its own, though a new tab is selected.
+		if s.isLocal() {
+			a.openLocal(nil)
+		} else {
+			a.openSessionIn(nil, s.Host)
+		}
+	}))
+	a.moveWindowMenu(m, s)
+	m.Separator()
+	m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).OnClick(a.on(func() {
+		a.transfers.cancelSession(s)
+		s.stopConnection(true)
+		s.status, s.err = statusClosed, nil
+	}))
+	m.Separator()
+	a.paneMenu(m, s)
+	m.Separator()
+	a.renameMenu(m, s)
+	m.Separator()
+	m.Item(locales.Close()).Danger().OnClick(closing)
 }
 
-// rowLines is rowText with its name line built by name: the field of a
-// row being renamed (rename.go).
-func rowLines(c *ui.Context, name func(), sub string, active, hovered bool) bool {
-	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+// rowLines is the name line of a session row, which name makes (the field
+// of a row being renamed: rename.go), and the line under it, and the
+// row's close button, which shows on the selected row and the row
+// hovered.
+func rowLines(name func(), sub func() string, active func() bool, hovered *ui.Signal[bool], closing func()) {
+	ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 		name()
-		ui.Text(c, sub).FontSize(11.5).SingleLine().TextColor(rowSubColor(active))
+		ui.Text(sub).Style(style.FontSize(11.5), style.SingleLine(true), style.TextColor(func() style.Color { return rowSubColor(active()) }))
 	})
-	closeBtn := widgets.IconButton(c, "x", locales.CloseSession()).Size(20, 20)
-	if !hovered && !active {
-		closeBtn.Invisible()
-	}
-	return closeBtn.Clicked()
+	widgets.IconButton("x", locales.CloseSession()).
+		Style(style.Width(20), style.Height(20), style.Invisible(func() bool { return !hovered.Get() && !active() })).OnClick(closing)
 }
 
 // rowName is the name line of a session row.
-func rowName(c *ui.Context, name string, active bool) ui.Element {
-	t := ui.Text(c, name).SingleLine()
-	if active {
-		t.Bold()
-	}
-	return t
+func rowName(name func() string, active func() bool) ui.Element {
+	return ui.Text(name).Style(style.SingleLine(true), style.FontWeight(func() style.Weight { return rowWeight(active()) }))
 }
 
-func rowSubColor(active bool) ui.Color {
+func rowWeight(active bool) style.Weight {
 	if active {
-		return theme.AccentText.Alpha(0.8)
+		return style.Bold
 	}
-	return theme.TextMuted
+	return style.Regular
+}
+
+func rowSubColor(active bool) style.Color {
+	if active {
+		return style.Palette.AccentText.Alpha(0.8)
+	}
+	return style.Palette.TextMuted
 }

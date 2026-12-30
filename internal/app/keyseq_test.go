@@ -14,11 +14,12 @@ func TestTerminalDefaultsPage(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if err := tt.Click(locales.OptionsTerminal()); err != nil {
 		t.Fatal(err)
 	}
-	if a.optionsNav.Page != pageTerminal {
-		t.Fatalf("page %q", a.optionsNav.Page)
+	if a.optionsNav.Page.Peek() != pageTerminal {
+		t.Fatalf("page %q", a.optionsNav.Page.Peek())
 	}
 	for _, s := range []string{locales.FieldEncoding(), "UTF-8", locales.EncodingHint(), locales.FieldBackspace(), locales.FieldDelete(),
 		locales.KeySeqDEL(), locales.KeySeqVT220(), locales.KeySequencesNote(), locales.LookRestoreDefaults()} {
@@ -65,6 +66,7 @@ func TestTerminalDefaultsPage(t *testing.T) {
 	a.hosts.Add(h)
 	a.editConnection(h)
 	ed := editorWindow(t, a, p)
+	a.changed()
 	if err := ed.Click(locales.EditorPageTerminal()); err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +95,7 @@ func TestTerminalDefaultsPage(t *testing.T) {
 		t.Fatalf("chosen back: %+v, saved %+v", a.settings, config.LoadSettings())
 	}
 	a.changeSettings(func() { a.settings = want })
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.LookRestoreDefaults()); err != nil {
 		t.Fatal(err)

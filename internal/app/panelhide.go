@@ -1,9 +1,12 @@
 package app
 
 import (
+	"slices"
+
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -56,10 +59,10 @@ func (a *App) openBottomTab(tab int) {
 
 // collapsedMainArea is the main area while the bottom panel is collapsed:
 // the terminal over the panel's row of tabs.
-func (a *App) collapsedMainArea(c *ui.Context) {
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() { a.terminalArea(c) })
-		a.panelTabRow(c, a.bottomTabs(), &a.bottomTab, true)
+func (a *App) collapsedMainArea() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() { a.terminalArea() })
+		a.panelTabRow(a.bottomTabs(), &a.bottomTab, true)
 	})
 }
 
@@ -70,47 +73,63 @@ func (a *App) collapsedMainArea(c *ui.Context) {
 // that collapses and opens the panel, and the context menu
 // (bottomPanelMenu); a maximized panel's and a panel window's have
 // neither.
-func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed bool) {
-	a.panelTabRowAt(c, tabs, tab, collapsed, false)
+func (a *App) panelTabRow(tabs []bottomTab, tab *int, collapsed bool) {
+	a.panelTabRowAt(tabs, tab, collapsed, false)
 }
 
 // panelTabRowAt is panelTabRow, collapsed at the top of the right column
 // with onTop, its line below it rather than above.
-func (a *App) panelTabRowAt(c *ui.Context, tabs []bottomTab, tab *int, collapsed, onTop bool) {
-	underTerminal := a.drawing == nil && !a.panelMaximized()
-	scroll := &a.panelTabsScroll
+func (a *App) panelTabRowAt(tabs []bottomTab, tab *int, collapsed, onTop bool) {
+	ui.DynamicOn(a.live(func() bool { return a.drawing == nil && !a.panelMaximized() }), func(underTerminal bool) {
+		a.panelTabRowIn(tabs, tab, collapsed, onTop, underTerminal)
+	})
+}
+
+// panelTabRowIn is panelTabRowAt, under the terminal or not.
+func (a *App) panelTabRowIn(tabs []bottomTab, tab *int, collapsed, onTop, underTerminal bool) {
+	kept := &a.panelTabsScroll
 	if a.drawing != nil {
-		scroll = &a.drawing.panelScroll
+		kept = &a.drawing.panelScroll
 	}
-	row := ui.Row(c).PaddingX(6).AlignItems(ui.Center).BorderColor(colors.line)
+	if *kept == nil {
+		*kept = ui.NewScrollState()
+	}
+	scroll := *kept
+	line := style.BorderWidth(0, 0, 1, 0)
 	if collapsed && !onTop {
-		row.BorderWidth(1, 0, 0, 0)
-	} else {
-		row.BorderWidth(0, 0, 1, 0)
+		line = style.BorderWidth(1, 0, 0, 0)
 	}
+	row := ui.Row().Style(style.Padding(0, 6, 0, 6), style.Align(style.Center), style.BorderColor(colors.line), line)
 	if underTerminal {
 		row.ContextMenu(a.bottomPanelMenu)
 	}
 	row.Children(func() {
-		labels := make([]string, len(tabs))
-		for i, t := range tabs {
-			labels[i] = t.label
-		}
 		// The tabs scroll sideways where they do not fit, as in the
 		// right column, so that the buttons stay in view; the wheel
 		// scrolls them too (tabsWheel).
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Scrollbars(false).
-			TrackScroll(scroll).HandleInput(func(ev ui.InputEvent) bool { return tabsWheel(scroll, ev) }).Children(func() {
-			if collapsed {
-				a.collapsedTabs(c, labels, tab)
-			} else {
-				ui.Tabs(c, tab, labels...)
+		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
+			TrackScroll(scroll).OnScroll(func(ev ui.ScrollEvent) bool { return tabsWheel(scroll, ev) }).Children(func() {
+			// The labels are given once: made anew as one changes, as
+			// with the number of transfers.
+			labels := func() []string {
+				out := make([]string, len(tabs))
+				for i, t := range tabs {
+					out[i] = t.label()
+				}
+				return out
 			}
+			ui.DynamicOnFunc(a.live(labels), func(labels []string) {
+				if collapsed {
+					a.collapsedTabs(labels, tab)
+				} else {
+					ui.Tabs(a.bound(tab), labels...)
+				}
+			}, slices.Equal)
 		})
 		if underTerminal {
-			a.bottomPanelButton(c)
+			a.bottomPanelButton()
 		}
-		a.panelCornerButtons(c, *tab)
+		a.panelCornerButtons(tab)
 	})
 }
 
@@ -118,43 +137,53 @@ func (a *App) panelTabRowAt(c *ui.Context, tabs []bottomTab, tab *int, collapsed
 // look with none chosen, as no page shows, and a click on one, the tab
 // of *tab's included, which ui.Tabs would not report, opens the panel on
 // it.
-func (a *App) collapsedTabs(c *ui.Context, labels []string, tab *int) {
-	t := c.Theme()
-	chosen := *tab
-	tabs := ui.TabsBase(c, &chosen, len(labels))
-	tabs.List.Gap(t.Space(1)).Children(func() {
-		for i, label := range labels {
-			el := tabs.Tab(i).Padding(t.Space(2), t.Space(3)).FocusRing(false).TextColor(t.TextMuted)
-			if el.Hovered() {
-				el.TextColor(t.Text)
-			}
-			el.Children(func() { ui.Text(c, label).SingleLine() })
-			if el.Clicked() {
-				chosen = i
-			}
+func (a *App) collapsedTabs(labels []string, tab *int) {
+	chosen := ui.NewSignal(*tab)
+	tabs := ui.TabsBase(chosen)
+	open := func(i int) {
+		*tab = i
+		a.setBottomPanelHidden(false)
+		a.changed()
+	}
+	// The arrows choose a tab too, which opens the panel.
+	ui.Watch(chosen.Get, func(i, _ int) {
+		if i != *tab {
+			open(i)
 		}
 	})
-	if chosen != *tab || tabs.List.Changed() {
-		*tab = chosen
-		a.setBottomPanelHidden(false)
-	}
+	tabs.List.Style(style.Direction(style.Horizontal), style.Gap(space(1))).Children(func() {
+		for i, label := range labels {
+			tabs.Tab().Style(style.Padding(space(2), space(3)), style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Text))).
+				FocusRing(false).OnClick(func() { open(i) }).
+				Children(func() { ui.Text(label).Style(style.SingleLine(true)) })
+		}
+	})
 }
 
 // bottomPanelButton is the button that collapses the bottom panel, a
 // chevron down, or opens it, a chevron up; alone on the right, where it
 // hides beside the terminal, the chevrons point right and left.
-func (a *App) bottomPanelButton(c *ui.Context) {
-	hide, show := "chevron-down", "chevron-up"
-	if a.panelAloneOnRight() {
-		hide, show = "chevron-right", "chevron-left"
+func (a *App) bottomPanelButton() {
+	type look struct {
+		icon   string
+		hidden bool
 	}
-	icon, label := hide, locales.HidePanel()
-	if a.bottomHidden {
-		icon, label = show, locales.ShowPanel()
-	}
-	if widgets.IconButton(c, icon, label).Clicked() {
-		a.toggleBottomPanel()
-	}
+	ui.DynamicOn(a.live(func() look {
+		hide, show := "chevron-down", "chevron-up"
+		if a.panelAloneOnRight() {
+			hide, show = "chevron-right", "chevron-left"
+		}
+		if a.bottomHidden {
+			return look{show, true}
+		}
+		return look{hide, false}
+	}), func(l look) {
+		label := locales.HidePanel
+		if l.hidden {
+			label = locales.ShowPanel
+		}
+		widgets.IconButton(l.icon, label).OnClick(a.on(a.toggleBottomPanel))
+	})
 }
 
 // bottomPanelMenu is the context menu of the bottom panel's row of tabs
@@ -165,13 +194,9 @@ func (a *App) bottomPanelMenu(m *ui.Menu) {
 	if a.bottomHidden {
 		label = locales.ShowPanel()
 	}
-	if m.Item(label).Chosen() {
-		a.toggleBottomPanel()
-	}
+	m.Item(label).OnClick(a.on(a.toggleBottomPanel))
 	m.Separator()
-	if m.Item(a.movePanelLabel()).Chosen() {
-		a.setPanelOnRight(!a.panelOnRight())
-	}
+	m.Item(a.movePanelLabel()).OnClick(a.on(func() { a.setPanelOnRight(!a.panelOnRight()) }))
 	m.Separator()
 	a.layoutMenuItem(m)
 }
@@ -180,10 +205,10 @@ func (a *App) bottomPanelMenu(m *ui.Menu) {
 // over the panel's tabs scroll them sideways while they do not fit: down
 // toward the last tab. Sideways scrolling, and any while they fit, goes on
 // to the container as it would without it.
-func tabsWheel(s *ui.ScrollState, ev ui.InputEvent) bool {
-	if ev.Kind != ui.InputScroll || ev.DX != 0 || ev.DY == 0 || s.MaxX <= 0 || ev.Mods&ui.Ctrl != 0 {
+func tabsWheel(s *ui.ScrollState, ev ui.ScrollEvent) bool {
+	if ev.DX != 0 || ev.DY == 0 || s.MaxX() <= 0 || ev.Mods&ui.Ctrl != 0 {
 		return false
 	}
-	s.X = min(max(s.X+ev.DY, 0), s.MaxX)
+	s.ScrollTo(min(max(s.X()+ev.DY, 0), s.MaxX()), 0)
 	return true
 }

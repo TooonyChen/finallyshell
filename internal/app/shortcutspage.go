@@ -1,23 +1,25 @@
 package app
 
 import (
+	"cmp"
 	"runtime"
 
 	"finallyshell/internal/config"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// shortcutsPage is the state of Options › Terminal › Shortcuts: the row
-// chosen, and the dialog that takes a new key for it.
+// shortcutsPage is the state of Options › Terminal › Shortcuts: the
+// dialog that takes a new key for an action.
 type shortcutsPage struct {
-	list ui.ListState
-	row  int
 	// capturing shows the dialog for the action of capture.
 	capturing bool
 	capture   keyCapture
+	// row is the action chosen in the table.
+	row shortcutID
 }
 
 // keyCapture is what the dialog took: the key pressed last, for the
@@ -35,16 +37,12 @@ var optionAsAltShown = runtime.GOOS == "darwin"
 // shortcutsPageView is the Shortcuts page: the actions and their keys,
 // as FinalShell's, with Change, Reset and Reset all, and Option as Alt on
 // macOS.
-func (a *App) shortcutsPageView(c *ui.Context) {
-	p := &a.shortcutsUI
+func (a *App) shortcutsPageView() {
 	goos := runtime.GOOS
 	if optionAsAltShown {
-		ui.Column(c).Gap(4).Padding(0, 0, 6, 0).Children(func() {
-			on := a.settings.OptionAsAlt
-			if ui.Checkbox(c, &on, locales.OptionAsAlt()).Changed() {
-				a.changeSettings(func() { a.settings.OptionAsAlt = on })
-			}
-			widgets.Muted(c, locales.OptionAsAltNote()).FontSize(12).PaddingStart(18)
+		ui.Column().Style(s.Gap(4), s.Padding(0, 0, 6, 0)).Children(func() {
+			a.settingCheck(locales.OptionAsAlt(), &a.settings.OptionAsAlt)
+			widgets.Muted(locales.OptionAsAltNote()).Style(s.FontSize(12), s.PaddingStart(18))
 		})
 	}
 	cols := []ui.TableColumn{
@@ -52,44 +50,47 @@ func (a *App) shortcutsPageView(c *ui.Context) {
 		{Title: locales.ShortcutColKey(), ID: "key", Width: 130},
 		{Title: locales.ShortcutColDefault(), ID: "default", Width: 130},
 	}
-	p.list.Selected = &p.row
-	p.list.Label = func(i int) string { return shortcutActions[i].title() }
-	table := ui.Table(c, &p.list, cols, len(shortcutActions), func(row, col int) {
-		act := &shortcutActions[row]
+	chosen := a.bind(func() shortcutID { return cmp.Or(a.shortcutsUI.row, shortcutActions[0].id) }, func(id shortcutID) { a.shortcutsUI.row = id })
+	custom := func(id shortcutID) bool { return *actionOf(id).field(&a.settings.Shortcuts) != "" }
+	ids := make([]shortcutID, len(shortcutActions))
+	for i := range shortcutActions {
+		ids[i] = shortcutActions[i].id
+	}
+	ui.Table(ids, func(id shortcutID) shortcutID { return id }, cols, func(id shortcutID, col int) {
+		act := actionOf(id)
 		switch col {
 		case 0:
-			ui.Text(c, act.title()).SingleLine()
+			ui.Text(act.title()).Style(s.SingleLine(true))
 		case 1:
-			t := ui.Text(c, a.shortcutLabel(act.id)).SingleLine()
-			if *act.field(&a.settings.Shortcuts) != "" {
-				t.Bold() // the user's
-			}
+			ui.Text(a.live(func() string { return a.shortcutLabel(id) })).Style(s.SingleLine(true), s.FontWeight(a.live(func() s.Weight {
+				if custom(id) { // the user's
+					return s.Bold
+				}
+				return s.Regular
+			})))
 		case 2:
-			t := ui.Text(c, act.defaultKey(goos).label(goos, act.digits)).SingleLine()
-			if row != p.row {
-				t.TextColor(theme.TextMuted)
-			}
+			ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(s.SingleLine(true), s.TextColor(func() s.Color {
+				if chosen.Get() == id {
+					return s.Color{} // the chosen row's
+				}
+				return s.Palette.TextMuted
+			}))
 		}
-	}).Height(328)
-	chosen := p.row >= 0 && p.row < len(shortcutActions)
-	if table.Submitted() && chosen {
-		a.startCapture(shortcutActions[p.row].id)
-	}
-	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, locales.ShortcutChange()).Disabled(!chosen).Clicked() {
-			a.startCapture(shortcutActions[p.row].id)
-		}
-		if ui.Button(c, locales.ShortcutReset()).Disabled(!chosen || *shortcutActions[max(p.row, 0)].field(&a.settings.Shortcuts) == "").Clicked() {
-			act := &shortcutActions[p.row]
+	}).RowHeight(0).Select(chosen).RowLabel(func(id shortcutID) string { return actionOf(id).title() }).
+		OnActivate(a.onWith(a.startCapture)).Style(s.Height(328))
+	ui.Row().Style(s.Gap(8)).Children(func() {
+		ui.Button(locales.ShortcutChange()).OnClick(a.on(func() { a.startCapture(chosen.Peek()) }))
+		ui.Button(locales.ShortcutReset()).Disabled(a.live(func() bool { return !custom(chosen.Get()) })).OnClick(a.on(func() {
+			act := actionOf(chosen.Peek())
 			a.changeSettings(func() { rebind(&a.settings.Shortcuts, goos, act.id, act.defaultKey(goos)) })
-		}
-		ui.Box(c).Grow(1)
-		if ui.Button(c, locales.ShortcutResetAll()).Disabled(a.settings.Shortcuts == config.Shortcuts{}).Clicked() {
+		}))
+		ui.Box().Style(s.Grow(1))
+		ui.Button(locales.ShortcutResetAll()).Disabled(a.live(func() bool { return a.settings.Shortcuts == config.Shortcuts{} })).OnClick(a.on(func() {
 			a.changeSettings(func() { a.settings.Shortcuts = config.Shortcuts{} })
-		}
+		}))
 	})
-	widgets.Muted(c, locales.ShortcutsNote()).FontSize(12)
-	a.captureDialog(c)
+	widgets.Muted(locales.ShortcutsNote()).Style(s.FontSize(12))
+	a.captureDialog()
 }
 
 // startCapture opens the dialog that takes a new key for id.
@@ -101,29 +102,29 @@ func (a *App) startCapture(id shortcutID) {
 // captureDialog takes a key for an action: the key pressed shows, with
 // why it cannot be the action's (a key the shell or the system needs) or
 // what it clashes with, and OK binds it.
-func (a *App) captureDialog(c *ui.Context) {
+func (a *App) captureDialog() {
 	p := &a.shortcutsUI
 	goos := runtime.GOOS
-	ui.Modal(c, &p.capturing, func() {
+	ui.Dialog(a.bound(&p.capturing), func(panel ui.Element) {
+		dialogWidth(panel)
 		cp := &p.capture
 		act := actionOf(cp.id)
-		ui.Column(c).Width(420).Gap(10).Children(func() {
-			ui.Text(c, locales.ShortcutCaptureTitle(act.title())).FontSize(15).Bold()
+		// A press beside the box, or on OK while the key is refused, leaves the
+		// box waiting for a key.
+		ui.Column().Style(s.Width(420), s.Gap(10)).KeepFocus().Children(func() {
+			ui.Text(locales.ShortcutCaptureTitle(act.title())).Style(s.FontSize(15), s.FontWeight(s.Bold))
 			prompt := locales.ShortcutCapturePrompt()
 			if act.digits {
 				prompt = locales.ShortcutCaptureDigits()
 			}
-			widgets.Muted(c, prompt)
-			text := locales.ShortcutCaptureWaiting()
-			if cp.taken {
-				text = cp.key.label(goos, act.digits)
-			}
-			field := ui.Box(c).Height(44).Center().Radius(6).Border(1, theme.Border).Background(theme.Surface).
+			widgets.Muted(prompt)
+			ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface),
+				s.Focused(s.BorderWidth(2), s.BorderColor(s.Palette.Accent))).
 				Focusable().AutoFocus().Label(locales.ShortcutCaptureTitle(act.title())).
-				HandleInput(func(ev ui.InputEvent) bool {
+				OnKey(func(ev ui.KeyEvent) bool {
 					// Escape alone closes the dialog; the modifiers alone
 					// wait for a key.
-					if ev.Kind != ui.InputKeyDown || ev.Key == ui.KeyUnknown || ev.Key == ui.KeyEscape && ev.Mods == 0 {
+					if ev.Key == ui.KeyUnknown || ev.Key == ui.KeyEscape && ev.Mods == 0 {
 						return false
 					}
 					k := keyCombo{ev.Mods, ev.Key}
@@ -131,48 +132,54 @@ func (a *App) captureDialog(c *ui.Context) {
 						k.Key = ui.Key1
 					}
 					cp.key, cp.taken = k, true
+					a.changed()
 					return true
-				})
-			if field.Focused() {
-				field.Border(2, theme.Accent)
-			}
-			field.Children(func() {
-				t := ui.Text(c, text).FontSize(16)
-				if !cp.taken {
-					t.TextColor(theme.TextMuted)
-				}
+				}).Children(func() {
+				ui.Text(a.live(func() string {
+					if cp.taken {
+						return cp.key.label(goos, act.digits)
+					}
+					return locales.ShortcutCaptureWaiting()
+				})).Style(s.FontSize(16), s.TextColor(a.live(func() s.Color {
+					if cp.taken {
+						return s.Palette.Text
+					}
+					return s.Palette.TextMuted
+				})))
 			})
-			problem := keyOK
-			if cp.taken {
-				problem = checkShortcut(goos, cp.id, cp.key)
+			problem := func() shortcutProblem {
+				if cp.taken {
+					return checkShortcut(goos, cp.id, cp.key)
+				}
+				return keyOK
 			}
-			switch {
-			case problem != keyOK:
-				ui.Text(c, problem.message(goos)).TextColor(colors.problemText)
-			case cp.taken:
+			ui.DynamicOn(a.live(func() keyCapture { return *cp }), func(keyCapture) {
+				if p := problem(); p != keyOK {
+					ui.Text(p.message(goos)).Style(s.TextColor(colors.problemText))
+					return
+				}
+				if !cp.taken {
+					return
+				}
 				for _, id := range shortcutConflicts(&a.settings.Shortcuts, goos, cp.id, cp.key) {
-					ui.Text(c, locales.ShortcutConflict(actionOf(id).title())).TextColor(colors.warningText)
+					ui.Text(locales.ShortcutConflict(actionOf(id).title())).Style(s.TextColor(colors.warningText))
 				}
 				if terminalKeyClash(cp.key, act.digits) {
-					ui.Text(c, locales.ShortcutTerminalKey()).TextColor(colors.warningText)
+					ui.Text(locales.ShortcutTerminalKey()).Style(s.TextColor(colors.warningText))
 				}
 				if altShellKey(goos, cp.id, cp.key) {
-					ui.Text(c, locales.ShortcutShellAltWarn()).TextColor(colors.warningText)
+					ui.Text(locales.ShortcutShellAltWarn()).Style(s.TextColor(colors.warningText))
 				}
-			}
-			ui.Row(c).Gap(8).Padding(6, 0, 0, 0).Children(func() {
-				if ui.Button(c, locales.ShortcutUseDefault()).Clicked() {
-					cp.key, cp.taken = act.defaultKey(goos), true
-				}
-				ui.Box(c).Grow(1)
-				if ui.Button(c, locales.Cancel()).Clicked() {
-					p.capturing = false
-				}
-				if ui.PrimaryButton(c, locales.Ok()).Disabled(!cp.taken || problem != keyOK).Clicked() {
+			})
+			ui.Row().Style(s.Gap(8), s.Padding(6, 0, 0, 0)).Children(func() {
+				ui.Button(locales.ShortcutUseDefault()).OnClick(a.on(func() { cp.key, cp.taken = act.defaultKey(goos), true }))
+				ui.Box().Style(s.Grow(1))
+				ui.Button(locales.Cancel()).OnClick(a.on(func() { p.capturing = false }))
+				ui.PrimaryButton(locales.Ok()).Disabled(a.live(func() bool { return !cp.taken || problem() != keyOK })).OnClick(a.on(func() {
 					id, k := cp.id, cp.key
 					a.changeSettings(func() { rebind(&a.settings.Shortcuts, goos, id, k) })
 					p.capturing = false
-				}
+				}))
 			})
 		})
 	})

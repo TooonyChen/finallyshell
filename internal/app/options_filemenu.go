@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -17,8 +18,9 @@ type fileMenuOptionRow struct {
 	separator int // distinguishes separator rows from one another
 }
 
-func (a *App) fileMenusPage(c *ui.Context) {
-	order := resolveFileMenuOrder(a.settings.SFTPMenuOrder)
+// fileMenuRows are the rows of the page for order: those of the actions
+// this version knows, and the separators.
+func fileMenuRows(order []string) []fileMenuOptionRow {
 	rows := make([]fileMenuOptionRow, 0, len(order))
 	separators := 0
 	for i, id := range order {
@@ -30,75 +32,88 @@ func (a *App) fileMenusPage(c *ui.Context) {
 			rows = append(rows, fileMenuOptionRow{id, i, 0})
 		}
 	}
+	return rows
+}
 
-	list := &a.fileMenuOptions
-	list.Key = func(i int) any {
-		row := rows[i]
-		if row.id == fileMenuSeparator {
-			return row.separator
-		}
-		return row.id
-	}
-	list.Label = func(i int) string {
-		if id := rows[i].id; id != fileMenuSeparator {
-			return fileActions[id].label()
-		}
+func (r fileMenuOptionRow) label() string {
+	if r.id == fileMenuSeparator {
 		return locales.SftpMenuSeparator()
 	}
-	list.Reorder = func(from []int, to int) {
-		before := len(order)
-		if to < len(rows) {
-			before = rows[to].index
-		}
-		a.moveFileMenuItem(order, rows[from[0]].index, before)
+	return fileActions[r.id].label()
+}
+
+func (a *App) fileMenusPage() {
+	order := func() []string { return resolveFileMenuOrder(a.settings.SFTPMenuOrder) }
+	type rowKey struct {
+		id        string
+		separator int
 	}
-	ui.Column(c).Height(320).Border(1, theme.Border).Radius(6).Clip().Children(func() {
-		ui.List(c, list, len(rows), func(i int) {
-			row := rows[i]
-			line := ui.Row(c).Padding(5, 9).Gap(8).AlignItems(ui.Center)
-			line.ContextMenu(func(m *ui.Menu) {
-				if m.Item(locales.SftpMenuMoveUp()).Disabled(i == 0).Chosen() {
-					a.moveFileMenuItem(order, row.index, rows[i-1].index)
+	var list *ui.ListElement[fileMenuOptionRow, rowKey]
+	ui.Column().Style(s.Height(320), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
+		list = ui.List(a.live(func() []fileMenuOptionRow { return fileMenuRows(order()) }), func(r fileMenuOptionRow) rowKey { return rowKey{r.id, r.separator} }, a.fileMenuRow).
+			RowLabel(fileMenuOptionRow.label).
+			Reorder(func(from []int, to int) {
+				order := order()
+				rows := fileMenuRows(order)
+				before := len(order)
+				if to < len(rows) {
+					before = rows[to].index
 				}
-				if m.Item(locales.SftpMenuMoveDown()).Disabled(i+1 == len(rows)).Chosen() {
-					a.moveFileMenuItem(order, row.index, rows[i+1].index+1)
-				}
-				if row.id == fileMenuSeparator && m.Item(locales.SftpMenuRemoveSeparator()).Chosen() {
-					a.saveFileMenuOrder(slices.Delete(slices.Clone(order), row.index, row.index+1))
-				}
-			})
-			line.Children(func() {
-				ui.Icon(c, icons.Get("grip-vertical")).FontSize(14).TextColor(theme.TextMuted)
-				if row.id == fileMenuSeparator {
-					line.Focusable().Label(locales.SftpMenuSeparator())
-					widgets.Muted(c, locales.SftpMenuSeparator())
-					ui.Box(c).Height(1).Grow(1).Background(theme.Border)
-					return
-				}
-				action := fileActions[row.id]
-				show := !a.settings.SFTPMenuHidden.Has(row.id)
-				if ui.Checkbox(c, &show, action.label()).Grow(1).Changed() {
-					a.changeSettings(func() {
-						a.settings.SFTPMenuHidden = a.settings.SFTPMenuHidden.Toggle(row.id)
-					})
-				}
-				widgets.Muted(c, fileMenuPlaceLabel(action.places)).FontSize(12)
-			})
-		}).Grow(1).Label(locales.OptionsSftpMenus())
+				a.moveFileMenuItem(order, rows[from[0]].index, before)
+			}).
+			Style(s.Grow(1))
+		list.Label(locales.OptionsSftpMenus())
 	})
-	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, locales.SftpMenuAddSeparator()).Clicked() {
-			a.saveFileMenuOrder(append(order, fileMenuSeparator))
-			list.ScrollTo(len(rows), ui.End)
-		}
-		if ui.Button(c, locales.LayoutRestoreDefaults()).
-			Disabled(a.settings.SFTPMenuOrder == "" && a.settings.SFTPMenuHidden == "").Clicked() {
+	ui.Row().Style(s.Gap(8)).Children(func() {
+		ui.Button(locales.SftpMenuAddSeparator()).OnClick(a.on(func() {
+			a.saveFileMenuOrder(append(order(), fileMenuSeparator))
+			list.ScrollToEnd()
+		}))
+		ui.Button(locales.LayoutRestoreDefaults()).
+			Disabled(a.live(func() bool { return a.settings.SFTPMenuOrder == "" && a.settings.SFTPMenuHidden == "" })).OnClick(a.on(func() {
 			a.changeSettings(func() {
 				a.settings.SFTPMenuOrder = ""
 				a.settings.SFTPMenuHidden = ""
 			})
-			list.ScrollTo(0, ui.Start)
+			list.ScrollTo(0, s.Start)
+		}))
+	})
+}
+
+// fileMenuRow is a row of the page: an action, with a check box to show
+// it, or a separator. It drags to another place, as its menu moves it.
+func (a *App) fileMenuRow(row fileMenuOptionRow, at ui.ListRow) {
+	line := ui.Row().Style(s.Padding(5, 9), s.Gap(8), s.Align(s.Center))
+	line.ContextMenu(func(m *ui.Menu) {
+		order := resolveFileMenuOrder(a.settings.SFTPMenuOrder)
+		rows, i := fileMenuRows(order), at.Index()
+		m.Item(locales.SftpMenuMoveUp()).Disabled(i == 0).OnClick(a.on(func() {
+			a.moveFileMenuItem(order, rows[i].index, rows[i-1].index)
+		}))
+		m.Item(locales.SftpMenuMoveDown()).Disabled(i+1 == len(rows)).OnClick(a.on(func() {
+			a.moveFileMenuItem(order, rows[i].index, rows[i+1].index+1)
+		}))
+		if row.id == fileMenuSeparator {
+			m.Item(locales.SftpMenuRemoveSeparator()).OnClick(a.on(func() {
+				a.saveFileMenuOrder(slices.Delete(slices.Clone(order), rows[i].index, rows[i].index+1))
+			}))
 		}
+	})
+	line.Children(func() {
+		ui.Icon(icons.Get("grip-vertical")).Style(s.FontSize(14), s.TextColor(s.Palette.TextMuted))
+		if row.id == fileMenuSeparator {
+			line.Focusable().Label(locales.SftpMenuSeparator())
+			widgets.Muted(locales.SftpMenuSeparator())
+			ui.Box().Style(s.Height(1), s.Grow(1), s.Background(s.Palette.Border))
+			return
+		}
+		action := fileActions[row.id]
+		a.check(action.label(), func() bool { return !a.settings.SFTPMenuHidden.Has(row.id) }, func(bool) {
+			a.changeSettings(func() {
+				a.settings.SFTPMenuHidden = a.settings.SFTPMenuHidden.Toggle(row.id)
+			})
+		}).Style(s.Grow(1))
+		widgets.Muted(fileMenuPlaceLabel(action.places)).Style(s.FontSize(12))
 	})
 }
 

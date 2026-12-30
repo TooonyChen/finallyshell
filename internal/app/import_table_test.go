@@ -72,6 +72,7 @@ func openTable(t *testing.T, a *App, p *fakePlatform, path string) *ui.Tester {
 	if a.imp.source.Kind != importer.Table {
 		t.Fatalf("opened on %s", a.imp.source.Kind)
 	}
+	a.changed()
 	p.until(t, "the list read", func() bool { return !a.imp.busy })
 	tt.Frame()
 	return tt
@@ -147,6 +148,7 @@ func TestImportTable(t *testing.T) {
 	}
 	for i, pw := range map[int]string{0: "sample-password-1", 2: "sample,password-2"} {
 		key := hostSecretKey(hosts[i].ID, secretPassword)
+		a.changed()
 		p.until(t, "the password stored", func() bool { return p.secrets()[key] == pw })
 		if !hosts[i].RemembersPassword() {
 			t.Errorf("%s does not remember its password", hosts[i].Title())
@@ -216,6 +218,7 @@ func TestImportTableTemplate(t *testing.T) {
 		p.SetLocale(lang)
 		a.importKind = importer.Table
 		_, tt := openImport(t, a, p) // the chooser canceled
+		a.changed()
 		if !tt.HasText(locales.TableNotFound()) {
 			t.Fatalf("texts %q", tt.Texts())
 		}

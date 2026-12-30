@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -63,19 +64,15 @@ func (f *fileState) deriveRows(cursor string) {
 	f.row = slices.IndexFunc(f.shown, func(e remotefs.Entry) bool { return cursor != "" && e.Name == cursor })
 	// What is chosen is what shows chosen: Delete or Download never acts
 	// on a row the search hides, nor does it come back chosen.
-	if f.chosen.Len() > 0 {
+	if len(f.chosen.PeekKeys()) > 0 {
 		shown := make(map[string]bool, len(f.shown))
 		for _, e := range f.shown {
 			shown[e.Name] = true
 		}
-		var hidden []string
-		for name := range f.chosen.All() {
+		for _, name := range f.chosen.PeekKeys() {
 			if !shown[name] {
-				hidden = append(hidden, name)
+				f.chosen.Delete(name)
 			}
-		}
-		for _, name := range hidden {
-			f.chosen.Remove(name)
 		}
 	}
 }
@@ -134,65 +131,63 @@ const (
 // button, which opens the field in its place. Escape or the field's ×
 // empties it and folds it again, as the focus leaving it empty does;
 // while it filters the rows it stays open, showing that they are.
-func (a *App) fileSearchField(c *ui.Context, s *Session) {
+func (a *App) fileSearchField(s *Session) {
+	fs := &s.files.search
+	ui.Show(a.live(func() bool { return fs.open }), func() { a.openFileSearch(s) }, func() {
+		widgets.IconButton("search", locales.SearchFiles()).OnClick(a.on(func() { fs.open, fs.focus = true, true }))
+	})
+}
+
+func (a *App) openFileSearch(s *Session) {
 	f := &s.files
 	fs := &f.search
-	if !fs.open {
-		if widgets.IconButton(c, "search", locales.SearchFiles()).Clicked() {
-			fs.open, fs.focus = true, true
-		}
-		return
-	}
-	t := c.Theme()
+	leave := a.on(func() {
+		f.closeSearch()
+		f.focusTable = true
+	})
 	// As MyGo's SearchField looks, whose own Escape and × empty the field
 	// but keep it.
 	// Its padding and gaps are a little tighter than a text input's, for
 	// the room it has in a narrow panel.
-	box := ui.Row(c.Key("file-search")).AlignItems(ui.Center).Gap(4).Padding(t.Space(1.5), 6).
-		Radius(t.Radius).Background(theme.Surface).Border(1, theme.Border).Cursor(ui.CursorText).
-		Grow(fileSearchGrow).MaxWidth(fileSearchWidth).MinWidth(fileSearchMinWidth)
-	var in ui.Element
-	clear := false
+	hover := style.LightDark(lightTheme.Border.Mix(lightTheme.Text, 0.25), darkTheme.Border.Mix(darkTheme.Text, 0.25))
+	box := ui.Row().Style(style.Align(style.Center), style.Gap(4), style.Padding(space(1.5), 6), style.Radius(lightTheme.Radius), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Cursor(style.CursorText), style.Grow(fileSearchGrow), style.MaxWidth(fileSearchWidth), style.MinWidth(fileSearchMinWidth),
+		style.Hover(style.BorderColor(hover)), style.FocusWithin(style.BorderColor(style.Palette.Accent)))
 	box.Children(func() {
-		ui.Icon(c, icons.Get("search")).FontSize(13).TextColor(theme.TextMuted).Shrink(0)
-		in = ui.TextInputBase(c, &fs.text).Grow(1).MinWidth(0).
-			Placeholder(locales.SearchFiles()).Label(locales.SearchFiles())
-		if fs.text != "" {
-			x := ui.Box(c).Size(14, 14).Center().Radius(7).Shrink(0).Cursor(ui.CursorDefault).
-				Role(ui.RoleButton).Label(locales.ClearFileSearch()).Tooltip(locales.ClearFileSearch())
-			if x.Hovered() {
-				x.Background(theme.Text.Alpha(0.07))
+		ui.Icon(icons.Get("search")).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+		in := ui.TextInputBase(a.bind(func() string { return fs.text }, func(v string) {
+			fs.text = v
+			a.searchFiles(s)
+		})).Placeholder(locales.SearchFiles()).
+			// Enter filters without waiting.
+			OnSubmit(a.on(func() {
+				fs.stopTimer()
+				fs.filter = fs.text
+			})).
+			OnTextKey(func(k ui.TextKey) bool {
+				if k.Key != ui.KeyEscape || k.Mods != 0 {
+					return false
+				}
+				leave()
+				return true
+			}).
+			Style(style.Grow(1), style.MinWidth(0)).Label(locales.SearchFiles())
+		in.OnFocusLeave(func() {
+			if fs.open && fs.text == "" && !in.FocusWithin() { // not as the user switches apps
+				f.closeSearch()
+				a.changed()
 			}
-			x.Children(func() { ui.Icon(c, icons.Get("x")).FontSize(11).TextColor(theme.TextMuted) })
-			clear = x.Clicked()
+		})
+		if fs.focus {
+			fs.focus = false
+			in.AutoFocus()
 		}
+		box.OnClick(func() { in.Focus() })
+		ui.Show(a.live(func() bool { return fs.text != "" }), func() {
+			ui.Box().Style(style.Width(14), style.Height(14), style.Align(style.Center), style.Justify(style.Center), style.Radius(7), style.NoShrink(true), style.Cursor(style.CursorDefault), style.Hover(style.Background(style.Palette.Text.Alpha(0.07)))).
+				Role(ui.RoleButton).Label(locales.ClearFileSearch()).Tooltip(locales.ClearFileSearch()).OnClick(leave).
+				Children(func() { ui.Icon(icons.Get("x")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)) })
+		})
 	})
-	switch {
-	case in.Focused():
-		box.Border(1, theme.Accent)
-	case box.Hovered():
-		box.Border(1, theme.Border.Mix(theme.Text, 0.25))
-	}
-	if fs.focus {
-		in.Focus()
-		fs.focus = false
-	}
-	if box.Clicked() {
-		in.Focus()
-	}
-	switch {
-	case clear || in.Shortcut(0, ui.KeyEscape):
-		f.closeSearch()
-		f.focusTable = true
-	case in.Changed():
-		a.searchFiles(s)
-	case in.Submitted():
-		// Enter filters without waiting.
-		fs.stopTimer()
-		fs.filter = fs.text
-	case fs.text == "" && in.FocusLeft() && !in.FocusWithin():
-		f.closeSearch()
-	}
 }
 
 // fileSearchInputInset is how far the open field's input is from the

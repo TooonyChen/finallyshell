@@ -6,6 +6,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -44,7 +45,7 @@ type optionPage struct {
 	title  func() string
 	// view builds the page below its title; nil shows that it is still to
 	// come.
-	view func(a *App, c *ui.Context)
+	view func(a *App)
 }
 
 // optionPages are the options window's pages, in the order of its tree,
@@ -119,82 +120,64 @@ func (a *App) openOptions() { a.openWindow(optionsWindow, a.optionsView) }
 
 // optionsView is the options window: the pages, and Done below them.
 // The options apply as they change, so there is nothing to confirm.
-func (a *App) optionsView(c *ui.Context) {
+func (a *App) optionsView() {
 	pages := make([]widgets.NavPage, len(optionPages))
 	for i, p := range optionPages {
-		pages[i] = widgets.NavPage{ID: p.id, Parent: p.parent, Title: p.title, View: func(c *ui.Context) {
+		pages[i] = widgets.NavPage{ID: p.id, Parent: p.parent, Title: p.title, View: func() {
 			if p.view == nil {
-				widgets.Muted(c, locales.OptionsComingLater())
+				widgets.Muted(locales.OptionsComingLater())
 				return
 			}
-			p.view(a, c)
+			p.view(a)
 		}}
 	}
-	ui.Column(c).Fill().Children(func() {
-		widgets.NavPages(c, &a.optionsNav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Padding(10, 14).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
-			if ui.PrimaryButton(c, locales.Done()).Clicked() {
-				a.closeWindow(WindowOptions)
-			}
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		widgets.NavPages(&a.optionsNav, pages).Style(s.Grow(1), s.MinHeight(0))
+		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.PrimaryButton(locales.Done()).OnClick(a.on(func() { a.closeWindow(WindowOptions) }))
 		})
 	})
 }
 
 // generalPage is the General page: the language, the appearance, how
 // tabs open, and what closing the window does.
-func (a *App) generalPage(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, locales.SettingsLanguage()).Bold()
-		chosen := a.settings.Language
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &chosen, "", locales.FollowSystem())
+func (a *App) generalPage() {
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		ui.Text(locales.SettingsLanguage()).Style(s.FontWeight(s.Bold))
+		chosen := a.bind(func() string { return a.settings.Language }, a.setLanguage)
+		ui.RadioGroup(func() {
+			ui.Radio(chosen, "", locales.FollowSystem())
 			for _, tag := range a.plat.Languages() {
-				ui.Radio(c, &chosen, tag, i18n.Autonym(tag))
+				ui.Radio(chosen, tag, i18n.Autonym(tag))
 			}
-		}).Row().Gap(16).Label(locales.SettingsLanguage())
-		if chosen != a.settings.Language {
-			a.setLanguage(chosen)
-		}
+		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.SettingsLanguage())
 	})
-	a.appearanceRow(c)
+	a.appearanceRow()
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsTabsAndWindow()).Bold()
-		autoSelect := !a.settings.NoAutoSelectTab
-		if ui.Checkbox(c, &autoSelect, locales.OptionAutoSelectTab()).Changed() {
-			a.changeSettings(func() { a.settings.NoAutoSelectTab = !autoSelect })
-		}
-		tray := a.settings.MinimizeToTray
-		if ui.Checkbox(c, &tray, locales.OptionMinimizeToTray()).Changed() {
-			a.changeSettings(func() { a.settings.MinimizeToTray = tray })
-		}
-		confirm := !a.settings.NoConfirmClose
-		if ui.Checkbox(c, &confirm, locales.OptionConfirmClose()).Changed() {
-			a.changeSettings(func() { a.settings.NoConfirmClose = !confirm })
-		}
-		widgets.Muted(c, locales.OptionConfirmCloseNote()).FontSize(12).PaddingStart(18)
-		confirmSession := a.settings.ConfirmCloseSession
-		if ui.Checkbox(c, &confirmSession, locales.OptionConfirmCloseSession()).Changed() {
-			a.changeSettings(func() { a.settings.ConfirmCloseSession = confirmSession })
-		}
-		widgets.Muted(c, locales.OptionConfirmCloseSessionNote()).FontSize(12).PaddingStart(18)
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsTabsAndWindow()).Style(s.FontWeight(s.Bold))
+		a.settingUncheck(locales.OptionAutoSelectTab(), &a.settings.NoAutoSelectTab)
+		a.settingCheck(locales.OptionMinimizeToTray(), &a.settings.MinimizeToTray)
+		a.settingUncheck(locales.OptionConfirmClose(), &a.settings.NoConfirmClose)
+		widgets.Muted(locales.OptionConfirmCloseNote()).Style(s.FontSize(12), s.PaddingStart(18))
+		a.settingCheck(locales.OptionConfirmCloseSession(), &a.settings.ConfirmCloseSession)
+		widgets.Muted(locales.OptionConfirmCloseSessionNote()).Style(s.FontSize(12), s.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsConnections()).Bold()
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.OptionKeepAliveBefore())
-			secs := float64(a.settings.KeepAliveInterval())
-			if ui.NumberInput(c, &secs, 0, config.MaxKeepAliveSeconds, 1).Width(110).Label(locales.OptionKeepAliveLabel()).Changed() {
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsConnections()).Style(s.FontWeight(s.Bold))
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.OptionKeepAliveBefore())
+			ui.NumberInput(a.bind(func() float64 { return float64(a.settings.KeepAliveInterval()) }, func(secs float64) {
 				a.changeSettings(func() { a.settings.SetKeepAliveInterval(int(secs)) })
-			}
-			ui.Text(c, locales.OptionKeepAliveAfter())
+			}), 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel())
+			ui.Text(locales.OptionKeepAliveAfter())
 		})
-		widgets.Muted(c, locales.OptionKeepAliveNote()).FontSize(12)
-		a.agentOption(c)
+		widgets.Muted(locales.OptionKeepAliveNote()).Style(s.FontSize(12))
+		a.agentOption()
 	})
 
-	a.updatesSection(c)
+	a.updatesSection()
 }
 
 // changeSettings changes the settings with fn, saves them and shows the
@@ -205,26 +188,20 @@ func (a *App) changeSettings(fn func()) {
 	a.redraw()
 }
 
-func (a *App) fileManagerPage(c *ui.Context) {
-	ui.Text(c, locales.FilePathBarStyle()).Bold()
-	breadcrumbs := a.settings.FilePathBreadcrumbs
-	ui.RadioGroup(c, func() {
-		ui.Radio(c, &breadcrumbs, false, locales.FilePathBarInput())
-		ui.Radio(c, &breadcrumbs, true, locales.FilePathBarBreadcrumbs())
-	}).Row().Gap(16).Label(locales.FilePathBarStyle())
-	if breadcrumbs != a.settings.FilePathBreadcrumbs {
+func (a *App) fileManagerPage() {
+	ui.Text(locales.FilePathBarStyle()).Style(s.FontWeight(s.Bold))
+	breadcrumbs := a.bind(func() bool { return a.settings.FilePathBreadcrumbs }, func(on bool) {
 		a.changeSettings(func() {
-			a.settings.FilePathBreadcrumbs = breadcrumbs
+			a.settings.FilePathBreadcrumbs = on
 			a.resetFilePathEdits()
 		})
-	}
-	enabled := a.settings.SFTPQuickDelete
-	if ui.Checkbox(c, &enabled, locales.OptionSftpQuickDelete()).Changed() {
-		a.changeSettings(func() { a.settings.SFTPQuickDelete = enabled })
-	}
-	widgets.Muted(c, locales.OptionSftpQuickDeleteNote()).FontSize(12).PaddingStart(18)
-	confirm := !a.settings.NoConfirmSFTPQuickDelete
-	if ui.Checkbox(c, &confirm, locales.OptionConfirmSftpQuickDelete()).Disabled(!a.settings.SFTPQuickDelete).Changed() {
-		a.changeSettings(func() { a.settings.NoConfirmSFTPQuickDelete = !confirm })
-	}
+	})
+	ui.RadioGroup(func() {
+		ui.Radio(breadcrumbs, false, locales.FilePathBarInput())
+		ui.Radio(breadcrumbs, true, locales.FilePathBarBreadcrumbs())
+	}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.FilePathBarStyle())
+	a.settingCheck(locales.OptionSftpQuickDelete(), &a.settings.SFTPQuickDelete)
+	widgets.Muted(locales.OptionSftpQuickDeleteNote()).Style(s.FontSize(12), s.PaddingStart(18))
+	a.settingUncheck(locales.OptionConfirmSftpQuickDelete(), &a.settings.NoConfirmSFTPQuickDelete).
+		Disabled(a.live(func() bool { return !a.settings.SFTPQuickDelete }))
 }

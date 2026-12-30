@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
 )
 
 // useUpdater adds MyGo's update window, in native UI. It checks for
@@ -21,19 +20,17 @@ import (
 // through App.SetLocale, also when the user changes it while the app runs.
 // A Language set here would keep the window in the one the app started in.
 func useUpdater() {
-	mygo.Use(native.New(updater.Options{}))
+	mygo.Use(updater.New(updater.Options{}))
 }
 
 // canUpdate is mygo.Updater.Enabled, asked once: it tries to write where
 // the app is installed.
 var canUpdate = sync.OnceValue(mygo.Updater.Enabled)
 
-// watchUpdates draws the windows again when what Updates reports changed:
-// a check found a version, or the user answered the update window.
-// updater.OnChange calls on the UI thread.
-func (p *platform) watchUpdates() {
-	updater.OnChange(p.Redraw)
-}
+// watchUpdates runs changed when what Updates reports changed: a check
+// found a version, or the user answered the update window. The updater
+// calls it on the UI thread.
+func watchUpdates(changed func()) { updater.OnChange(changed) }
 
 func (p *platform) Updates() app.UpdateStatus {
 	if mygo.IsDev() {

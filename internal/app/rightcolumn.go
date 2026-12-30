@@ -3,6 +3,7 @@ package app
 import (
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -49,21 +50,19 @@ func (a *App) setPanelOnRight(right bool) {
 // hiddenPanelStrip is the thin strip at the terminal's right edge while
 // the panel on the right is hidden: the button that shows it, and the
 // panel's context menu.
-func (a *App) hiddenPanelStrip(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).FillHeight().Shrink(0).PaddingY(t.Space(1)).PaddingX(2).AlignItems(ui.Center).
-		Background(theme.Background).BorderColor(colors.line).BorderWidth(0, 0, 0, 1).
+func (a *App) hiddenPanelStrip() {
+	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Padding(space(1), 2, space(1), 2), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(colors.line), s.BorderWidth(0, 0, 0, 1)).
 		ContextMenu(a.bottomPanelMenu).Children(func() {
-		a.bottomPanelButton(c)
+		a.bottomPanelButton()
 	})
 }
 
 // hiddenRightMainArea is the main area while the panel on the right is
 // hidden: the terminal, and the strip on its right.
-func (a *App) hiddenRightMainArea(c *ui.Context) {
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(theme.Background).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.terminalArea(c) })
-		a.hiddenPanelStrip(c)
+func (a *App) hiddenRightMainArea() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() { a.terminalArea() })
+		a.hiddenPanelStrip()
 	})
 }
 
@@ -87,8 +86,8 @@ func (a *App) setMonitorOnRight(right bool) {
 
 // rightMonitor is the monitor in the right column, on the left column's
 // color, as it is there.
-func (a *App) rightMonitor(c *ui.Context) {
-	ui.Column(c).Fill().Background(colors.sidebar).Children(func() { a.monitorPanel(c) })
+func (a *App) rightMonitor() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(colors.sidebar)).Children(func() { a.monitorPanel() })
 }
 
 // moveMonitorLabel is the monitor's context menu's item that moves it to

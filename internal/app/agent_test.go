@@ -11,7 +11,6 @@ import (
 	"finallyshell/internal/sshx"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -36,6 +35,7 @@ func TestAgentEditor(t *testing.T) {
 	tt := editorWindow(t, a, p)
 	typeInto(t, tt, locales.FieldName(), "web-1")
 	typeInto(t, tt, locales.FieldHost(), "45.56.78.90")
+	a.changed()
 	if err := tt.Click(locales.AuthPassword()); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestAgentEditor(t *testing.T) {
 	if ag.Signs() != 0 {
 		t.Error("checking asked the agent to sign")
 	}
-	tt.SetSize(680, 780) // the whole page, for the screenshots
+	tt.Resize(680, 780) // the whole page, for the screenshots
 	tt.Frame()
 	saveShot(t, tt, "editor-agent-en.png")
 	p.SetLocale("zh-Hans")
@@ -84,6 +84,7 @@ func TestAgentEditor(t *testing.T) {
 	p.SetLocale("")
 
 	a.passwords["stale"] = "x"
+	a.changed()
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +102,7 @@ func TestAgentEditor(t *testing.T) {
 	// Opened again, it is still an agent host.
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
+	a.changed()
 	if a.editor.auth != config.AuthAgent || !tt.HasText(locales.AgentUsesOptions()) {
 		t.Errorf("reopened as %q", a.editor.auth)
 	}
@@ -116,6 +118,7 @@ func TestAgentEditorFromPassword(t *testing.T) {
 	p.SecretSet(hostSecretKey("h", secretPassword), "pw")
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	if err := tt.Click(locales.AuthPassword()); err != nil {
 		t.Fatal(err)
 	}
@@ -145,6 +148,7 @@ func TestAgentOption(t *testing.T) {
 	a.settings.SSHAgent = ""
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	for _, s := range []string{locales.OptionSSHAgent(), locales.OptionSSHAgentNote(), "~/.bitwarden-ssh-agent.sock", locales.OptionThisComputerOnly()} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q; texts %q", s, tt.Texts())
@@ -181,7 +185,7 @@ func TestAgentOption(t *testing.T) {
 	if a.settings.SSHAgent != "" {
 		t.Errorf("address %q; texts %q", a.settings.SSHAgent, tt.Texts())
 	}
-	tt.SetSize(760, 1060) // the whole page, for the screenshots
+	tt.Resize(760, 1060) // the whole page, for the screenshots
 	tt.Frame()
 	saveShot(t, tt, "options-agent-en.png")
 	p.SetLocale("zh-Hans")
@@ -219,6 +223,7 @@ func TestAgentLogin(t *testing.T) {
 	}
 	// The server records the login after its side of the handshake,
 	// which may end after the client's.
+	a.changed()
 	p.until(t, "the server's key login", func() bool { return len(srv.KeyLogins()) == 1 })
 	if got := srv.KeyLogins(); len(got) != 1 || got[0] != ssh.FingerprintSHA256(key) || srv.Logins() != 0 {
 		t.Errorf("logged in with %q, %d passwords", got, srv.Logins())
@@ -239,6 +244,7 @@ func TestAgentLogin(t *testing.T) {
 	if answerHostKeys(t, p, s); s.status != statusConnected {
 		t.Fatal(describeError(s.err))
 	}
+	a.changed()
 	p.until(t, "the servers' key logins", func() bool { return len(jump.KeyLogins()) == 1 && len(srv.KeyLogins()) == 2 })
 	if len(jump.KeyLogins()) != 1 || len(srv.KeyLogins()) != 2 {
 		t.Errorf("key logins: jump host %d, host %d", len(jump.KeyLogins()), len(srv.KeyLogins()))
@@ -252,7 +258,7 @@ func TestAgentLoginErrors(t *testing.T) {
 	srv := sshtest.Start(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	ag := sshtest.StartAgent(t)
 	a.settings.SSHAgent = ag.Addr
@@ -280,12 +286,12 @@ func TestAgentLoginErrors(t *testing.T) {
 	mainWin.Frame()
 
 	// The button opens the General page.
-	a.optionsNav.Page = pageTerminal
+	a.optionsNav.Page.Set(pageTerminal)
 	if err := mainWin.Click(locales.AgentSettings()); err != nil {
 		t.Fatal(err)
 	}
-	if !a.windowOpen(WindowOptions) || a.optionsNav.Page != pageGeneral {
-		t.Errorf("options open %v at %q", a.windowOpen(WindowOptions), a.optionsNav.Page)
+	if !a.windowOpen(WindowOptions) || a.optionsNav.Page.Peek() != pageGeneral {
+		t.Errorf("options open %v at %q", a.windowOpen(WindowOptions), a.optionsNav.Page.Peek())
 	}
 
 	// Keys the server refuses.

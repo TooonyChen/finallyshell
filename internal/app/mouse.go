@@ -8,6 +8,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -98,65 +99,51 @@ func (a *App) changeTerminalSettings(fn func()) {
 
 // mousePage is the Mouse page of the terminal's options: selecting, the
 // right click, links and the wheel.
-func (a *App) mousePage(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, locales.MouseSelection()).Bold()
-		on := a.settings.CopyOnSelect
-		if ui.Checkbox(c, &on, locales.OptionCopyOnSelect()).Changed() {
+func (a *App) mousePage() {
+	ui.Column().Style(style.Gap(8)).Children(func() {
+		ui.Text(locales.MouseSelection()).Style(style.FontWeight(style.Bold))
+		a.check(locales.OptionCopyOnSelect(), func() bool { return a.settings.CopyOnSelect }, func(on bool) {
 			a.changeTerminalSettings(func() { a.settings.CopyOnSelect = on })
-		}
-		widgets.Muted(c, locales.OptionCopyOnSelectNote()).FontSize(12).PaddingStart(18)
+		})
+		widgets.Muted(locales.OptionCopyOnSelectNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.MouseRightClick()).Bold()
-		labels := make([]string, len(rightClicks))
-		chosen := rightClicks[0].label()
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.MouseRightClick()).Style(style.FontWeight(style.Bold))
+		values := make([]config.RightClick, len(rightClicks))
+		names := map[config.RightClick]func() string{}
 		for i, rc := range rightClicks {
-			labels[i] = rc.label()
-			if rc.value == a.settings.RightClick {
-				chosen = labels[i]
-			}
+			values[i], names[rc.value] = rc.value, rc.label
 		}
-		if ui.Select(c, &chosen, labels).Width(320).Label(locales.MouseRightClick()).Changed() {
-			for i, rc := range rightClicks {
-				if labels[i] == chosen {
-					a.changeTerminalSettings(func() { a.settings.RightClick = rc.value })
-				}
-			}
-		}
-		widgets.Muted(c, locales.MouseNextConnect()).FontSize(12)
+		a.pick(values, func(v config.RightClick) string { return names[v]() }, func() config.RightClick { return a.settings.RightClick }, func(v config.RightClick) {
+			a.changeTerminalSettings(func() { a.settings.RightClick = v })
+		}).Style(style.Width(320)).Label(locales.MouseRightClick())
+		widgets.Muted(locales.MouseNextConnect()).Style(style.FontSize(12))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.MouseLinks()).Bold()
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.MouseLinks()).Style(style.FontWeight(style.Bold))
 		key := "Ctrl"
 		if mouseGOOS == "darwin" {
 			key = "Cmd"
 		}
-		on := !a.settings.NoLinkClick
-		if ui.Checkbox(c, &on, locales.OptionOpenLinks(key)).Changed() {
+		a.check(locales.OptionOpenLinks(key), func() bool { return !a.settings.NoLinkClick }, func(on bool) {
 			a.changeTerminalSettings(func() { a.settings.NoLinkClick = !on })
-		}
-		widgets.Muted(c, locales.OptionOpenLinksNote()).FontSize(12).PaddingStart(18)
+		})
+		widgets.Muted(locales.OptionOpenLinksNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.MouseScrolling()).Bold()
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.OptionWheelLines())
-			lines := float64(wheelLines(a.settings))
-			if ui.NumberInput(c, &lines, 1, maxWheelLines, 1).Width(90).Label(locales.OptionWheelLines()).Changed() {
-				a.changeTerminalSettings(func() {
-					a.settings.WheelLines = int(lines)
-					if a.settings.WheelLines == defaultWheelLines {
-						a.settings.WheelLines = 0 // the default, written as nothing
-					}
-				})
-			}
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.MouseScrolling()).Style(style.FontWeight(style.Bold))
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.OptionWheelLines())
+			ui.NumberInput(a.bind(func() float64 { return float64(wheelLines(a.settings)) }, func(lines float64) {
+				// The default is written as nothing.
+				a.changeTerminalSettings(func() { a.settings.WheelLines = orZero(int(lines), defaultWheelLines) })
+			}), 1, maxWheelLines, 1).Style(style.Width(90)).Label(locales.OptionWheelLines())
 		})
 		if mouseGOOS == "windows" {
-			widgets.Muted(c, locales.OptionWheelLinesWindows()).FontSize(12)
+			widgets.Muted(locales.OptionWheelLinesWindows()).Style(style.FontSize(12))
 		}
 	})
 }

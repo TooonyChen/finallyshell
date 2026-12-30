@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"finallyshell/internal/remotefs"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // linksSession is a connected session listing / with links in it, as a
@@ -44,7 +42,7 @@ func linksSession(a *App) *Session {
 func TestSymlinksInFilePanel(t *testing.T) {
 	a, p := testApp(t)
 	linksSession(a)
-	tt := ui.NewTester(a.View, 1280, 1000)
+	tt := newTester(t, a.View, 1280, 1000)
 	tt.SetScale(2)
 	p.tt = tt
 	tt.Frame()
@@ -65,8 +63,7 @@ func TestSymlinksInFilePanel(t *testing.T) {
 		t.Fatal("no broken link row")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	doubleClick(tt, pt(x, y))
 	tt.Frame()
 	if len(a.fe.tabs) != 0 {
 		t.Errorf("a double click opened the broken link: %d tabs", len(a.fe.tabs))

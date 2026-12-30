@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -30,17 +31,17 @@ func TestAgentIcons(t *testing.T) {
 	}
 	backs := []struct {
 		name     string
-		bg, text ui.Color
+		bg, text s.Color
 	}{
-		{"light", ui.RGB(255, 255, 255), ui.RGB(30, 30, 30)},
-		{"dark", ui.RGB(30, 30, 30), ui.RGB(235, 235, 235)},
-		{"accent", ui.RGB(37, 99, 235), ui.RGB(255, 255, 255)},
+		{"light", s.RGB(255, 255, 255), s.RGB(30, 30, 30)},
+		{"dark", s.RGB(30, 30, 30), s.RGB(235, 235, 235)},
+		{"accent", s.RGB(37, 99, 235), s.RGB(255, 255, 255)},
 	}
 	draw := func(name string, svg *ui.SVG) {
 		for _, b := range backs {
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Box(c).Fill().Background(b.bg).Center().Children(func() {
-					ui.Icon(c, svg).FontSize(28).TextColor(b.text)
+			tt := ui.NewTester(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(b.bg), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(svg).Style(s.FontSize(28), s.TextColor(b.text))
 				})
 			}, 40, 40)
 			tt.Frame()

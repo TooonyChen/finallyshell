@@ -50,6 +50,7 @@ func TestTransferNameConflict(t *testing.T) {
 	writeFiles(t, remote, map[string]string{"site/index.html": "old index", "site/old.txt": "old", "notes.txt": "old notes"})
 
 	a.upload(s, []string{filepath.Join(local, "site"), filepath.Join(local, "notes.txt")}, remote)
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Frame()
 	want := []remotefs.Taken{{Name: "site", Folder: true, FolderThere: true}, {Name: "notes.txt"}}
@@ -85,6 +86,7 @@ func TestTransferNameConflict(t *testing.T) {
 	j := a.transfers.jobs[0]
 	j.state = transferCanceled
 	a.retry(j)
+	a.changed()
 	p.until(t, "the retry", idle(a))
 	holds(t, "retry", remote, skipped)
 
@@ -92,6 +94,7 @@ func TestTransferNameConflict(t *testing.T) {
 	writeFiles(t, p.downloads, map[string]string{"site/index.html": "mine", "notes.txt": "my notes"})
 	n := len(a.transfers.jobs)
 	a.download(s, []string{"site", "notes.txt"}, "")
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Frame()
 	if q := a.replace; !slices.Equal(q.items, want) || q.dir != p.downloads || !tt.HasText(locales.NameConflictTitle(2, p.downloads)) {
@@ -106,6 +109,7 @@ func TestTransferNameConflict(t *testing.T) {
 	}
 	// Skip files.
 	a.download(s, []string{"site", "notes.txt"}, "")
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	if err := tt.Click(locales.SkipFiles()); err != nil {
 		t.Fatal(err)
@@ -116,6 +120,7 @@ func TestTransferNameConflict(t *testing.T) {
 	})
 	// Replace files, closing the dialog with Escape first: that is Cancel.
 	a.download(s, []string{"site", "notes.txt"}, "")
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -123,6 +128,7 @@ func TestTransferNameConflict(t *testing.T) {
 		t.Fatalf("Escape: question %+v", a.replace)
 	}
 	a.download(s, []string{"site", "notes.txt"}, "")
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	if err := tt.Click(locales.ReplaceFiles()); err != nil {
 		t.Fatal(err)
@@ -140,6 +146,7 @@ func TestArchiveNameConflict(t *testing.T) {
 	before, _ := os.ReadFile(filepath.Join(remote, "site", "part0", "sub0", "file000.txt"))
 
 	a.uploadAs(s, []string{filepath.Join(local, "site")}, remote, true)
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Frame()
 	if q := a.replace; !slices.Equal(q.items, []remotefs.Taken{{Name: "site", Folder: true, FolderThere: true}}) || !tt.HasText(locales.NameConflictFolderMerges()) {
@@ -155,6 +162,7 @@ func TestArchiveNameConflict(t *testing.T) {
 	}
 	// Over SFTP, it skips as chosen.
 	a.retryOverSFTP(up)
+	a.changed()
 	p.until(t, "the SFTP upload", func() bool { return len(a.transfers.jobs) == 1 && a.transfers.active() == 0 })
 	if j := a.transfers.jobs[0]; j.archive || j.conflict != remotefs.ConflictSkip || j.state != transferDone {
 		t.Fatalf("job %+v", j)
@@ -163,6 +171,7 @@ func TestArchiveNameConflict(t *testing.T) {
 
 	os.MkdirAll(filepath.Join(p.downloads, "site"), 0o755)
 	a.downloadFrom(s, remote, []string{"site", "notes.txt"}, "", true)
+	a.changed()
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	if q := a.replace; !slices.Equal(q.items, []remotefs.Taken{{Name: "site", Folder: true, FolderThere: true}}) {
 		t.Fatalf("question %+v", q)

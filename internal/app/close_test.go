@@ -23,20 +23,29 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 	for i, name := range []string{"alpha", "bravo", "charlie"} {
 		coloredSession(t, a, name, i)
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	shows := map[string]color.RGBA{}
 	for i, s := range a.sessions {
 		a.active = i
+		a.changed()
 		tt.Frame()
-		shows[s.label()] = tt.Image().RGBAAt(termSpotX, termSpotY)
+		shows[s.label()] = shownColor(tt)
 	}
 	if shows["alpha"] == shows["bravo"] || shows["bravo"] == shows["charlie"] || shows["alpha"] == shows["charlie"] {
 		t.Fatalf("the terminals look alike: %v", shows)
 	}
 	a.active = selected
+	a.changed()
 	tt.Frame()
 	return a, tt, shows
+}
+
+// shownColor is the color of the terminal showing. A terminal paints its
+// rows in the frame after the one that makes its view.
+func shownColor(tt *ui.Tester) color.RGBA {
+	tt.Frame()
+	return tt.Image().RGBAAt(termSpotX, termSpotY)
 }
 
 // coloredSession adds a connected session named name whose terminal is
@@ -46,7 +55,9 @@ func coloredSession(t *testing.T, a *App, name string, color int) *Session {
 	t.Helper()
 	s := demoSession(a, name, name+".example")
 	done := make(chan struct{})
-	term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme})
+	opts := terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}
+	appKeys(a, s, &opts)
+	term, err := terminal.New(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,13 +95,13 @@ var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 			t.Fatalf("no close button; texts %q", tt.Texts())
 		}
 		_, y := rowCenter(t, tt, a.sessions[row].label())
-		tt.Move(btn.X+btn.W/2, y)
-		tt.ClickAt(btn.X+btn.W/2, y)
+		tt.MoveTo(pt(btn.X+btn.W/2, y))
+		tt.ClickAt(pt(btn.X+btn.W/2, y))
 	},
 	"menu": func(t *testing.T, a *App, tt *ui.Tester, row int) {
-		tt.RightClickAt(rowCenter(t, tt, a.sessions[row].label()))
-		if err := tt.ChooseMenuItem(locales.Close()); err != nil {
-			t.Fatalf("%v; menu %q", err, tt.Menu())
+		tt.RightClickAt(pt(rowCenter(t, tt, a.sessions[row].label())))
+		if err := chooseItem(tt, locales.Close()); err != nil {
+			t.Fatalf("%v; menu %q", err, menuOf(tt))
 		}
 	},
 }
@@ -134,7 +145,7 @@ func TestCloseSessionKeepsOneSelected(t *testing.T) {
 				if tt.HasText(locales.WelcomeHint(a.shortcutLabel(scManager))) {
 					t.Error("the welcome page shows")
 				}
-				if got := tt.Image().RGBAAt(termSpotX, termSpotY); got != shows[k.want] {
+				if got := shownColor(tt); got != shows[k.want] {
 					t.Errorf("the terminal shows %v, want %s's %v", got, k.want, shows[k.want])
 				}
 				// It stays so in the frames after.
@@ -161,7 +172,7 @@ func TestConfirmCloseSSHSession(t *testing.T) {
 			a.active = 0
 			a.settings.NoConfirmClose = true
 			a.settings.ConfirmCloseSession = true
-			tt := ui.NewTester(a.View, 1280, 820)
+			tt := newTester(t, a.View, 1280, 820)
 			p.tt = tt
 			closeWith[how](t, a, tt, 0)
 			p.until(t, "the canceled close", func() bool { return !a.askingCloseSession })

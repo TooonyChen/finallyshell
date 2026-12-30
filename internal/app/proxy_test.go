@@ -138,7 +138,7 @@ func TestConnectThroughJumpHost(t *testing.T) {
 	jump := startJumpSSH(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := newTester(t, a.View, 1280, 820)
 	p.tt = mainWin
 	j := &config.Host{ID: "j", Name: "jump-1", Addr: jump.host, Port: jump.port, User: "hop", Auth: config.AuthPassword}
 	h := &config.Host{ID: "t", Name: "app-1", Addr: target.host, Port: target.port, User: "u", Auth: config.AuthPassword,
@@ -148,6 +148,7 @@ func TestConnectThroughJumpHost(t *testing.T) {
 
 	a.openSession(h)
 	// Once the credential store was read, which has neither.
+	a.changed()
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	mainWin.Frame()
 	if !a.pwOpen || a.pwNeed.key != "t" || !mainWin.HasText(locales.EnterPassword()) || !mainWin.HasText(h.Target()) {
@@ -195,9 +196,11 @@ func TestConnectThroughJumpHost(t *testing.T) {
 	if asked := answerHostKeys(t, p, s); s.status != statusConnected || len(asked) != 0 {
 		t.Fatalf("reconnect: %v, asked %v", describeError(s.err), asked)
 	}
+	a.changed()
 	p.until(t, "the old jump connection closed", func() bool { return jump.open.Load() == 1 })
 
 	a.closeSession(s)
+	a.changed()
 	p.until(t, "the jump host's connection closed", func() bool { return jump.open.Load() == 0 })
 }
 
@@ -332,6 +335,7 @@ func TestMissingSecrets(t *testing.T) {
 	a.sessions = append(a.sessions, s)
 	h.Proxy = jumpTo("o")
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	if !a.pwOpen || a.pwNeed.key != "o" || s.status != statusClosed {
 		t.Errorf("reconnect: prompt %v %+v, status %d", a.pwOpen, a.pwNeed, s.status)
@@ -364,6 +368,7 @@ func TestSSHJumpHost(t *testing.T) {
 		t.Fatalf("status %d (%s), asked %v", s.status, describeError(s.err), asked)
 	}
 	s.term().Send([]byte("echo jumped-$((40+2))\r"))
+	a.changed()
 	p.until(t, "the shell's output", func() bool { return strings.Contains(s.term().Text(), "jumped-42") })
 	if s.ip != hostname {
 		t.Errorf("ip %q", s.ip)

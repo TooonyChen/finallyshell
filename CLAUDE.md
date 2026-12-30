@@ -1,8 +1,10 @@
 # Finallyshell
 
 An SSH client in Go laid out like FinalShell, with vertical session tabs.
-UI: MyGo native UI (`github.com/egoist/mygo/ui`); terminal: MyGo's terminal
-plugin (libghostty-vt). See docs/en/development.md for the package layout.
+UI: MyGo 1.0 native UI (`github.com/egoist/mygo/ui`); terminal: MyGo's
+terminal plugin (libghostty-vt). Views run once and follow the state through
+the helpers of `internal/app/state.go`. See docs/en/development.md for that
+("How the views follow the state") and the package layout.
 
 ## Repository rules
 
@@ -65,7 +67,8 @@ Work is issue-driven; the `issue-workflow` skill
 - New UI text goes in `locales/en.json` and `locales/zh-Hans.json`, then
   `go tool mygo generate`; commit the regenerated `locales/catalog_gen.go`.
 - Run `go vet ./...` and `go tool mygo vet` before committing.
-- Goroutines change app state only through `App.post`.
+- Views read app state through `a.live`, handlers change it through `a.on`
+  (or call `a.changed()`), and goroutines only through `App.post`.
 - Docs: behavior goes in `features.md`, files and settings keys in
   `configuration.md`, building and the code in `development.md`, each in
   `docs/en/` and `docs/zh-CN/`: change both languages together, keeping

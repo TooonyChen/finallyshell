@@ -27,7 +27,7 @@ func TestRemoteClipboardCopyMenuAndShortcut(t *testing.T) {
 		t.Fatalf("copy should be immediately before paste in %q", menu)
 	}
 	tt.SetClipboard("original")
-	if err := tt.ChooseMenuItem(locales.Copy()); err != nil {
+	if err := chooseItem(tt, locales.Copy()); err != nil {
 		t.Fatal(err)
 	}
 	if got := tt.Clipboard(); got != "original" {
@@ -40,9 +40,9 @@ func TestRemoteClipboardCopyMenuAndShortcut(t *testing.T) {
 	}
 	assertClipboardFiles(t, tt, filepath.Join(first, "alpha.txt"))
 
-	tt.ClickAt(rowCenter(t, tt, "alpha.txt"))
+	tt.ClickAt(pt(rowCenter(t, tt, "alpha.txt")))
 	x, y := rowCenter(t, tt, "src")
-	tt.ClickAtWith(ui.Cmd, x, y)
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	tt.Key(ui.Cmd, ui.KeyC)
 	tt.Frame()
 	assertClipboardFiles(t, tt, filepath.Join(first, "alpha.txt"))
@@ -62,11 +62,12 @@ func TestRemoteClipboardCopyMenuAndShortcut(t *testing.T) {
 	assertClipboardDirRemoved(t, first)
 
 	// A selected row must not claim the path input's copy shortcut.
+	a.changed()
 	search, ok := tt.Find(locales.SearchFiles())
 	if !ok {
 		t.Fatal("missing file search button")
 	}
-	tt.ClickAt(search.X-16, search.Y+search.H/2)
+	tt.ClickAt(pt(search.X-16, search.Y+search.H/2))
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Key(ui.Cmd, ui.KeyC)
 	tt.Frame()
@@ -79,7 +80,7 @@ func TestRemoteClipboardCopyMenuAndShortcut(t *testing.T) {
 
 func TestRemoteClipboardCopyShortcutModifiersAndRepeat(t *testing.T) {
 	a, p, tt, s, _ := newSearchFixture(t)
-	tt.ClickAt(rowCenter(t, tt, "alpha.txt"))
+	tt.ClickAt(pt(rowCenter(t, tt, "alpha.txt")))
 	if !s.files.chosen.Has("alpha.txt") || !tt.Focused("alpha.txt") {
 		t.Fatal("the file table must have a focused selection")
 	}
@@ -105,7 +106,7 @@ func TestRemoteClipboardCopyShortcutModifiersAndRepeat(t *testing.T) {
 	for range 3 {
 		tt.KeyRepeat(copyMod, ui.KeyC)
 	}
-	tt.KeyUp(ui.KeyC)
+	tt.KeyUp(copyMod, ui.KeyC)
 	if n := len(a.transfers.jobs); n != 1 {
 		t.Fatalf("auto-repeat queued %d transfers, want 1", n)
 	}
@@ -135,11 +136,11 @@ func TestRemoteClipboardCopyTerminalFocus(t *testing.T) {
 	s.files.cwd = filepath.ToSlash(t.TempDir())
 	s.files.pathEdit = s.files.cwd
 	s.sftp = localSFTP(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 
 	const name = "ld-2.12.so"
-	tt.ClickAt(rowCenter(t, tt, name))
+	tt.ClickAt(pt(rowCenter(t, tt, name)))
 	if !s.files.chosen.Has(name) || !tt.Focused(name) {
 		t.Fatal("the file table must have a focused selection")
 	}
@@ -153,6 +154,7 @@ func TestRemoteClipboardCopyTerminalFocus(t *testing.T) {
 	conn.sent(t, term)
 	const clipboard = "keep this"
 	tt.SetClipboard(clipboard)
+	a.changed()
 	tt.Key(ui.Ctrl, ui.KeyC)
 	if got := conn.sent(t, term); got != "\x03" {
 		t.Errorf("terminal sent %q for Ctrl+C, want %q", got, "\x03")
@@ -171,20 +173,22 @@ func TestRemoteClipboardCopyMenuShots(t *testing.T) {
 	}
 	a, p, _, s, _ := newSearchFixture(t)
 	s.files.pathEdit = "/srv/example"
-	s.files.tree.Open.Remove("/")
-	tt := ui.NewTester(func(c *ui.Context) {
+	s.files.tree.Open.Delete("/")
+	tt := newTester(t, func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
+		a.View()
 	}, 1280, 820)
 	p.tt = tt
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
+		a.changed()
 		tt.Frame()
 		if menu := tableMenu(t, tt, "alpha.txt"); !slices.Contains(menu, locales.Copy()) {
 			t.Fatalf("%s copy action missing from %q", lang, menu)
 		}
 		saveShot(t, tt, "sftp-copy-menu-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 	}
 }
 
@@ -194,6 +198,7 @@ func TestRemoteClipboardCopyFailureAndCancellation(t *testing.T) {
 	a.copyRemoteFiles(s, []string{"alpha.txt", "missing.txt"})
 	failed := a.transfers.jobs[0]
 	failedDir := failed.copyDir
+	a.changed()
 	p.until(t, "failed copy", failed.finished)
 	if failed.state != transferFailed || tt.Clipboard() != "keep this" {
 		t.Fatalf("failed copy: state %v, clipboard %q", failed.state, tt.Clipboard())
@@ -203,6 +208,7 @@ func TestRemoteClipboardCopyFailureAndCancellation(t *testing.T) {
 	canceled := a.transfers.jobs[1]
 	canceledDir := canceled.copyDir
 	a.cancelTransfer(canceled)
+	a.changed()
 	p.until(t, "canceled copy", canceled.finished)
 	if canceled.state != transferCanceled || tt.Clipboard() != "keep this" {
 		t.Fatalf("canceled copy: state %v, clipboard %q", canceled.state, tt.Clipboard())
@@ -213,6 +219,7 @@ func TestRemoteClipboardCopyFailureAndCancellation(t *testing.T) {
 	a.copyRemoteFiles(s, []string{"alpha.txt"})
 	write := a.transfers.jobs[2]
 	writeDir := write.copyDir
+	a.changed()
 	p.until(t, "failed clipboard write", write.finished)
 	if write.state != transferFailed || tt.Clipboard() != "keep this" {
 		t.Fatalf("failed write: state %v, clipboard %q", write.state, tt.Clipboard())
@@ -232,7 +239,7 @@ func TestRemoteClipboardCopyFailureAndCancellation(t *testing.T) {
 
 func TestRemoteClipboardCopyLatestRequestWins(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	stage := func(name string) (*transferJob, []string) {
@@ -363,7 +370,7 @@ func TestRemoteClipboardCopyRootLockAndRecreate(t *testing.T) {
 	a, p, tt, _, _ := newSearchFixture(t)
 	copyAlpha := func(n int) string {
 		t.Helper()
-		tt.ClickAt(rowCenter(t, tt, "alpha.txt"))
+		tt.ClickAt(pt(rowCenter(t, tt, "alpha.txt")))
 		tt.Key(ui.Cmd, ui.KeyC)
 		tt.Frame()
 		p.until(t, "copy", func() bool { return len(a.transfers.jobs) == n && a.transfers.jobs[n-1].finished() })

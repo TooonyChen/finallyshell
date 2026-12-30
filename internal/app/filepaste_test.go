@@ -31,6 +31,7 @@ func TestPasteUploadFocus(t *testing.T) {
 	defer close(conn.done)
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -50,14 +51,14 @@ func TestPasteUploadFocus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	paste := func() { tt.Key(ui.Cmd, ui.KeyV) }
 	box, ok := tt.Find(locales.ColName())
 	if !ok {
 		t.Fatal("file table is missing")
 	}
-	focusTable := func() { tt.ClickAt(box.X+40, box.Y+100) }
+	focusTable := func() { tt.ClickAt(pt(box.X+40, box.Y+100)) }
 
 	files, err := transfer.FileData(report, folder)
 	if err != nil {
@@ -86,14 +87,14 @@ func TestPasteUploadFocus(t *testing.T) {
 		t.Fatal("parent folder button is missing")
 	}
 	// Click the path field in the toolbar above the left side of the table.
-	tt.ClickAt(box.X+40, up.Y+up.H/2)
+	tt.ClickAt(pt(box.X+40, up.Y+up.H/2))
 	tt.Key(ui.Cmd, ui.KeyA)
 	paste()
 	if read || s.files.pathEdit != "echo pasted" {
 		t.Fatalf("path field pasted %q, file clipboard read: %v", s.files.pathEdit, read)
 	}
 
-	tt.ClickAt(760, 260)
+	tt.ClickAt(pt(760, 260))
 	conn.sent(t, term)
 	terminalPaste := a.shortcut(scPaste)
 	tt.Key(terminalPaste.Mods, terminalPaste.Key)
@@ -147,11 +148,11 @@ func TestPasteUploadFocus(t *testing.T) {
 	p.until(t, "replace confirmation after focus returns", func() bool { return a.replace != nil })
 	tt.Key(0, ui.KeyEscape)
 	offer(transfer.FileList, "")
-	tt.RightClickAt(box.X+40, box.Y+100)
+	tt.RightClickAt(pt(box.X+40, box.Y+100))
 	if read {
 		t.Fatal("opening the context menu read the file clipboard")
 	}
-	if err := tt.ChooseMenuItem(locales.RightClickPaste()); err != nil {
+	if err := chooseItem(tt, locales.RightClickPaste()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "replace confirmation after choosing Paste", func() bool { return a.replace != nil })
@@ -162,6 +163,7 @@ func TestClipboardPasteRetainsFilesUntilReplaceFinishes(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			a, p, tt, s, remote := newSearchFixture(t)
 			a.copyRemoteFiles(s, []string{"alpha.txt", "src"})
+			a.changed()
 			p.until(t, "initial copy", a.transfers.jobs[0].finished)
 			staged := a.transfers.clipboardDir
 			assertClipboardFiles(t, tt, filepath.Join(staged, "alpha.txt"), filepath.Join(staged, "src"))
@@ -174,11 +176,12 @@ func TestClipboardPasteRetainsFilesUntilReplaceFinishes(t *testing.T) {
 			}
 
 			tableMenu(t, tt, "alpha.txt")
-			if err := tt.ChooseMenuItem(locales.RightClickPaste()); err != nil {
+			if err := chooseItem(tt, locales.RightClickPaste()); err != nil {
 				t.Fatal(err)
 			}
 			p.until(t, "replace question", func() bool { return a.replace != nil })
 			a.copyRemoteFiles(s, []string{"beta.conf"})
+			a.changed()
 			p.until(t, "new copy", a.transfers.jobs[1].finished)
 			a.transfers.clipboardIO.Wait()
 			if a.transfers.clipboardDir == staged {
@@ -192,6 +195,7 @@ func TestClipboardPasteRetainsFilesUntilReplaceFinishes(t *testing.T) {
 			if action == "replace" {
 				button = locales.ReplaceFiles()
 			}
+			a.changed()
 			if err := tt.Click(button); err != nil {
 				t.Fatal(err)
 			}
@@ -222,6 +226,7 @@ func TestClipboardPasteKeepsUploadingAfterNewCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.copyRemoteFiles(source, []string{"src"})
+	a.changed()
 	p.until(t, "initial copy", a.transfers.jobs[0].finished)
 	staged := a.transfers.clipboardDir
 	files, err := tt.ClipboardData().Files()
@@ -244,6 +249,7 @@ func TestClipboardPasteKeepsUploadingAfterNewCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.upload(target, files, "/")
+	a.changed()
 	p.until(t, "running upload", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.jobs[1].state == transferRunning })
 	select {
 	case <-started:
@@ -252,6 +258,7 @@ func TestClipboardPasteKeepsUploadingAfterNewCopy(t *testing.T) {
 	}
 
 	a.copyRemoteFiles(source, []string{"beta.conf"})
+	a.changed()
 	p.until(t, "new copy during upload", a.transfers.jobs[2].finished)
 	if a.transfers.clipboardDir == staged || a.transfers.clipboardRefs[staged] == 0 {
 		t.Fatal("publishing the new copy must leave the upload's staging directory held")

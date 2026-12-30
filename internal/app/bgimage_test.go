@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"hash/crc32"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"finallyshell/internal/config"
 
 	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/bmp"
 )
 
 // heldRead is a reader of background images that waits, for the paths it
@@ -82,13 +84,14 @@ func TestBackgroundReadsOffUIThread(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame() // returns while the read is held
 	held.startedRead(t, path)
 	tt.Frame()
 	plain := a.termColors().Background
 	x, y := int(a.sideWidth)+500, int(820*a.terminalPct/100)-40
+	a.changed()
 	if px := tt.Image().RGBAAt(x, y); px.R != plain.R || px.G != plain.G || px.B != plain.B || a.look.image != nil {
 		t.Errorf("while reading: %v at %d,%d, image %v", px, x, y, a.look.image)
 	}
@@ -122,6 +125,7 @@ func TestStaleBackgroundReadDropped(t *testing.T) {
 	a.changeTerminalSettings(func() { a.settings.TermBackground = second })
 	a.backgroundImage()
 	held.startedRead(t, secondPath)
+	a.changed()
 	p.until(t, "the second image", func() bool { return a.look.image != nil })
 	if w, h := a.look.image.Size(); w != 64 || h != 64 {
 		t.Fatalf("image %dx%d", w, h)
@@ -253,10 +257,11 @@ func TestBackgroundUnderFindBarAndFullScreen(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	waitBackground(t, a, p)
 	a.openFind()
+	a.changed()
 	tt.Frame()
 	tt.Type("deploy")
 	tt.Frame()
@@ -266,8 +271,10 @@ func TestBackgroundUnderFindBarAndFullScreen(t *testing.T) {
 	saveShot(t, tt, "terminal-background-find-en.png")
 
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	plain := a.termColors().Background
+	a.changed()
 	if px := tt.Image().RGBAAt(600, 760); px.R == plain.R && px.G == plain.G && px.B == plain.B {
 		t.Errorf("full screen: the plain background %v shows", px)
 	}
@@ -292,5 +299,28 @@ func TestBackgroundTooManyPixels(t *testing.T) {
 	}
 	if msg := describeImageError(errImageTooLarge); msg == "" {
 		t.Error("no message")
+	}
+}
+
+// WebP and BMP images are backgrounds too: MyGo reads them only with the
+// decoders bgimage.go registers.
+func TestBackgroundFormats(t *testing.T) {
+	webp, err := base64.StdEncoding.DecodeString("UklGRh4AAABXRUJQVlA4TBEAAAAvAkAAAAdQjyIXpf+BiOh/AAA=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bitmap bytes.Buffer
+	if err := bmp.Encode(&bitmap, image.NewRGBA(image.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"WebP": webp, "BMP": bitmap.Bytes()} {
+		img, err := decodeBackground(data, maxBackgroundSide)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if w, h := img.Size(); w != 3 || h != 2 {
+			t.Errorf("%s: read %dx%d", name, w, h)
+		}
 	}
 }

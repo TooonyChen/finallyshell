@@ -39,7 +39,7 @@ func panelApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, *Session, *Session
 	a.active = 0
 	a.processes.api = demoProcesses()
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt, web, db
@@ -54,6 +54,7 @@ func panelWin(t *testing.T, a *App, p *fakePlatform, s *Session, tab int) (*Sess
 		t.Fatal("no panel row")
 	}
 	wt := p.show(t, panelKind(panel))
+	a.changed()
 	wt.Frame()
 	return panel, wt
 }
@@ -62,7 +63,7 @@ func panelWin(t *testing.T, a *App, p *fakePlatform, s *Session, tab int) (*Sess
 // session: the list stays as it is.
 func TestPanelMaximize(t *testing.T) {
 	a, p, tt, web, db := panelApp(t)
-	termColor := tt.Image().RGBAAt(termSpotX, termSpotY)
+	termColor := shownColor(tt)
 	if _, ok := tt.Find(locales.RestorePanel()); ok {
 		t.Fatal("Restore panel before it is maximized")
 	}
@@ -83,7 +84,7 @@ func TestPanelMaximize(t *testing.T) {
 	if r, ok := tt.Find(locales.RestorePanel()); !ok || r.Y > 40 {
 		t.Errorf("the panel's tab row at %+v, %v", r, ok)
 	}
-	if tt.Image().RGBAAt(termSpotX, termSpotY) == termColor {
+	if shownColor(tt) == termColor {
 		t.Error("the terminal shows under a maximized panel")
 	}
 	for _, want := range []string{"java", "7 processes", "IP web-1.example", locales.OpenPanelWindow()} {
@@ -110,11 +111,13 @@ func TestPanelMaximize(t *testing.T) {
 
 	// The other session is as it was; back on this one, still maximized.
 	a.active = 1
+	a.changed()
 	tt.Frame()
-	if _, ok := tt.Find(locales.MaximizePanel()); !ok || tt.Image().RGBAAt(termSpotX, termSpotY) == tt.Image().RGBAAt(4, 4) {
+	if _, ok := tt.Find(locales.MaximizePanel()); !ok || shownColor(tt) == tt.Image().RGBAAt(4, 4) {
 		t.Errorf("db-1 maximized too; texts %q", tt.Texts())
 	}
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	if _, ok := tt.Find(locales.RestorePanel()); !ok {
 		t.Error("web-1 lost its maximized panel")
@@ -122,11 +125,13 @@ func TestPanelMaximize(t *testing.T) {
 
 	// Full screen shows the terminal alone, and leaves the state.
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	if tt.HasText(locales.TabProcesses()) || !a.terminalLive() {
 		t.Errorf("full screen: texts %q", tt.Texts())
 	}
 	a.setFullScreen(false)
+	a.changed()
 	tt.Frame()
 
 	// The pane keys and the panel's shortcut wait for the terminal.
@@ -141,7 +146,7 @@ func TestPanelMaximize(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if web.panelMax || tt.Image().RGBAAt(termSpotX, termSpotY) != termColor {
+	if web.panelMax || shownColor(tt) != termColor {
 		t.Error("Restore panel left the terminal hidden")
 	}
 	if got := rowNames(a); !slices.Equal(got, []string{"web-1", "db-1"}) {
@@ -153,7 +158,7 @@ func TestPanelMaximize(t *testing.T) {
 // alone in the main window, and the window's own tab and title.
 func TestPanelWindow(t *testing.T) {
 	a, p, tt, web, db := panelApp(t)
-	termColor := tt.Image().RGBAAt(termSpotX, termSpotY)
+	termColor := shownColor(tt)
 	// inList checks that the session list shows the panel row's name.
 	inList := func(name string) ui.Rect {
 		t.Helper()
@@ -164,6 +169,7 @@ func TestPanelWindow(t *testing.T) {
 		return r
 	}
 	web.panelMax = true
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.OpenPanelWindow()); err != nil {
 		t.Fatal(err)
@@ -183,7 +189,7 @@ func TestPanelWindow(t *testing.T) {
 	}
 
 	// The main window: the terminal alone, with the row in the list.
-	if tt.Image().RGBAAt(termSpotX, termSpotY) != termColor {
+	if shownColor(tt) != termColor {
 		t.Error("no terminal in the main window")
 	}
 	for _, not := range []string{locales.MaximizePanel(), locales.OpenPanelWindow(), locales.TabNetwork(), locales.HidePanel()} {
@@ -206,7 +212,7 @@ func TestPanelWindow(t *testing.T) {
 		tt.Frame()
 	}
 	wt.Frame()
-	if web.procs.poll.run == nil || web.procs.poll.run.frame != panel {
+	if web.procs.poll.run == nil || web.procs.poll.views != 1 {
 		t.Fatal("the main window's frames stopped the window's poll")
 	}
 	for _, want := range []string{"java", "7 processes"} {
@@ -246,7 +252,7 @@ func TestPanelWindow(t *testing.T) {
 	// A click on the row brings the window to the front, and selects
 	// nothing; the keys and Ctrl+Tab go over it.
 	r := inList("Processes")
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
 	tt.Frame()
 	if a.current() != web || len(p.focused) != 2 || p.focused[1] != kind {
 		t.Errorf("after a click on the row: active %d, focused %v", a.active, p.focused)
@@ -269,14 +275,15 @@ func TestPanelWindow(t *testing.T) {
 	if a.current() != web {
 		t.Errorf("Up over the panel row selected %d", a.active)
 	}
+	a.changed()
 	tt.Frame()
 
 	// The row's menu shows the window or closes it.
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
-	if got, want := tt.Menu(), []string{locales.ShowPanelWindow(), "-", locales.Close()}; !slices.Equal(got, want) {
+	tt.RightClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
+	if got, want := menuOf(tt), []string{locales.ShowPanelWindow(), "-", locales.Close()}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem(locales.ShowPanelWindow()); err != nil {
+	if err := chooseItem(tt, locales.ShowPanelWindow()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -290,10 +297,14 @@ func TestPanelWindow(t *testing.T) {
 	}
 
 	// Closing the window brings the panel back, and stops its polls.
+	a.changed()
 	wt.Frame()
 	if web.procs.poll.run == nil {
 		t.Fatal("no poll in the window")
 	}
+	// The main window's panel comes back at once: on Processes it would go
+	// on with the poll.
+	a.bottomTab = tabFiles
 	if !p.userClose(kind) {
 		t.Fatal("the window did not close")
 	}
@@ -311,11 +322,13 @@ func TestPanelWindow(t *testing.T) {
 	// The row's close button closes the window; nothing disconnects.
 	a.active = 1
 	panel, _ = panelWin(t, a, p, db, tabFiles)
+	a.changed()
 	tt.Frame()
 	if got := rowNames(a); !slices.Equal(got, []string{"web-1", "db-1", "db-1 | Files"}) || a.current() != db {
 		t.Fatalf("rows %q, active %d", got, a.active)
 	}
 	a.closeSession(panel)
+	a.changed()
 	tt.Frame()
 	if got := rowNames(a); !slices.Equal(got, []string{"web-1", "db-1"}) || a.current() != db || db.status != statusConnected || len(p.windows) != 0 {
 		t.Errorf("after closing the row: rows %q, active %d, status %v, windows %d", got, a.active, db.status, len(p.windows))
@@ -324,6 +337,7 @@ func TestPanelWindow(t *testing.T) {
 	// Closing the session closes its window, and only that session.
 	panelWin(t, a, p, web, tabFiles)
 	a.closeSession(web)
+	a.changed()
 	tt.Frame()
 	if got := rowNames(a); !slices.Equal(got, []string{"db-1"}) || a.current() != db || len(p.windows) != 0 {
 		t.Errorf("after closing web-1: rows %q, active %d, windows %d", got, a.active, len(p.windows))
@@ -338,6 +352,7 @@ func TestPanelWindowDialogs(t *testing.T) {
 	a, p, tt, web, db := panelApp(t)
 	_, wt := panelWin(t, a, p, web, tabNetwork)
 	a.openTraceDialog(web, "1.1.1.1")
+	a.changed()
 	tt.Frame()
 	wt.Frame()
 	if tt.HasText(locales.TracePlaceholder()) || !wt.HasText(locales.TracePlaceholder()) {
@@ -346,6 +361,7 @@ func TestPanelWindowDialogs(t *testing.T) {
 	a.openTraceDialog(db, "1.1.1.1")
 	a.active = 1
 	for range 3 { // the window's dialog closes over a frame or two
+		a.changed()
 		tt.Frame()
 		wt.Frame()
 	}
@@ -359,11 +375,11 @@ func TestPanelWindowDialogs(t *testing.T) {
 	a.active = 1
 	web.panelMax = true
 	put := false
-	ui.NewTester(func(c *ui.Context) {
+	newTester(t, func() {
 		if !put {
 			put = true
 			a.drawing = a.panelRowOf(web)
-			a.putInBar(c, web, "uptime")
+			a.putInBar(web, "uptime")
 			a.drawing = nil
 		}
 	}, 10, 10).Frame()
@@ -414,7 +430,7 @@ func TestPanelRowDrag(t *testing.T) {
 	demoSession(a, "bravo", "2")
 	a.active = 0
 	a.openPanelWindow(x, tabFiles)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	fx, fy := rowCenter(t, tt, "alpha")
@@ -445,6 +461,7 @@ func TestPanelRowQuit(t *testing.T) {
 	if a.QuitRequested() {
 		t.Fatal("quit without asking")
 	}
+	a.changed()
 	p.until(t, "the question", func() bool { return !a.askingQuit })
 	q := p.questions()
 	if len(q) != 1 || !strings.Contains(q[0].Detail, locales.ConfirmQuitBody(1)) {
@@ -493,10 +510,11 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 	h := &config.Host{ID: "web", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
+	a.changed()
 	p.until(t, "the files", func() bool {
 		if s.hostKeyQ != nil {
 			s.hostKeyQ.Answer <- true
@@ -511,6 +529,7 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 
 	// Files: the window browses the session's folder, and the main
 	// window then shows where it went.
+	a.changed()
 	if err := tt.Click(locales.OpenPanelWindow()); err != nil {
 		t.Fatal(err)
 	}
@@ -520,11 +539,13 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 		t.Fatalf("no panel row on Files: %q", rowNames(a))
 	}
 	wt := p.show(t, panelKind(panel))
+	a.changed()
 	wt.Frame()
 	if !wt.HasText("srv") {
 		t.Fatalf("the window does not list the folder; texts %q", wt.Texts())
 	}
 	a.openDir(s, path.Join(home, "srv/www"))
+	a.changed()
 	p.until(t, "srv/www", func() bool { return s.files.cwd == path.Join(home, "srv/www") && !s.files.loading })
 	wt.Frame()
 	if !wt.HasText("index.html") {
@@ -558,6 +579,7 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 	// new connection.
 	old := s.client
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "the new connection", func() bool {
 		if s.hostKeyQ != nil {
 			s.hostKeyQ.Answer <- true
@@ -568,6 +590,7 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 	if a.current() != s || a.panelRowOf(s) != panel || !a.windowOpen(panelKind(panel)) {
 		t.Fatal("the panel window went with the reconnect")
 	}
+	a.changed()
 	p.until(t, "a read on the new connection", func() bool {
 		wt.Frame()
 		asked := procs.asked()
@@ -577,6 +600,7 @@ func TestPanelWindowSharesConnection(t *testing.T) {
 	// The window closed, the main window shows the folder it went to.
 	p.userClose(panelKind(panel))
 	a.bottomTab = tabFiles
+	a.changed()
 	p.until(t, "the files again", func() bool { return s.files.cwd != "" && !s.files.loading })
 	tt.Frame()
 	if a.current() != s || !tt.HasText(locales.MaximizePanel()) {
@@ -590,12 +614,14 @@ func TestPanelWindowScreenshots(t *testing.T) {
 	a, p, s, _, _, tt := networkApp(t)
 	demoSession(a, "db-1", "10.0.0.12")
 	a.processes.api = demoProcesses()
+	a.changed()
 	if err := tt.Click(locales.GeoDownload()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the data", func() bool { return a.locationsShown() })
 	a.geoNotNow(true)
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:80"))
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "panel-buttons-en.png")
 	if err := tt.Click(locales.OpenPanelWindow()); err != nil {
@@ -610,6 +636,7 @@ func TestPanelWindowScreenshots(t *testing.T) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		a.setLanguage(lang)
 		panel.panelTab = tabNetwork
+		a.changed()
 		tt.Frame()
 		wt.Frame()
 		if lang == "zh-Hans" && (!wt.HasText("网络") || listLabel(panel) != "web-1 | 网络") {
@@ -618,9 +645,11 @@ func TestPanelWindowScreenshots(t *testing.T) {
 		saveShot(t, wt, "panel-window-network-"+lang+".png")
 		saveShot(t, tt, "panel-window-main-"+lang+".png")
 		panel.panelTab = tabProcesses
+		a.changed()
 		wt.Frame()
 		p.until(t, "the processes", func() bool { return s.procs.loaded })
 		s.procs.pid = 7267
+		a.changed()
 		wt.Frame()
 		saveShot(t, wt, "panel-window-processes-"+lang+".png")
 	}
@@ -634,16 +663,17 @@ func TestPanelRowRename(t *testing.T) {
 	alpha := a.sessions[0]
 	a.active = 0
 	a.openPanelWindow(alpha, tabNetwork)
+	a.changed()
 	tt.Frame()
 	x, y := rowCenter(t, tt, locales.TabNetwork())
 	if x > a.sideWidth {
 		t.Fatalf("Network at %v, not in the list", x)
 	}
-	tt.RightClickAt(x, y)
-	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.ShowPanelWindow()) {
+	tt.RightClickAt(pt(x, y))
+	if menu := menuOf(tt); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.ShowPanelWindow()) {
 		t.Errorf("panel row's menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	renameFromMenu(t, tt, alpha)
 	tt.Type("build\n")

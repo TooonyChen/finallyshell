@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -189,81 +190,74 @@ func (a *App) openDownload(t *transferJob) {
 
 // downloadsButton is the Downloads button of the file panel's toolbar,
 // with the count of transfers under way on it, and its popover.
-func (a *App) downloadsButton(c *ui.Context) {
+func (a *App) downloadsButton() {
 	p := &a.transfers.popover
-	b := widgets.IconButtonBadge(c, "circle-arrow-down", locales.DownloadsButton(), a.transfers.active())
-	if b.Clicked() {
-		p.open = !p.open
-	}
-	ui.Popover(c, b, &p.open, func() { a.downloadsBody(c) })
+	b := widgets.IconButtonBadge("circle-arrow-down", locales.DownloadsButton(), a.live(a.transfers.active)).
+		OnClick(a.on(func() { p.open = !p.open }))
+	ui.Popover(b, a.bound(&p.open), func(ui.Element) { a.downloadsBody() })
 }
 
 // downloadsBody is the popover: the download folder on top, the
 // transfers below it, newest first.
-func (a *App) downloadsBody(c *ui.Context) {
+func (a *App) downloadsBody() {
 	q := &a.transfers
-	ui.Column(c).Width(popoverWidth).Children(func() {
-		a.downloadFolderLine(c)
-		ui.Scroll(c).MaxHeight(330).Children(func() {
-			if len(q.jobs) == 0 {
-				widgets.Muted(c, locales.TransfersEmpty()).Padding(14, 12)
-			}
-			for _, t := range slices.Backward(q.jobs) {
-				a.transferRow(c.Key(t.id), t)
-			}
+	ui.Column().Style(style.Width(popoverWidth)).Children(func() {
+		a.downloadFolderLine()
+		ui.ScrollView().Style(style.MaxHeight(330)).Children(func() {
+			ui.Show(a.live(func() bool { return len(q.jobs) == 0 }), func() {
+				widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(14, 12))
+			})
+			ui.For(a.live(func() []*transferJob {
+				jobs := slices.Clone(q.jobs)
+				slices.Reverse(jobs)
+				return jobs
+			}), func(t *transferJob) int64 { return t.id }, a.transferRow)
 		})
-		ui.Row(c).Padding(6, 10).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
-			if n := q.active(); n > 0 {
-				widgets.Muted(c, locales.TransfersUnderWay(n)).FontSize(12)
-			}
-			ui.Spacer(c)
-			if smallButton(c, locales.ClearFinished()).Disabled(len(q.jobs) == q.active()).Clicked() {
-				a.clearFinished()
-			}
+		ui.Row().Style(style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Show(a.live(func() bool { return q.active() > 0 }), func() {
+				widgets.Muted(a.live(func() string { return locales.TransfersUnderWay(q.active()) })).Style(style.FontSize(12))
+			})
+			ui.Spacer()
+			smallButton(locales.ClearFinished()).Disabled(a.live(func() bool { return len(q.jobs) == q.active() })).OnClick(a.on(a.clearFinished))
 		})
 	})
 }
 
 // downloadFolderLine is the popover's top line: the download folder,
 // shortened in the middle to fit, to change and to open.
-func (a *App) downloadFolderLine(c *ui.Context) {
-	dir := a.downloadDir()
-	ui.Row(c).Padding(8, 10).Gap(6).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border).Children(func() {
-		ui.Icon(c, icons.Get("folder")).FontSize(14).TextColor(folderColor).Shrink(0)
-		widgets.MiddleText(c, dir, 12.5, 0).Tooltip(dir)
-		if smallButton(c, locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).Clicked() {
-			a.chooseDownloadDir(a.here())
-		}
-		if smallButton(c, showFolderLabel(runtime.GOOS)).Clicked() {
-			a.showDownloadDir()
-		}
+func (a *App) downloadFolderLine() {
+	dir := a.live(a.downloadDir)
+	ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Icon(icons.Get("folder")).Style(style.FontSize(14), style.TextColor(folderColor), style.NoShrink(true))
+		widgets.MiddleText(dir, 12.5, 0).Tooltip(dir)
+		smallButton(locales.ChangeFolder()).Disabled(a.choosingDownloadDir()).OnClick(a.on(func() { a.chooseDownloadDir(a.here()) }))
+		smallButton(showFolderLabel(runtime.GOOS)).OnClick(a.showDownloadDir)
 	})
 }
 
+// choosingDownloadDir tells whether the dialog for another download
+// folder is open.
+func (a *App) choosingDownloadDir() func() bool {
+	return a.live(func() bool { return a.transfers.popover.choosing })
+}
+
 // smallButton is a button of the popover, smaller than the window's.
-func smallButton(c *ui.Context, label string) ui.Element {
-	return ui.Button(c, label).FontSize(12).Padding(2, 8).Shrink(0)
+func smallButton(label string) ui.Element {
+	return ui.Button(label).Style(style.FontSize(12), style.Padding(2, 8), style.NoShrink(true))
 }
 
 // transfersPage is the Transfers page of the options: where downloads go.
-func (a *App) transfersPage(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, locales.OptionsDownloads()).Bold()
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.DownloadFolder()).Shrink(0)
-			widgets.MiddleText(c, a.downloadDir(), theme.FontSize, 8).PaddingY(4).Radius(4).
-				Border(1, theme.Border).Background(colors.sidebar).Tooltip(a.downloadDir())
-			if ui.Button(c, locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).Clicked() {
-				a.chooseDownloadDir(WindowOptions)
-			}
-			if ui.Button(c, locales.DownloadFolderDefault()).Disabled(a.settings.DownloadDir == "").Clicked() {
-				a.setDownloadDir("")
-			}
+func (a *App) transfersPage() {
+	ui.Column().Style(style.Gap(8)).Children(func() {
+		ui.Text(locales.OptionsDownloads()).Style(style.FontWeight(style.Bold))
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.DownloadFolder()).Style(style.NoShrink(true))
+			dir := a.live(a.downloadDir)
+			widgets.MiddleText(dir, lightTheme.FontSize, 8).Style(style.Padding(4, 0, 4, 0), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(colors.sidebar)).Tooltip(dir)
+			ui.Button(locales.ChangeFolder()).Disabled(a.choosingDownloadDir()).OnClick(a.on(func() { a.chooseDownloadDir(WindowOptions) }))
+			ui.Button(locales.DownloadFolderDefault()).Disabled(a.live(func() bool { return a.settings.DownloadDir == "" })).OnClick(a.on(func() { a.setDownloadDir("") }))
 		})
-		widgets.Muted(c, locales.DownloadFolderNote()).FontSize(12)
-		ask := a.settings.AskDownloadDir
-		if ui.Checkbox(c, &ask, locales.OptionAskDownloadDir()).Changed() {
-			a.changeSettings(func() { a.settings.AskDownloadDir = ask })
-		}
+		widgets.Muted(locales.DownloadFolderNote()).Style(style.FontSize(12))
+		a.settingCheck(locales.OptionAskDownloadDir(), &a.settings.AskDownloadDir)
 	})
 }

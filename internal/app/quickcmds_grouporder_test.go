@@ -49,10 +49,11 @@ func TestQuickGroupReorder(t *testing.T) {
 				if panel == "right" {
 					a.setPanelOnRight(true)
 				}
+				a.changed()
 				tt.Frame()
 				if panel == "window" {
 					_, tt = panelWin(t, a, p, s, tabCommands)
-					tt.SetSize(420, winH)
+					tt.Resize(420, winH)
 				}
 				if err := tt.Click(common.Name); err != nil {
 					t.Fatal(err)
@@ -91,13 +92,13 @@ func TestQuickGroupReorder(t *testing.T) {
 				}
 				src, _ := tt.Find(docker.Name)
 				dst, _ := tt.Find(common.Name)
-				tt.Press(src.X+src.W/2, src.Y+src.H/2)
-				tt.Move(dst.X+dst.W/2, dst.Y+1)
+				tt.Press(pt(src.X+src.W/2, src.Y+src.H/2), 0)
+				tt.MoveTo(pt(dst.X+dst.W/2, dst.Y+1))
 				tt.Frame()
 				if panel == "bottom" {
 					saveShot(t, tt, "quick-group-order-drag-"+lang+".png")
 				}
-				tt.Release(dst.X+dst.W/2, dst.Y+1)
+				tt.Release(pt(dst.X+dst.W/2, dst.Y+1))
 				tt.Frame()
 				check([]string{docker.ID, common.ID, logs.ID})
 				dragQuickGroup(t, tt, docker.Name, logs.Name, true)
@@ -109,10 +110,10 @@ func TestQuickGroupReorder(t *testing.T) {
 				// A cancelled drag and a drop onto a fixed row do nothing.
 				src, _ = tt.Find(logs.Name)
 				dst, _ = tt.Find(common.Name)
-				tt.Press(src.X+src.W/2, src.Y+src.H/2)
-				tt.Move(dst.X+dst.W/2, dst.Y+1)
+				tt.Press(pt(src.X+src.W/2, src.Y+src.H/2), 0)
+				tt.MoveTo(pt(dst.X+dst.W/2, dst.Y+1))
 				tt.Key(0, ui.KeyEscape)
-				tt.Release(dst.X+dst.W/2, dst.Y+1)
+				tt.Release(pt(dst.X+dst.W/2, dst.Y+1))
 				tt.Frame()
 				check([]string{logs.ID, docker.ID, common.ID})
 				dragQuickGroup(t, tt, logs.Name, locales.QuickAll(), false)
@@ -175,24 +176,25 @@ func TestQuickGroupReorderScroll(t *testing.T) {
 	}
 	a.quickUI.store = store
 	a.bottomTab = tabCommands
+	a.changed()
 	main.Frame()
 	_, tt := panelWin(t, a, p, s, tabCommands)
-	tt.SetSize(420, 300)
+	tt.Resize(420, 300)
 	first, last := store.Groups[0], store.Groups[len(store.Groups)-1]
 	src, ok := tt.Find(first.Name)
 	if !ok {
 		t.Fatal("first group missing")
 	}
 	x := src.X + src.W/2
-	tt.Press(x, src.Y+src.H/2)
-	tt.Move(x, 285)
+	tt.Press(pt(x, src.Y+src.H/2), 0)
+	tt.MoveTo(pt(x, 285))
 	tt.Advance(3 * time.Second)
 	dst, ok := tt.Find(last.Name)
 	if !ok || dst.Y < 0 || dst.Y+dst.H > 300 {
 		t.Fatalf("drag did not scroll to the last group: %+v, texts %q", dst, tt.Texts())
 	}
-	tt.Move(x, dst.Y+dst.H-1)
-	tt.Release(x, dst.Y+dst.H-1)
+	tt.MoveTo(pt(x, dst.Y+dst.H-1))
+	tt.Release(pt(x, dst.Y+dst.H-1))
 	tt.Frame()
 	if store.Groups[len(store.Groups)-1] != first || savedQuick(t).Groups[len(store.Groups)-1].ID != first.ID {
 		t.Fatal("group did not move to the end of the scrolled list")

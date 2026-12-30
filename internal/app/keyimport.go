@@ -15,6 +15,7 @@ import (
 	"finallyshell/internal/sshx"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -414,113 +415,131 @@ func keyFileDir(path string) string {
 
 // keyInfoLine says what a key is: "ED25519 · 256 bits · protected by a
 // passphrase".
-func keyInfoLine(c *ui.Context, info sshx.KeyInfo) {
-	muted := theme.TextMuted
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		parts := []string{info.Type}
-		if info.Bits > 0 {
-			parts = append(parts, locales.KeyBitsLabel(info.Bits))
-		}
-		ui.Text(c, strings.Join(parts, " · ")).Font(monoFamily).FontSize(12).TextColor(muted).SingleLine()
+func keyInfoLine(info sshx.KeyInfo) {
+	muted := style.Palette.TextMuted
+	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Text(func() string {
+			if info.Bits > 0 {
+				return info.Type + " · " + locales.KeyBitsLabel(info.Bits)
+			}
+			return info.Type
+		}).Style(style.Font(monoFamily), style.FontSize(12), style.TextColor(muted), style.SingleLine(true))
 		if info.Encrypted {
-			ui.Text(c, "·").TextColor(muted)
-			ui.Icon(c, icons.Get("lock")).FontSize(12).TextColor(muted)
-			ui.Text(c, locales.KeyProtected()).FontSize(12).TextColor(muted).SingleLine()
+			ui.Text("·").Style(style.TextColor(muted))
+			ui.Icon(icons.Get("lock")).Style(style.FontSize(12), style.TextColor(muted))
+			ui.Text(locales.KeyProtected()).Style(style.FontSize(12), style.TextColor(muted), style.SingleLine(true))
 		}
 	})
 }
 
 // keyDialogView is the Import or Edit dialog: the key file, the name, the
 // passphrase when the key has one, and where the key is kept.
-func (a *App) keyDialogView(c *ui.Context) {
+func (a *App) keyDialogView() {
 	d := a.keyUI.dlg
 	if d == nil {
 		return
 	}
-	a.readKeyFile(d)
-	errs := a.keyDialogProblems(d)
-	submit := false
-	input := func(e ui.Element) ui.Element {
-		submit = e.Submitted() || submit
-		return e
+	a.follow(func() {
+		if strings.TrimSpace(d.path) != d.read {
+			a.readKeyFile(d)
+			a.changed()
+		}
+	})
+	problem := func(field string) func() string {
+		return a.live(func() string { return a.keyDialogProblems(d)[field] })
 	}
-	path := strings.TrimSpace(d.path)
-	fileOK := path != "" && d.read == path && !d.reading && d.readErr == nil &&
-		(d.infoErr == nil || errors.Is(d.infoErr, sshx.ErrNeedPassphrase))
-	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).Padding(14, 18).Gap(10).Children(func() {
-			ui.Form(c, func() {
+	submit := a.on(func() {
+		if a.keyUI.dlg == d {
+			a.submitKeyDialog(d)
+		}
+	})
+	fileOK := a.live(func() bool {
+		path := strings.TrimSpace(d.path)
+		return path != "" && d.read == path && !d.reading && d.readErr == nil &&
+			(d.infoErr == nil || errors.Is(d.infoErr, sshx.ErrNeedPassphrase))
+	})
+	// hint is a field's description, which its error takes the place of.
+	hint := func(field string, text func() string) func() string {
+		wrong := problem(field)
+		return func() string {
+			if wrong() != "" {
+				return ""
+			}
+			return text()
+		}
+	}
+	busy := a.live(func() bool { return d.busy })
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(14, 18), style.Gap(10)).Children(func() {
+			ui.Form(func() {
 				fileLabel := locales.FieldKeyFile()
 				if d.edit != nil {
 					fileLabel = locales.FieldReplaceKeyFile()
 				}
-				ui.Field(c, fileLabel, func() {
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Row(c).Gap(8).Children(func() {
-							in := ui.TextInput(c, &d.path).Font(monoFamily).Grow(1).MinWidth(0)
+				ui.Field(fileLabel, func() {
+					ui.Column().Style(style.Gap(6)).Children(func() {
+						ui.Row().Style(style.Gap(8)).Children(func() {
+							in := ui.TextInput(a.bound(&d.path)).OnSubmit(submit)
+							in.Style(style.Font(monoFamily), style.Grow(1), style.MinWidth(0))
 							if d.edit == nil {
 								in.Placeholder("~/.ssh/id_ed25519").AutoFocus()
 							} else {
 								in.Placeholder(locales.ReplaceKeyPlaceholder())
 							}
-							input(in)
-							if ui.Button(c, locales.Browse()).Disabled(d.busy).Clicked() {
-								a.browseKeyFile(d)
+							ui.Button(locales.Browse()).Disabled(busy).OnClick(func() { a.browseKeyFile(d) })
+						})
+						wrong := problem("file")
+						type known struct {
+							ok   bool
+							info sshx.KeyInfo
+						}
+						ui.DynamicOn(a.live(func() known {
+							if !fileOK() || wrong() != "" {
+								return known{}
+							}
+							return known{true, d.info}
+						}), func(k known) {
+							if k.ok {
+								keyInfoLine(k.info)
 							}
 						})
-						if fileOK && errs["file"] == "" {
-							keyInfoLine(c, d.info)
-						}
 					})
-				}).Error(errs["file"])
-				nameField := ui.Field(c, locales.FieldKeyName(), func() {
-					in := ui.TextInput(c, &d.name)
+				}).Error(problem("file"))
+				ui.Field(locales.FieldKeyName(), func() {
+					in := ui.TextInput(a.bound(&d.name)).OnSubmit(submit)
 					if d.edit != nil {
 						in.AutoFocus()
 					}
-					input(in)
-				}).Error(errs["name"])
-				if errs["name"] == "" {
-					nameField.Description(locales.KeyNameHint())
-				}
-				if fileOK && d.info.Encrypted {
-					pf := ui.Field(c, locales.FieldPassphrase(), func() {
-						input(ui.TextInput(c, &d.pass).Password())
-					}).Error(errs["pass"])
-					if errs["pass"] == "" {
-						pf.Description(locales.KeyPassphraseHint())
-					}
-				}
+				}).Description(hint("name", locales.KeyNameHint)).Error(problem("name"))
+				ui.Show(a.live(func() bool { return fileOK() && d.info.Encrypted }), func() {
+					ui.Field(locales.FieldPassphrase(), func() {
+						ui.TextInput(a.bound(&d.pass)).Password(true).OnSubmit(submit)
+					}).Description(hint("pass", locales.KeyPassphraseHint)).Error(problem("pass"))
+				})
 			})
-			ui.Row(c).Gap(8).Padding(10, 12).Radius(6).Background(theme.Accent.Alpha(0.08)).
-				Border(1, theme.Accent.Alpha(0.25)).AlignItems(ui.Start).Children(func() {
-				ui.Icon(c, icons.Get("info")).FontSize(14).TextColor(theme.Accent)
-				ui.Text(c, locales.KeyImportNote(storeName())).FontSize(12).TextColor(theme.Accent).Grow(1).MinWidth(0)
+			ui.Row().Style(style.Gap(8), style.Padding(10, 12), style.Radius(6), style.Background(style.Palette.Accent.Alpha(0.08)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.25)), style.Align(style.Start)).Children(func() {
+				ui.Icon(icons.Get("info")).Style(style.FontSize(14), style.TextColor(style.Palette.Accent))
+				ui.Text(func() string { return locales.KeyImportNote(storeName()) }).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.Grow(1), style.MinWidth(0))
 			})
 		})
-		ui.Row(c).Gap(8).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
-			switch {
-			case d.saveErr != nil:
-				ui.Text(c, d.saveErr()).TextColor(theme.Danger).Grow(1).MinWidth(0)
-			case d.busy:
-				ui.Spinner(c)
-				ui.Spacer(c)
-			default:
-				ui.Spacer(c)
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.closeWindow(WindowKeyDialog)
-			}
+		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Show(a.live(func() bool { return d.saveErr != nil }), func() {
+				ui.Text(a.live(func() string {
+					if d.saveErr == nil {
+						return ""
+					}
+					return d.saveErr()
+				})).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
+			}, func() {
+				ui.Show(busy, func() { ui.Spinner() })
+				ui.Spacer()
+			})
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.closeWindow(WindowKeyDialog) }))
 			ok := locales.KeyImport()
 			if d.edit != nil {
 				ok = locales.Save()
 			}
-			if ui.PrimaryButton(c, ok).Disabled(d.busy).Clicked() {
-				submit = true
-			}
+			ui.PrimaryButton(ok).Disabled(busy).OnClick(submit)
 		})
 	})
-	if submit && a.keyUI.dlg == d {
-		a.submitKeyDialog(d)
-	}
 }

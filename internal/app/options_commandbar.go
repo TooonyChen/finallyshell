@@ -7,35 +7,33 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // commandBarPage is the Terminal › Command bar page: the bar itself, each
 // of its popups, reading the server's history, and clearing the history
 // the app keeps. Each switch applies at once, to every session.
-func (a *App) commandBarPage(c *ui.Context) {
-	on := a.commandBarOn()
-	ui.Column(c).Gap(8).Children(func() {
-		show := on
-		if ui.Checkbox(c, &show, locales.OptionShowCommandBar()).Changed() {
-			a.changeSettings(func() { a.settings.NoCommandBar = !show })
-		}
-		widgets.Muted(c, locales.OptionShowCommandBarNote()).FontSize(12).PaddingStart(18)
+func (a *App) commandBarPage() {
+	off := func() bool { return !a.commandBarOn() }
+	ui.Column().Style(style.Gap(8)).Children(func() {
+		a.settingUncheck(locales.OptionShowCommandBar(), &a.settings.NoCommandBar)
+		widgets.Muted(locales.OptionShowCommandBarNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
 	// The keys, here rather than in the bar, which shows "Command" alone.
-	ui.Column(c).Gap(6).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.CmdBarKeys()).Bold()
-		for _, k := range a.commandBarKeys(runtime.GOOS) {
-			ui.Row(c).Gap(12).Children(func() {
-				ui.Text(c, k.keys).Width(110).Shrink(0)
-				widgets.Muted(c, k.does).Grow(1).MinWidth(0)
+	ui.Column().Style(style.Gap(6), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.CmdBarKeys()).Style(style.FontWeight(style.Bold))
+		for i, k := range a.commandBarKeys(runtime.GOOS) {
+			ui.Row().Style(style.Gap(12)).Children(func() {
+				ui.Text(a.live(func() string { return a.commandBarKeys(runtime.GOOS)[i].keys })).Style(style.Width(110), style.NoShrink(true))
+				widgets.Muted(k.does).Style(style.Grow(1), style.MinWidth(0))
 			})
 		}
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.CmdBarPopups()).Bold()
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.CmdBarPopups()).Style(style.FontWeight(style.Bold))
 		for _, sw := range []struct {
 			label, note string
 			off         *bool
@@ -44,27 +42,19 @@ func (a *App) commandBarPage(c *ui.Context) {
 			{locales.OptionCmdBarHistory(), locales.OptionCmdBarHistoryNote(), &a.settings.NoCommandBarHistory},
 			{locales.OptionCmdBarCommands(), locales.OptionCmdBarCommandsNote(), &a.settings.NoCommandBarCommands},
 		} {
-			checked := !*sw.off
-			if ui.Checkbox(c, &checked, sw.label).Disabled(!on).Changed() {
-				a.changeSettings(func() { *sw.off = !checked })
-			}
-			widgets.Muted(c, sw.note).FontSize(12).PaddingStart(18)
+			a.settingUncheck(sw.label, sw.off).Disabled(a.live(off))
+			widgets.Muted(sw.note).Style(style.FontSize(12), style.PaddingStart(18))
 		}
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.CmdBarHistory()).Bold()
-		server := !a.settings.NoServerHistory
-		if ui.Checkbox(c, &server, locales.OptionServerHistory()).Disabled(!on || a.settings.NoCommandBarHistory).Changed() {
-			a.changeSettings(func() { a.settings.NoServerHistory = !server })
-		}
-		widgets.Muted(c, locales.OptionServerHistoryNote()).FontSize(12).PaddingStart(18)
-		ui.Row(c).Padding(4, 0, 0, 0).Children(func() {
-			if ui.Button(c, locales.ClearAllHistory()).Clicked() {
-				a.askClearAllHistory()
-			}
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.CmdBarHistory()).Style(style.FontWeight(style.Bold))
+		a.settingUncheck(locales.OptionServerHistory(), &a.settings.NoServerHistory).Disabled(a.live(func() bool { return off() || a.settings.NoCommandBarHistory }))
+		widgets.Muted(locales.OptionServerHistoryNote()).Style(style.FontSize(12), style.PaddingStart(18))
+		ui.Row().Style(style.Padding(4, 0, 0, 0)).Children(func() {
+			ui.Button(locales.ClearAllHistory()).OnClick(a.askClearAllHistory)
 		})
-		widgets.Muted(c, locales.ClearAllHistoryNote()).FontSize(12)
+		widgets.Muted(locales.ClearAllHistoryNote()).Style(style.FontSize(12))
 	})
 }
 

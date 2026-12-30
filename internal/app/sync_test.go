@@ -14,8 +14,6 @@ import (
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // memRemote keeps the remote file in memory, as a WebDAV server would,
@@ -305,7 +303,7 @@ func TestSyncAutomatically(t *testing.T) {
 	one := newDevice(t, r)
 	one.a.settings.Sync.Auto = true
 	one.addHost("h1", "web")
-	tt := ui.NewTester(one.a.View, 1000, 700)
+	tt := newTester(t, one.a.View, 1000, 700)
 	one.p.tt = tt
 	tt.Frame()
 	one.p.until(t, "the first sync", func() bool { return r.writes() == 1 && !one.a.sync.running })
@@ -325,12 +323,14 @@ func TestSyncPage(t *testing.T) {
 	a.settings.Sync = config.SyncSettings{}
 	a.sync = syncState{}
 	a.openOptions()
-	a.optionsNav.Page = pageSync
+	a.optionsNav.Page.Set(pageSync)
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if !tt.HasText(locales.SyncIntro()) || tt.HasText(locales.SyncPassword()) {
 		t.Fatalf("sync off: %q", tt.Texts())
 	}
 	a.settings.Sync = config.SyncSettings{Provider: config.SyncGist}
+	a.changed()
 	tt.Frame()
 	p.until(t, "the secrets", func() bool { return a.sync.loaded })
 	for _, s := range []string{locales.SyncGistToken(), locales.SyncGistNewToken(), locales.SyncPassword(), locales.SyncIncludePasswords(), locales.SyncNow()} {
@@ -340,15 +340,18 @@ func TestSyncPage(t *testing.T) {
 	}
 	a.setSyncCredential("ghp_x")
 	a.setSyncPassword("pw")
+	a.changed()
 	p.until(t, "the store", storeSettled(a, p))
 	if p.stored[syncCredentialKey(config.SyncGist)] != "ghp_x" || p.stored[syncPasswordKey] != "pw" {
 		t.Fatalf("store %v", p.stored)
 	}
 	a.settings.Sync = config.SyncSettings{Provider: config.SyncWebDAV, WebDAVURL: "https://dav.jianguoyun.com/dav/finallyshell/", WebDAVUser: "me@example.com", Auto: true, Passwords: true}
 	a.sync.loaded = false
+	a.changed()
 	tt.Frame()
 	p.until(t, "the secrets", func() bool { return a.sync.loaded })
 	a.setSyncCredential("app-password")
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "options-sync-en.png")
 	d.sync(t)

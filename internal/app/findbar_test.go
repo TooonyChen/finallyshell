@@ -49,6 +49,7 @@ func findTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester
 	t.Cleanup(func() { close(conn.done) })
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)
@@ -60,9 +61,9 @@ func findTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester
 		"9:no hay here\r\n" +
 		"12:the NEEDLE again, and a third needle\r\n" +
 		"[root@web-1 ~]# "))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
-	tt.ClickAt(760, 260) // in the terminal
+	tt.ClickAt(pt(760, 260)) // in the terminal
 	conn.sent(t, term)
 	return a, p, s, conn, tt
 }
@@ -74,6 +75,7 @@ func TestFindBar(t *testing.T) {
 	a, p, s, conn, tt := findTerm(t)
 	term := s.term()
 	find := a.shortcut(scFind)
+	a.changed()
 	tt.Key(find.Mods, find.Key)
 	if !s.pane().find.open || conn.sent(t, term) != "" {
 		t.Fatal("the find shortcut opened no find bar")
@@ -177,7 +179,7 @@ func TestFullScreen(t *testing.T) {
 			t.Errorf("%q shows in full screen", x)
 		}
 	}
-	tt.ClickAt(640, 300)
+	tt.ClickAt(pt(640, 300))
 	conn.sent(t, s.term())
 	tt.Key(0, ui.KeyEscape)
 	if got := conn.sent(t, s.term()); got != "\x1b" || !a.fullScreen.on {
@@ -197,6 +199,7 @@ func TestFullScreen(t *testing.T) {
 	// On a new tab, Escape leaves.
 	p.SetLocale("zh-Hans")
 	a.NewTab()
+	a.changed()
 	tt.Key(fullScreen.Mods, fullScreen.Key)
 	if !a.fullScreen.on || tt.HasText("会话 (2)") || !tt.HasText("快速连接") {
 		t.Fatalf("full screen on a new tab; texts %q", tt.Texts())
@@ -219,6 +222,7 @@ func TestFullScreen(t *testing.T) {
 	tt.Key(fullScreen.Mods, fullScreen.Key)
 	p.full = false // the green button
 	a.WindowLeftFullScreen()
+	a.changed()
 	tt.Frame()
 	if a.fullScreen.on || !tt.HasText("会话 (2)") {
 		t.Errorf("left by the system: app %v", a.fullScreen.on)

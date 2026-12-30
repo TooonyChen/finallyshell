@@ -543,22 +543,26 @@ func (a *App) copyHostSecrets(from, to *config.Host) {
 // rememberField is the editor's "Remember password" check box, or
 // "Remember passphrase", and what it means: where the secret goes, or
 // that it stays in memory as the system has no store.
-func (a *App) rememberField(c *ui.Context, remember *bool, passphrase bool) {
-	ui.Field(c, "", func() { a.rememberBox(c, remember, passphrase) }).Description(a.rememberNote(*remember))
+func (a *App) rememberField(remember *bool, passphrase bool) {
+	ui.Field("", func() { a.rememberBox(remember, passphrase) }).Description(a.live(func() string { return a.rememberNote(*remember) }))
 }
 
 // rememberBox is the check box alone, for the prompt; unchecked and
 // disabled where the system has no store.
-func (a *App) rememberBox(c *ui.Context, remember *bool, passphrase bool) ui.Element {
-	label := locales.RememberPassword()
-	if passphrase {
-		label = locales.RememberPassphrase()
-	}
-	if a.secretsUnavailable() {
-		off := false
-		return ui.Checkbox(c, &off, label).Disabled(true)
-	}
-	return ui.Checkbox(c, remember, label)
+func (a *App) rememberBox(remember *bool, passphrase bool) {
+	ui.DynamicOn(a.live(a.secretsUnavailable), func(none bool) {
+		var label string
+		if passphrase {
+			label = locales.RememberPassphrase()
+		} else {
+			label = locales.RememberPassword()
+		}
+		if none {
+			ui.Checkbox(ui.NewSignal(false), label).Disabled(true)
+			return
+		}
+		ui.Checkbox(a.bound(remember), label)
+	})
 }
 
 // rememberNote says where a password goes, with remember or without.

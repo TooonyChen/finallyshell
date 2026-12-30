@@ -5,24 +5,22 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // appearanceRow is the Appearance row of the General page: light,
 // dark, or the system's appearance.
-func (a *App) appearanceRow(c *ui.Context) {
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsAppearance()).Bold()
-		chosen := a.settings.Appearance.Normal()
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &chosen, config.AppearanceSystem, locales.AppearanceSystem())
-			ui.Radio(c, &chosen, config.AppearanceLight, locales.AppearanceLight())
-			ui.Radio(c, &chosen, config.AppearanceDark, locales.AppearanceDark())
-		}).Row().Gap(16).Label(locales.OptionsAppearance())
-		widgets.Muted(c, locales.AppearanceNote()).FontSize(12)
-		if chosen != a.settings.Appearance.Normal() {
-			a.setAppearance(chosen)
-		}
+func (a *App) appearanceRow() {
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsAppearance()).Style(s.FontWeight(s.Bold))
+		chosen := a.bind(func() config.Appearance { return a.settings.Appearance.Normal() }, a.setAppearance)
+		ui.RadioGroup(func() {
+			ui.Radio(chosen, config.AppearanceSystem, locales.AppearanceSystem())
+			ui.Radio(chosen, config.AppearanceLight, locales.AppearanceLight())
+			ui.Radio(chosen, config.AppearanceDark, locales.AppearanceDark())
+		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionsAppearance())
+		widgets.Muted(locales.AppearanceNote()).Style(s.FontSize(12))
 	})
 }
 

@@ -46,6 +46,7 @@ func TestImportXshell(t *testing.T) {
 	findXshell(a, func() string { return sessions })
 	_, tt := openImport(t, a, p)
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceXshell())
+	a.changed()
 	p.until(t, "Xshell read", func() bool { return !a.imp.busy && a.imp.src != nil && a.imp.src.Kind == importer.Xshell })
 	tt.Frame()
 	if len(p.folderPicks()) != 0 || a.importKind != importer.Xshell {
@@ -125,6 +126,7 @@ func TestImportXshellExport(t *testing.T) {
 	if len(picks) != 1 || picks[0].parent != WindowImport || picks[0].title != locales.ChooseXshellFolder() {
 		t.Fatalf("picks %+v", picks)
 	}
+	a.changed()
 	if !tt.HasText(locales.XshellNotFound()) {
 		t.Fatalf("texts %q", tt.Texts())
 	}

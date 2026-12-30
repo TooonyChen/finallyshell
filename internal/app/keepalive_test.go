@@ -67,6 +67,7 @@ func TestKeepAliveIdleSession(t *testing.T) {
 
 	srv.StopAnswering()
 	deadline := time.Now().Add(3 * time.Second)
+	a.changed()
 	p.until(t, "the session lost", func() bool {
 		if time.Now().After(deadline) {
 			t.Fatalf("status %q after the server stopped answering", s.statusText())
@@ -87,6 +88,7 @@ func TestKeepAliveOff(t *testing.T) {
 	a.hosts.Add(h)
 	connectQuiet(t, a, p, h)
 	end := time.Now().Add(300 * time.Millisecond) // six intervals of the setting's 5
+	a.changed()
 	p.until(t, "a while", func() bool { return time.Now().After(end) })
 	if n := srv.KeepAlives(); n != 0 {
 		t.Fatalf("%d keepalives with the setting off", n)
@@ -99,6 +101,7 @@ func TestKeepAliveOption(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	for _, s := range []string{locales.OptionsConnections(), locales.OptionKeepAliveBefore(), locales.OptionKeepAliveAfter()} {
 		if !tt.HasText(s) {
 			t.Errorf("the General page has no %q", s)

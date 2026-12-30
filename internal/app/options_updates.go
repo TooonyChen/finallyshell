@@ -4,6 +4,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,36 +43,33 @@ const (
 // checking for updates now or in the background, or why this copy cannot
 // update itself and where to get a new version. The update window itself
 // is MyGo's updater plugin's (main.go).
-func (a *App) updatesSection(c *ui.Context) {
-	st := a.plat.Updates()
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsUpdates()).Bold()
-		if st.Version != "" {
-			ui.Text(c, locales.UpdatesVersion(st.Version))
-		} else {
-			ui.Text(c, locales.UpdatesVersionDevelopment())
-		}
-		if st.Blocked != UpdatesEnabled {
-			why := locales.UpdatesManaged()
-			if st.Blocked == UpdatesDevelopment {
-				why = locales.UpdatesDevelopment()
+func (a *App) updatesSection() {
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsUpdates()).Style(s.FontWeight(s.Bold))
+		ui.Text(a.live(func() string {
+			if v := a.plat.Updates().Version; v != "" {
+				return locales.UpdatesVersion(v)
 			}
-			widgets.Muted(c, why).FontSize(12)
-			ui.Link(c, locales.UpdatesReleasesPage(), releasesURL)
-			return
-		}
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, locales.CheckForUpdates()).Clicked() {
-				a.plat.CheckForUpdates()
+			return locales.UpdatesVersionDevelopment()
+		}))
+		ui.DynamicOn(a.live(func() UpdateBlock { return a.plat.Updates().Blocked }), func(blocked UpdateBlock) {
+			if blocked != UpdatesEnabled {
+				why := locales.UpdatesManaged()
+				if blocked == UpdatesDevelopment {
+					why = locales.UpdatesDevelopment()
+				}
+				widgets.Muted(why).Style(s.FontSize(12))
+				ui.Link(locales.UpdatesReleasesPage(), releasesURL)
+				return
 			}
-			if st.Available != "" {
-				ui.Text(c, locales.UpdatesAvailable(st.Available)).TextColor(c.Theme().Accent)
-			}
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Button(locales.CheckForUpdates()).OnClick(a.on(a.plat.CheckForUpdates))
+				available := a.live(func() string { return a.plat.Updates().Available })
+				ui.Show(func() bool { return available() != "" }, func() {
+					ui.Text(func() string { return locales.UpdatesAvailable(available()) }).Style(s.TextColor(s.Palette.Accent))
+				})
+			})
+			a.check(locales.OptionCheckUpdatesAutomatically(), func() bool { return a.plat.Updates().Automatic }, a.plat.SetAutomaticUpdateChecks)
 		})
-		auto := st.Automatic
-		if ui.Checkbox(c, &auto, locales.OptionCheckUpdatesAutomatically()).Changed() {
-			a.plat.SetAutomaticUpdateChecks(auto)
-			a.redraw()
-		}
 	})
 }

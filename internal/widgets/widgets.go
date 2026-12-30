@@ -1,5 +1,6 @@
 // Package widgets holds small controls the app's views share. They keep
 // no state of their own and take their colors from the window's theme.
+// What changes in them is given as a function, which they follow.
 package widgets
 
 import (
@@ -8,112 +9,115 @@ import (
 
 	"finallyshell/internal/icons"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// iconBox is the box of an IconButton, tinted while the pointer is on it.
+var iconBox = style.Of(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center),
+	style.Radius(5), style.NoShrink(true), style.Hover(style.Background(style.Palette.Text.Alpha(0.07))))
+
 // IconButton is a small square button showing an icon, named by label,
-// which is also its tooltip. Ask Clicked on what it returns.
-func IconButton(c *ui.Context, icon, label string) ui.Element {
-	return IconButtonBadge(c, icon, label, 0)
+// which is also its tooltip.
+func IconButton[V ui.StringValue](icon string, label V) ui.Element {
+	return IconButtonBadge(icon, label, nil)
 }
 
 // ToggleIconButton is an IconButton that stays pressed while on, as a
-// toggle button: tinted with the accent then. Ask Clicked on what it
-// returns, and flip the value.
-func ToggleIconButton(c *ui.Context, icon, label string, on bool) ui.Element {
-	t := c.Theme()
-	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(5).
-		Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label).Shrink(0)
-	color := t.TextMuted
-	switch {
-	case on:
-		b.Background(t.Accent.Alpha(0.16))
-		color = t.Accent
-	case b.Hovered():
-		b.Background(t.Text.Alpha(0.07))
-	}
-	b.Children(func() {
-		ui.Icon(c, icons.Get(icon)).FontSize(15).TextColor(color)
+// toggle button: tinted with the accent then. Its handler flips the value.
+func ToggleIconButton[V ui.StringValue](icon string, label V, on func() bool) ui.Element {
+	return ui.Box().Key(icon).Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label).
+		Style(iconBox, style.Dynamic(func() style.Attr {
+			if on() {
+				tint := style.Background(style.Palette.Accent.Alpha(0.16))
+				return style.Of(tint, style.Hover(tint))
+			}
+			return style.Of()
+		})).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(func() style.Color {
+			if on() {
+				return style.Palette.Accent
+			}
+			return style.Palette.TextMuted
+		}))
 	})
-	return b
 }
 
-// IconButtonBadge is an IconButton with count in a small badge at its
-// top right corner, none for 0.
-func IconButtonBadge(c *ui.Context, icon, label string, count int) ui.Element {
-	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(5).
-		Role(ui.RoleButton).Label(label).Tooltip(label).Shrink(0)
-	if b.Hovered() {
-		b.Background(c.Theme().Text.Alpha(0.07))
-	}
-	b.Children(func() {
-		ui.Icon(c, icons.Get(icon)).FontSize(15).TextColor(c.Theme().TextMuted)
-		if count > 0 {
-			text := strconv.Itoa(count)
-			if count > 99 {
-				text = "99+"
-			}
-			ui.Text(c, text).FontSize(9).Bold().TextColor(c.Theme().AccentText).Background(c.Theme().Accent).
-				MinWidth(13).Height(13).Radius(6.5).PaddingX(3).TextAlign(ui.Center).
-				Absolute().Top(-3).Right(-4).ZIndex(1).AccessHidden(true)
+// IconButtonBadge is an IconButton with what count returns in a small
+// badge at its top right corner, none for 0 or a nil count.
+func IconButtonBadge[V ui.StringValue](icon string, label V, count func() int) ui.Element {
+	return ui.Box().Key(icon).Style(iconBox).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(style.Palette.TextMuted))
+		if count == nil {
+			return
 		}
+		ui.Show(func() bool { return count() > 0 }, func() {
+			ui.Text(func() string {
+				if n := count(); n <= 99 {
+					return strconv.Itoa(n)
+				}
+				return "99+"
+			}).Style(style.FontSize(9), style.FontWeight(style.Bold), style.TextColor(style.Palette.AccentText), style.Background(style.Palette.Accent), style.MinWidth(13), style.Height(13), style.Radius(6.5), style.Padding(0, 3, 0, 3), style.TextAlign(style.Center), style.Position(style.Absolute), style.Top(-3), style.Right(-4), style.ZIndex(1)).AccessHidden(true)
+		})
 	})
-	return b
 }
 
 // Muted is text in the theme's secondary color.
-func Muted(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).TextColor(c.Theme().TextMuted)
+func Muted[V ui.StringValue](s V) ui.Element {
+	return ui.Text(s).Style(style.TextColor(style.Palette.TextMuted))
 }
 
-// chartColors are the colors of the bars and charts around what they
-// show, for the window's theme: the track and the outline of a bar, and
-// the outline of a chart, which is filled with the theme's background.
-func chartColors(t *ui.Theme) (track, barBorder, chartBorder ui.Color) {
-	if t.Dark {
-		return ui.Hex("#2a2a2f"), ui.Hex("#3f3f46"), ui.Hex("#2e2e33")
-	}
-	return ui.Hex("#e5e7eb"), ui.Hex("#d1d5db"), ui.Hex("#e5e7eb")
-}
+// The colors of the bars and charts around what they show: the track and
+// the outline of a bar, and the outline of a chart, which is filled with
+// the theme's background.
+var (
+	barTrack    = style.LightDark(style.Hex("#e5e7eb"), style.Hex("#2a2a2f"))
+	barBorder   = style.LightDark(style.Hex("#d1d5db"), style.Hex("#3f3f46"))
+	chartBorder = style.LightDark(style.Hex("#e5e7eb"), style.Hex("#2e2e33"))
+)
 
 // UsageBar is a labeled bar filled to frac, from 0 to 1, with text over
 // it, as FinalShell's CPU and memory bars.
-func UsageBar(c *ui.Context, label string, frac float64, text string, fill ui.Color) {
-	frac = math.Max(0, math.Min(1, frac))
-	track, border, _ := chartColors(c.Theme())
-	ui.Row(c).Gap(6).Children(func() {
-		ui.Text(c, label).Width(34).Shrink(0).SingleLine()
-		ui.Box(c).Grow(1).Height(18).Background(track).Border(1, border).Clip().Children(func() {
-			ui.Box(c).Absolute().Top(0).Left(0).Bottom(0).WidthPercent(float32(frac * 100)).Background(fill)
-			ui.Row(c).Fill().PaddingX(6).AlignItems(ui.Center).ZIndex(1).Children(func() {
-				ui.Text(c, text).FontSize(12).SingleLine()
+func UsageBar(label string, frac func() float64, text func() string, fill style.Color) {
+	ui.Row().Style(style.Gap(6)).Children(func() {
+		ui.Text(label).Style(style.Width(34), style.NoShrink(true), style.SingleLine(true))
+		ui.Box().Style(style.Grow(1), style.Height(18), style.Background(barTrack), style.BorderWidth(1), style.BorderColor(barBorder), style.Overflow(style.Clip)).Children(func() {
+			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(func() style.Length {
+				return style.Percent(float32(math.Max(0, math.Min(1, frac())) * 100))
+			}), style.Background(fill))
+			ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.ZIndex(1)).Children(func() {
+				ui.Text(text).Style(style.FontSize(12), style.SingleLine(true))
 			})
 		})
 	})
 }
 
-// Sparkline draws series as bars side by side, the newest on the right,
-// in a box room for n samples wide, labeled with the largest value.
-func Sparkline(c *ui.Context, n int, series [][]float64, colors []ui.Color, format func(float64) string) {
-	peak := 0.0
-	for _, s := range series {
-		for _, v := range s {
-			peak = math.Max(peak, v)
+// Sparkline draws what series returns as bars side by side, the newest on
+// the right, in a box with room for n samples, labeled with the largest
+// value. With a nil series it is an empty box, which stays so.
+func Sparkline(n int, series func() [][]float64, colors []style.Color, format func(float64) string) {
+	peakOf := func(series [][]float64) float64 {
+		peak := 0.0
+		for _, s := range series {
+			for _, v := range s {
+				peak = math.Max(peak, v)
+			}
 		}
+		return peak
 	}
-	t := c.Theme()
-	_, _, border := chartColors(t)
-	ui.Box(c).Height(46).Background(t.Background).Border(1, border).Draw(func(p *ui.Painter, r ui.Rect) {
+	var shown [][]float64
+	chart := ui.Box().Style(style.Height(46), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(chartBorder)).Draw(func(p *ui.Painter, r ui.Rect) {
+		peak := peakOf(shown)
 		if peak <= 0 {
 			return
 		}
 		step := (r.W - 2) / float32(n)
-		for si, s := range series {
+		for si, s := range shown {
 			for i, v := range s {
 				x := r.X + 1 + float32(n-len(s)+i)*step
 				h := float32(v/peak) * (r.H - 4)
 				w := max(step*0.6, 1)
-				if len(series) > 1 {
+				if len(shown) > 1 {
 					w = max(step*0.4, 1)
 					x += float32(si) * step * 0.45
 				}
@@ -121,32 +125,40 @@ func Sparkline(c *ui.Context, n int, series [][]float64, colors []ui.Color, form
 			}
 		}
 	}).Children(func() {
-		ui.Text(c, format(peak)).FontSize(10).TextColor(t.TextMuted).Absolute().Top(1).Left(1).
-			Padding(0, 3).Radius(3).Background(t.Background.Alpha(0.85)).ZIndex(1)
+		peak := func() string { return format(0) }
+		if series != nil {
+			peak = func() string { return format(peakOf(series())) }
+		}
+		ui.Text(peak).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Top(1), style.Left(1), style.Padding(0, 3), style.Radius(3), style.Background(style.Palette.Background.Alpha(0.85)), style.ZIndex(1))
+	})
+	if series == nil {
+		return
+	}
+	ui.Effect(func() {
+		shown = series()
+		chart.Repaint()
 	})
 }
 
 // Field is a form row: a label, then what fn builds.
-func Field(c *ui.Context, label string, fn func()) {
-	ui.Row(c).Gap(10).Children(func() {
-		ui.Text(c, label).Width(84).Shrink(0)
-		ui.Row(c).Grow(1).Gap(8).Children(fn)
+func Field(label string, fn func()) {
+	ui.Row().Style(style.Gap(10)).Children(func() {
+		ui.Text(label).Style(style.Width(84), style.NoShrink(true))
+		ui.Row().Style(style.Grow(1), style.Gap(8)).Children(fn)
 	})
 }
 
 // StatusDot is a small colored circle.
-func StatusDot(c *ui.Context, color ui.Color) ui.Element {
-	return ui.Box(c).Size(8, 8).Radius(4).Background(color).Shrink(0)
+func StatusDot[V style.ColorValue](color V) ui.Element {
+	return ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(color), style.NoShrink(true))
 }
 
 // MiddleEllipsis shortens s by its middle, with an ellipsis, to fit in
 // width DIPs at the font size size, as a long path keeps its start and
 // its last folder.
-func MiddleEllipsis(c *ui.Context, s string, width, size float32) string {
-	fits := func(t string) bool {
-		w, _ := c.MeasureText(0, ui.Span{Text: t, Size: size})
-		return w <= width
-	}
+func MiddleEllipsis(s string, width, size float32) string {
+	c := ui.Current()
+	fits := func(t string) bool { return c.ShapeText(t, style.FontSize(size), 0).Width <= width }
 	if fits(s) {
 		return s
 	}
@@ -171,14 +183,16 @@ func MiddleEllipsis(c *ui.Context, s string, width, size float32) string {
 // leaves, shortened by its middle (MiddleEllipsis) to the width the box
 // had in the last frame. Style the box with what it returns; padding
 // goes on the text, as pad DIPs on each side.
-func MiddleText(c *ui.Context, s string, size, pad float32) ui.Element {
-	box := ui.Box(c).Grow(1).MinWidth(0).Clip()
-	text := s
-	if w := box.Bounds().W - 2*pad - 1; w > 0 {
-		text = MiddleEllipsis(c, s, w, size)
-	}
-	box.Children(func() {
-		ui.Text(c, text).FontSize(size).SingleLine().PaddingX(pad)
+func MiddleText(s func() string, size, pad float32) ui.Element {
+	box := ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip))
+	width := box.Size()
+	return box.Children(func() {
+		ui.Text(func() string {
+			text := s()
+			if w := width.Get().Width - 2*pad - 1; w > 0 {
+				return MiddleEllipsis(text, w, size)
+			}
+			return text
+		}).Style(style.FontSize(size), style.SingleLine(true), style.Padding(0, pad, 0, pad))
 	})
-	return box
 }

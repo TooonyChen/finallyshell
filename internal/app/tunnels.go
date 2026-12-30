@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"finallyshell/internal/config"
@@ -9,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -16,7 +18,7 @@ import (
 // those of its host when it last connected.
 type tunnelState struct {
 	runs  []*tunnelRun
-	table ui.ListState
+	place listPlace
 }
 
 // tunnelRun is one of a session's tunnels. The tunnel itself counts its
@@ -145,102 +147,116 @@ func tunnelStatusColumns() []ui.TableColumn {
 		{ID: "status", Title: locales.ColTunnelStatus(), MinWidth: 180},
 		{ID: "connections", Title: locales.ColTunnelConnections(), Width: 120},
 		{ID: "traffic", Title: locales.ColTunnelTraffic(), Width: 150},
-		{ID: "action", Title: "", Width: 80, Align: ui.Center, Fixed: true},
+		{ID: "action", Title: "", Width: 80, Align: style.Center, Fixed: true},
 	}
 }
 
 // tunnelPanel is the "Tunnels" tab: the active session's tunnels, their
 // state and what they carried, with a button to start or stop each.
-func (a *App) tunnelPanel(c *ui.Context) {
+func (a *App) tunnelPanel() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return
 	}
 	if s.isLocal() {
-		localUnavailable(c)
+		localUnavailable()
 		return
 	}
 	ts := &s.tunnels
-	connected := s.status == statusConnected && s.client != nil
-	ui.Column(c.Key(s.ID)).Grow(1).Children(func() {
-		ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			switch {
-			case !connected:
-				widgets.Muted(c, locales.TunnelsOffline()).Grow(1)
-			case len(ts.runs) == 0:
-				widgets.Muted(c, locales.TunnelsNone()).Grow(1)
-			default:
-				ui.Spacer(c)
-			}
-			if ui.Button(c, locales.TunnelsConfigure()).Clicked() {
-				a.editTunnels(s.Host)
-			}
+	connected := func() bool { return s.status == statusConnected && s.client != nil }
+	ui.Column().Style(style.Grow(1)).Children(func() {
+		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			widgets.Muted(a.live(func() string {
+				switch {
+				case !connected():
+					return locales.TunnelsOffline()
+				case len(ts.runs) == 0:
+					return locales.TunnelsNone()
+				}
+				return ""
+			})).Style(style.Grow(1))
+			ui.Button(locales.TunnelsConfigure()).OnClick(a.on(func() { a.editTunnels(s.Host) }))
 		})
-		runs := ts.runs
-		ts.table.Key = func(i int) any { return runs[i] }
-		ts.table.Label = func(i int) string { return tunnelKindLabel(runs[i].spec.Kind) + " " + runs[i].spec.ListenAddr() }
-		ui.Table(c, &ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
-			a.tunnelCell(c, s, runs[row], col, connected)
-		}).Grow(1)
+		t := ui.Table(a.live(func() []*tunnelRun { return slices.Clone(ts.runs) }), func(run *tunnelRun) *tunnelRun { return run }, tunnelStatusColumns(), func(run *tunnelRun, col int) {
+			a.tunnelCell(s, run, col, connected)
+		}).RowHeight(0).RowLabel(func(run *tunnelRun) string { return tunnelKindLabel(run.spec.Kind) + " " + run.spec.ListenAddr() }).
+			Style(style.Grow(1))
+		keepTable(&ts.place, t)
 	})
 }
 
-func (a *App) tunnelCell(c *ui.Context, s *Session, run *tunnelRun, col int, connected bool) {
+func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected func() bool) {
 	t := &run.spec
+	// stat is what of returns of the tunnel's stats, "" while it does not
+	// listen.
+	stat := func(of func(st sshx.TunnelStats) string) func() string {
+		return a.live(func() string {
+			if run.fwd == nil {
+				return ""
+			}
+			return of(run.fwd.Stats())
+		})
+	}
 	switch col {
 	case 0:
-		ui.Text(c, tunnelKindLabel(t.Kind)).SingleLine()
+		ui.Text(tunnelKindLabel(t.Kind)).Style(style.SingleLine(true))
 	case 1:
-		addr := t.ListenAddr()
-		if run.fwd != nil {
-			addr = run.fwd.Addr().String()
-		}
-		ui.Text(c, addr).SingleLine()
+		ui.Text(a.live(func() string {
+			if run.fwd != nil {
+				return run.fwd.Addr().String()
+			}
+			return t.ListenAddr()
+		})).Style(style.SingleLine(true))
 	case 2:
-		ui.Text(c, tunnelTarget(t)).SingleLine()
+		ui.Text(tunnelTarget(t)).Style(style.SingleLine(true))
 	case 3:
-		ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-			color, text := theme.TextMuted, locales.TunnelStopped()
+		type status struct {
+			color  style.Color
+			text   string
+			failed bool
+		}
+		st := a.live(func() status {
 			switch {
 			case run.starting:
-				color, text = theme.Warning, locales.TunnelStarting()
+				return status{style.Palette.Warning, locales.TunnelStarting(), false}
 			case run.fwd != nil:
-				color, text = theme.Success, locales.TunnelListening()
+				return status{style.Palette.Success, locales.TunnelListening(), false}
 			case run.err != nil:
-				color, text = theme.Danger, describeTunnelError(run.err)
+				return status{style.Palette.Danger, describeTunnelError(run.err), true}
 			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				widgets.StatusDot(c, color)
-				st := ui.Text(c, text).MaxLines(2).Shrink(1).MinWidth(0).Tooltip(text)
-				if run.err != nil && !run.starting {
-					st.TextColor(theme.Danger)
-				}
+			return status{style.Palette.TextMuted, locales.TunnelStopped(), false}
+		})
+		ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				widgets.StatusDot(func() style.Color { return st().color })
+				text := func() string { return st().text }
+				ui.Text(text).Style(style.MaxLines(2), style.Shrink(1), style.MinWidth(0), style.TextColor(func() style.Color {
+					if st().failed {
+						return style.Palette.Danger
+					}
+					return style.Color{}
+				})).Tooltip(text)
 			})
-			if run.fwd != nil {
+			failed := stat(func(sshx.TunnelStats) string {
 				if err := run.fwd.DialErr(); err != nil {
-					msg := locales.TunnelDialFailed(err.Error())
-					widgets.Muted(c, msg).FontSize(11.5).SingleLine().Tooltip(msg)
+					return locales.TunnelDialFailed(err.Error())
 				}
-			}
+				return ""
+			})
+			ui.Show(func() bool { return failed() != "" }, func() {
+				widgets.Muted(failed).Style(style.FontSize(11.5), style.SingleLine(true)).Tooltip(failed)
+			})
 		})
 	case 4:
-		if run.fwd != nil {
-			st := run.fwd.Stats()
-			ui.Text(c, locales.TunnelConnectionsCount(int(st.Active), int(st.Total))).SingleLine()
-		}
+		ui.Text(stat(func(st sshx.TunnelStats) string { return locales.TunnelConnectionsCount(int(st.Active), int(st.Total)) })).Style(style.SingleLine(true))
 	case 5:
-		if run.fwd != nil {
-			st := run.fwd.Stats()
-			ui.Text(c, locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down))).SingleLine()
-		}
+		ui.Text(stat(func(st sshx.TunnelStats) string { return locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down)) })).Style(style.SingleLine(true))
 	case 6:
-		if run.fwd != nil || run.starting {
-			if ui.Button(c, locales.TunnelStop()).Clicked() {
-				run.stop()
-			}
-		} else if ui.Button(c, locales.TunnelStart()).Disabled(!connected).Clicked() && connected {
-			a.startTunnel(s, run)
-		}
+		ui.Show(a.live(func() bool { return run.fwd != nil || run.starting }), func() {
+			ui.Button(locales.TunnelStop()).OnClick(a.on(run.stop))
+		}, func() {
+			ui.Button(locales.TunnelStart()).Disabled(a.live(func() bool { return !connected() })).OnClick(a.on(func() { a.startTunnel(s, run) }))
+		})
 	}
 }
 
@@ -250,6 +266,6 @@ func (a *App) editTunnels(h *config.Host) {
 	opening := !a.windowOpen(WindowEditor)
 	a.editConnection(h)
 	if opening && a.editor != nil {
-		a.editor.nav.Page = editorTunnels
+		a.editor.nav.Page.Set(editorTunnels)
 	}
 }

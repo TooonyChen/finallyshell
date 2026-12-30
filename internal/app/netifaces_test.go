@@ -7,8 +7,6 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/internal/monitor"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // demoIfaces gives s's stats several interfaces, eth0 the busiest.
@@ -36,7 +34,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	demoIfaces(s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText("eth0") {
@@ -49,14 +47,14 @@ func TestNetInterfaceMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []string{locales.NetIfaceAutomatic(), "-", "eth0", "wg0", "docker0", "veth3f2a1c9", "lo"}
-		if got := tt.Menu(); !slices.Equal(got, want) {
+		if got := menuOf(tt); !slices.Equal(got, want) {
 			t.Fatalf("menu %q, want %q", got, want)
 		}
 	}
 	choose := func(item string, want ...string) {
 		t.Helper()
 		open()
-		if err := tt.ChooseMenuItem(item); err != nil {
+		if err := chooseItem(tt, item); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -71,7 +69,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 
 	open()
 	saveShot(t, tt, "netifaces-menu-en.png")
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	choose("wg0", "wg0")
 	if !tt.HasText("wg0") || !tt.HasText("↓303K") {
@@ -84,13 +82,15 @@ func TestNetInterfaceMenu(t *testing.T) {
 	saveShot(t, tt, "netifaces-two-en.png")
 
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	open()
 	saveShot(t, tt, "netifaces-menu-zh.png")
-	tt.CloseMenu()
+	closeMenu(tt)
 	tt.Frame()
 	saveShot(t, tt, "netifaces-two-zh.png")
 	a.setLanguage("en")
+	a.changed()
 	tt.Frame()
 
 	// Unchecking one leaves the other; unchecking the last is automatic.
@@ -100,6 +100,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	// Chosen interfaces the server no longer has: automatic, said so,
 	// and listed to be unchecked.
 	s.Host.MonitorIfaces = []string{"tun0"}
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.NetIfaceFallback("eth0")) {
 		t.Errorf("no fallback label; texts %q", tt.Texts())
@@ -107,10 +108,10 @@ func TestNetInterfaceMenu(t *testing.T) {
 	if err := tt.Click(locales.NetIfaces()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); len(got) != 8 || got[7] != "tun0" {
+	if got := menuOf(tt); len(got) != 8 || got[7] != "tun0" {
 		t.Fatalf("menu with a missing interface %q", got)
 	}
-	if err := tt.ChooseMenuItem("tun0"); err != nil {
+	if err := chooseItem(tt, "tun0"); err != nil {
 		t.Fatal(err)
 	}
 	if tt.Frame(); s.Host.MonitorIfaces != nil || !tt.HasText("eth0") || tt.HasText(locales.NetIfaceFallback("eth0")) {

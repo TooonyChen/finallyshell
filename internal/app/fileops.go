@@ -12,6 +12,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -243,14 +244,11 @@ func (f *fileState) treeMoved(from, to string) {
 			delete(f.subdirs, k)
 		}
 	}
-	var open []string
-	for k := range f.tree.Open.All() {
-		if within(k, from) {
-			open = append(open, k)
+	for _, k := range f.tree.Open.PeekKeys() {
+		if !within(k, from) {
+			continue
 		}
-	}
-	for _, k := range open {
-		f.tree.Open.Remove(k)
+		f.tree.Open.Delete(k)
 		if to != "" {
 			f.tree.Open.Add(to + strings.TrimPrefix(k, from))
 		}
@@ -281,57 +279,56 @@ func stemLength(name string, dir bool) int {
 }
 
 // fileDialogView draws the file dialog, as a modal of the main window.
-func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
+func (a *App) fileDialogView(d *fileDialog, _ ui.Element) {
 	if d.op == opChmod {
-		a.filePermissionsView(c, d)
+		a.filePermissionsView(d)
 		return
 	}
-	ui.Column(c).Width(400).Gap(12).Children(func() {
-		ui.Text(c, d.title()).FontSize(16).Bold()
-		submit := false
-		empty := false
+	empty := a.live(func() bool {
 		if d.op == opDelete {
-			empty = len(d.names) == 0
+			return len(d.names) == 0
+		}
+		return strings.TrimSpace(d.name) == ""
+	})
+	busy := a.live(func() bool { return d.busy })
+	submit := a.on(func() {
+		if !empty() && a.fileDlg == d {
+			a.runFileDialog(d)
+		}
+	})
+	ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
+		ui.Text(a.live(d.title)).Style(style.FontSize(16), style.FontWeight(style.Bold))
+		if d.op == opDelete {
 			if !d.skipConfirmation {
-				body := locales.DeleteFilesBody(len(d.names))
-				if d.dirs {
-					body = locales.DeleteFoldersBody(len(d.names))
-				}
-				ui.Text(c, body)
+				ui.Text(a.live(func() string {
+					if d.dirs {
+						return locales.DeleteFoldersBody(len(d.names))
+					}
+					return locales.DeleteFilesBody(len(d.names))
+				}))
 				if d.quick {
-					ui.Text(c, locales.SftpQuickDeleteWarning())
+					ui.Text(locales.SftpQuickDeleteWarning())
 				}
 			}
 		} else {
-			before := d.name
-			in := ui.TextInput(c, &d.name).Label(locales.FolderName()).AutoFocus()
+			in := ui.TextInput(a.bind(func() string { return d.name }, func(v string) { d.name, d.err = v, nil })).
+				OnSubmit(submit)
+			in.Label(locales.FolderName()).AutoFocus()
 			if d.selectStem {
 				d.selectStem = false
 				in.SetTextSelection(0, stemLength(d.name, d.isDir))
 			}
-			submit = in.Submitted()
-			if d.name != before {
-				d.err = nil
-			}
-			empty = strings.TrimSpace(d.name) == ""
 		}
-		if d.err != nil {
-			ui.Text(c, fileOpErrorText(d.err)).TextColor(theme.Danger).MaxLines(3)
-		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if d.busy {
-				ui.Spinner(c)
+		a.fileDialogError(d)
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Show(busy, func() {
+				ui.Spinner()
 				if d.op == opDelete {
-					widgets.Muted(c, locales.DeletingFiles())
+					widgets.Muted(locales.DeletingFiles())
 				}
-			}
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.closeFileDialog(d)
-			}
-			if d.skipConfirmation && (d.busy || empty) {
-				return
-			}
+			})
+			ui.Spacer()
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.closeFileDialog(d) }))
 			ok := locales.Ok()
 			if d.op == opDelete {
 				ok = locales.Delete()
@@ -342,13 +339,22 @@ func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
 					ok = locales.Retry()
 				}
 			}
-			if ui.PrimaryButton(c, ok).Disabled(d.busy || empty).Clicked() {
-				submit = true
-			}
+			ui.Show(func() bool { return !d.skipConfirmation || !busy() && !empty() }, func() {
+				ui.PrimaryButton(ok).Disabled(func() bool { return busy() || empty() }).OnClick(submit)
+			})
 		})
-		if submit && !empty && a.fileDlg == d {
-			a.runFileDialog(d)
-		}
+	})
+}
+
+// fileDialogError is why what d asked failed, if it did.
+func (a *App) fileDialogError(d *fileDialog) {
+	ui.Show(a.live(func() bool { return d.err != nil }), func() {
+		ui.Text(a.live(func() string {
+			if d.err == nil {
+				return ""
+			}
+			return fileOpErrorText(d.err)
+		})).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
 	})
 }
 
@@ -361,13 +367,9 @@ func (a *App) fileDeleteMenu(m *ui.Menu, s *Session, selected, shortcut bool, ru
 			if shortcut {
 				regular.Shortcut(0, ui.KeyDelete)
 			}
-			if regular.Chosen() && selected {
-				run(false)
-			}
+			regular.OnClick(a.on(func() { run(false) }))
 			fast := selected && s.client != nil
-			if m.Item(locales.SftpQuickDelete()).ID("file:fastDelete").Disabled(!fast).Chosen() && fast {
-				run(true)
-			}
+			m.Item(locales.SftpQuickDelete()).ID("file:fastDelete").Disabled(!fast).OnClick(a.on(func() { run(true) }))
 		}).ID("file:delete").Disabled(!selected)
 		return
 	}
@@ -375,7 +377,5 @@ func (a *App) fileDeleteMenu(m *ui.Menu, s *Session, selected, shortcut bool, ru
 	if shortcut {
 		item.Shortcut(0, ui.KeyDelete)
 	}
-	if item.Chosen() && selected {
-		run(false)
-	}
+	item.OnClick(a.on(func() { run(false) }))
 }

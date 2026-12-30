@@ -52,12 +52,14 @@ func TestLocalTerminalInNewRow(t *testing.T) {
 	web := demoSession(a, "web-1", "203.0.113.10")
 	nHosts := len(a.hosts.Live())
 	a.active = 1
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.MaximizePanel()) {
 		t.Fatal("a session has no Maximize panel")
 	}
 
 	a.openLocal(nil)
+	a.changed()
 	tt.Frame()
 	if len(a.sessions) != 3 || a.active != 2 {
 		t.Fatalf("%d rows, active %d", len(a.sessions), a.active)
@@ -87,6 +89,7 @@ func TestLocalTerminalInNewRow(t *testing.T) {
 	a.settings.NoAutoSelectTab = true
 	a.active = 1
 	a.openLocal(nil)
+	a.changed()
 	tt.Frame()
 	if len(a.sessions) != 4 || a.active != 1 || !a.sessions[3].isLocal() || a.current() != web {
 		t.Errorf("%d rows, active %d", len(a.sessions), a.active)
@@ -115,9 +118,10 @@ func TestLocalTerminalFromStartPage(t *testing.T) {
 	b, q := testApp(t)
 	b.settings.LocalShell = testShell
 	b.NewTab()
-	tt2 := ui.NewTester(b.View, 1280, 820)
+	tt2 := newTester(t, b.View, 1280, 820)
 	q.tt = tt2
 	t.Cleanup(b.CloseAll)
+	a.changed()
 	tt2.Frame()
 	if err := tt2.Click(locales.LocalTerminal()); err != nil {
 		t.Fatalf("empty page: %v; texts %q", err, tt2.Texts())
@@ -136,6 +140,7 @@ func TestLocalTerminalSends(t *testing.T) {
 	a.openLocal(nil)
 	s := a.current()
 	untilScreen(t, p, s, "ready")
+	a.changed()
 	tt.Frame()
 
 	focusBar(t, tt)
@@ -155,6 +160,7 @@ func TestLocalTerminalSends(t *testing.T) {
 	if list, _ := config.LoadHistory(localHistoryID); !slices.Equal(list, []string{"hello-bar"}) {
 		t.Errorf("history file %q", list)
 	}
+	a.changed()
 	tt.Key(0, ui.KeyUp) // the history picker
 	tt.Frame()
 	if s.bar.popup != popupHistory || !tt.HasText("hello-bar") {
@@ -167,6 +173,7 @@ func TestLocalTerminalSends(t *testing.T) {
 	tt.Frame()
 	quick := a.quick().InGroup("")[0]
 	quick.Text = "echo quick-$((40+2))"
+	a.changed()
 	if err := tt.Click(quick.Title()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
@@ -213,6 +220,7 @@ func TestLocalTerminalPanels(t *testing.T) {
 		a.layout, a.bottomHidden = arrangementOf(config.Settings{BottomPanelSide: l.panel, MonitorSide: l.mon}), l.hidden
 		for tab := range len(a.bottomTabs()) {
 			a.bottomTab = tab
+			a.changed()
 			tt.Frame()
 			if l.hidden {
 				continue
@@ -241,6 +249,7 @@ func TestLocalTerminalPanels(t *testing.T) {
 	// has no SFTP, not the local terminal shown, so it stays off.
 	a.layout, a.bottomHidden = defaultArrangement, false
 	a.bottomTab = tabTransfers
+	a.changed()
 	tt.Frame()
 	if b, ok := tt.AccessByRole(ui.RoleButton, locales.Retry()); !ok || !b.Disabled {
 		t.Errorf("Retry %+v, shown %v", b, ok)
@@ -256,8 +265,10 @@ func TestLocalTerminalPanels(t *testing.T) {
 	// Full screen shows the terminal alone.
 	a.layout, a.bottomHidden = defaultArrangement, false
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	a.setFullScreen(false)
+	a.changed()
 	tt.Frame()
 	if s.status != statusConnected {
 		t.Errorf("status %v", s.status)
@@ -272,17 +283,18 @@ func TestLocalTerminalMenu(t *testing.T) {
 	a.openLocal(nil)
 	s := a.current()
 	untilScreen(t, p, s, "ready")
+	a.changed()
 	tt.Frame()
 
 	// Its row is the one that says "This computer"; Rename names it.
-	tt.RightClickAt(rowCenter(t, tt, locales.LocalThisComputer()))
-	items := tt.Menu()
+	tt.RightClickAt(pt(rowCenter(t, tt, locales.LocalThisComputer())))
+	items := menuOf(tt)
 	for _, want := range []string{locales.Reconnect(), locales.DuplicateSession(), locales.Disconnect(), locales.Rename(), locales.Close()} {
 		if !slices.Contains(items, want) {
 			t.Errorf("menu %q lacks %q", items, want)
 		}
 	}
-	if err := tt.ChooseMenuItem(locales.Rename()); err != nil {
+	if err := chooseItem(tt, locales.Rename()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -300,12 +312,13 @@ func TestLocalTerminalMenu(t *testing.T) {
 		t.Errorf("the default name kept as %q", s.name)
 	}
 	s.setName("scratch")
+	a.changed()
 	tt.Frame()
 	row := func() (float32, float32) { return rowCenter(t, tt, "scratch") }
 
 	// Duplicate: another local terminal, a program of its own.
-	tt.RightClickAt(row())
-	if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
+	tt.RightClickAt(pt(row()))
+	if err := chooseItem(tt, locales.DuplicateSession()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -318,19 +331,20 @@ func TestLocalTerminalMenu(t *testing.T) {
 		t.Errorf("duplicate %q", dup.label())
 	}
 	a.active = 1
+	a.changed()
 	tt.Frame()
 
 	// Disconnect, then Reconnect.
-	tt.RightClickAt(row())
-	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
+	tt.RightClickAt(pt(row()))
+	if err := chooseItem(tt, locales.Disconnect()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if s.status != statusClosed || s.term() != nil || !tt.HasText(locales.StatusDisconnected()) {
 		t.Fatalf("disconnect: status %v; texts %q", s.status, tt.Texts())
 	}
-	tt.RightClickAt(row())
-	if err := tt.ChooseMenuItem(locales.Reconnect()); err != nil {
+	tt.RightClickAt(pt(row()))
+	if err := chooseItem(tt, locales.Reconnect()); err != nil {
 		t.Fatal(err)
 	}
 	if s.status != statusConnected || s.term() == nil {
@@ -340,9 +354,10 @@ func TestLocalTerminalMenu(t *testing.T) {
 
 	// Close: the program ends with the tab.
 	term := s.term()
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(row())
-	if err := tt.ChooseMenuItem(locales.Close()); err != nil {
+	tt.RightClickAt(pt(row()))
+	if err := chooseItem(tt, locales.Close()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -371,6 +386,7 @@ func TestLocalTerminalExit(t *testing.T) {
 	s := a.current()
 	untilScreen(t, p, s, "ready")
 	s.term().Send([]byte("bye\r"))
+	a.changed()
 	p.until(t, "the program to exit", func() bool { return s.status == statusClosed })
 	tt.Frame()
 	if !errors.Is(s.err, errShellExited) || !tt.HasText(locales.StatusExited()) || !tt.HasText(locales.Reconnect()) {
@@ -387,9 +403,10 @@ func TestLocalTerminalExit(t *testing.T) {
 	}
 	untilScreen(t, p, s, "ready")
 	s.term().Send([]byte("bye\r"))
+	a.changed()
 	p.until(t, "the program to exit again", func() bool { return s.status == statusClosed })
 	tt.Frame()
-	tt.ClickAt(760, 200) // the terminal area, which takes Enter
+	tt.ClickAt(pt(760, 200)) // the terminal area, which takes Enter
 	k := a.shortcut(scReconnect)
 	tt.Key(k.Mods, k.Key)
 	if s.status != statusConnected {
@@ -409,6 +426,7 @@ func TestLocalTerminalSetting(t *testing.T) {
 	a.settings.LocalShell = "no-such-program-for-finallyshell --flag"
 	a.openLocal(nil)
 	bad := a.current()
+	a.changed()
 	tt.Frame()
 	var le *localStartError
 	if bad.status != statusFailed || !errors.As(bad.err, &le) || le.program != "no-such-program-for-finallyshell" {
@@ -423,6 +441,7 @@ func TestLocalTerminalSetting(t *testing.T) {
 
 	a.settings.LocalShell = `sh -c 'echo`
 	a.reconnect(bad)
+	a.changed()
 	tt.Frame()
 	if bad.status != statusFailed || !tt.HasText(locales.ErrLocalShellQuote(`sh -c 'echo`)) {
 		t.Errorf("quote: status %v; texts %q", bad.status, tt.Texts())
@@ -430,6 +449,7 @@ func TestLocalTerminalSetting(t *testing.T) {
 
 	// Fixed, Reconnect starts it.
 	a.settings.LocalShell = testShell
+	a.changed()
 	if err := tt.Click(locales.Reconnect()); err != nil {
 		t.Fatal(err)
 	}
@@ -445,6 +465,7 @@ func TestLocalTerminalSendTarget(t *testing.T) {
 	a.openLocal(nil)
 	s := a.current()
 	untilScreen(t, p, s, "ready")
+	a.changed()
 	tt.Frame()
 
 	if got := a.allSessions(); !slices.Equal(got, []*Session{web}) {
@@ -464,6 +485,7 @@ func TestLocalTerminalSendTarget(t *testing.T) {
 	// Choose sessions lists it, with its mark and name.
 	quickTab(t, tt)
 	a.sendTo.picking = "quick"
+	a.changed()
 	tt.Frame()
 	tip := locales.SendToTip(locales.LocalTerminal())
 	if _, ok := tt.Find(tip); !ok {
@@ -477,12 +499,14 @@ func TestLocalTerminalSendTarget(t *testing.T) {
 		t.Fatalf("mode %v, chosen %v", a.sendTo.mode, a.sendTo.chosen)
 	}
 	a.sendTo.picking = ""
+	a.changed()
 	tt.Frame()
 	if got := a.sendTargets(web); !slices.Equal(got, []*Session{s}) {
 		t.Errorf("chosen: %v", got)
 	}
 	// The question names it.
 	a.sendToTargets(web, func(t *Session) { a.sendLine(t, "chosen-line", true) }, nil)
+	a.changed()
 	tt.Frame()
 	if a.sendTo.ask == nil || !tt.HasText(locales.LocalThisComputer()) {
 		t.Fatalf("no question; texts %q", tt.Texts())
@@ -508,6 +532,7 @@ func TestLocalTerminalQuit(t *testing.T) {
 	a, p, tt := localApp(t, testShell)
 	demoSession(a, "web-1", "203.0.113.10")
 	a.openLocal(nil)
+	a.changed()
 	tt.Frame()
 	if n := a.liveSessions(); n != 2 {
 		t.Fatalf("%d live", n)
@@ -529,6 +554,7 @@ func TestLocalTerminalOption(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if err := tt.Click(locales.OptionsTerminal()); err != nil {
 		t.Fatal(err)
 	}
@@ -541,7 +567,7 @@ func TestLocalTerminalOption(t *testing.T) {
 	if !ok {
 		t.Fatalf("no field; texts %q", tt.Texts())
 	}
-	tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
+	tt.ClickAt(pt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2))
 	tt.Type("pwsh -NoLogo")
 	tt.Frame()
 	if a.settings.LocalShell != "pwsh -NoLogo" || config.LoadSettings().LocalShell != "pwsh -NoLogo" {
@@ -577,18 +603,22 @@ func TestLocalTerminalShots(t *testing.T) {
 			s.term().Send([]byte("echo \"$((6*7)) on this computer\"\r"))
 			untilScreen(t, p, s, "42 on this computer")
 			a.bottomTab = tabCommands
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "local-commands-"+lang+".png")
 			a.bottomTab = tabFiles
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "local-files-"+lang+".png")
 			a.bottomTab = tabTransfers
+			a.changed()
 			tt.Frame()
 			if tt.HasText(locales.LocalNotAvailable()) || !tt.HasText("node_modules") {
 				t.Errorf("Transfers: texts %q", tt.Texts())
 			}
 			saveShot(t, tt, "local-transfers-"+lang+".png")
 			a.active = 0 // the new tab
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "local-start-"+lang+".png")
 		})

@@ -43,12 +43,13 @@ func newSearchFixture(t *testing.T) (a *App, p *fakePlatform, tt *ui.Tester, s *
 	h := &config.Host{ID: "files", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt = ui.NewTester(a.View, 1280, 820)
+	tt = newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
 	s = a.current()
 	// The SFTP server names the folder in its own way, as /C:/... on
 	// Windows, so it is the session that says where it is.
+	a.changed()
 	p.until(t, "the files", func() bool {
 		if s.hostKeyQ != nil {
 			s.hostKeyQ.Answer <- true
@@ -60,6 +61,7 @@ func newSearchFixture(t *testing.T) (a *App, p *fakePlatform, tt *ui.Tester, s *
 		t.Fatal(describeError(s.err))
 	}
 	t.Cleanup(a.CloseAll)
+	a.changed()
 	tt.Frame()
 	return a, p, tt, s, dir
 }
@@ -150,7 +152,7 @@ func TestFileSearch(t *testing.T) {
 	saveShot(t, tt, "file-search-filtered-en.png")
 
 	// Filtering, the field stays open as the focus leaves it.
-	tt.ClickAt(rowCenter(t, tt, "app.yaml"))
+	tt.ClickAt(pt(rowCenter(t, tt, "app.yaml")))
 	tt.Frame()
 	if !f.search.open || tt.Focused(locales.SearchFiles()) {
 		t.Fatalf("the focus left a filtering field: open %v", f.search.open)
@@ -187,7 +189,7 @@ func TestFileSearch(t *testing.T) {
 		t.Fatal("Escape left the empty field open")
 	}
 	openFileSearch(t, p, tt, f, "")
-	tt.ClickAt(rowCenter(t, tt, "big.log"))
+	tt.ClickAt(pt(rowCenter(t, tt, "big.log")))
 	tt.Frame()
 	if f.search.open {
 		t.Fatal("the focus left the empty field, which stays open")
@@ -228,12 +230,14 @@ func TestFileSearch(t *testing.T) {
 	openFileSearch(t, p, tt, f, "APP")
 	src := path.Join(f.cwd, "src")
 	a.openDir(s, src)
+	a.changed()
 	p.until(t, "the subfolder", func() bool { return f.cwd == src && !f.loading })
 	tt.Frame()
 	if f.search.open || f.search.text != "" || f.search.filter != "" || !slices.Equal(shownNames(f), []string{"main.go"}) {
 		t.Fatalf("the next folder: search %+v, rows %q", f.search, shownNames(f))
 	}
 	a.openDir(s, path.Dir(src))
+	a.changed()
 	p.until(t, "the folder", func() bool { return f.cwd == path.Dir(src) && !f.loading })
 	tt.Frame()
 
@@ -247,6 +251,7 @@ func TestFileSearch(t *testing.T) {
 	}
 	f.reveal = "new.yaml"
 	a.openDir(s, f.cwd)
+	a.changed()
 	p.until(t, "the new file", func() bool { return slices.Contains(shownNames(f), "new.yaml") })
 	tt.Frame()
 	if f.search.filter != "yaml" || !slices.Equal(shownNames(f), []string{"app.yaml", "gamma.yaml", "new.yaml"}) ||
@@ -255,6 +260,7 @@ func TestFileSearch(t *testing.T) {
 	}
 	f.reveal = "notes.md"
 	a.openDir(s, f.cwd)
+	a.changed()
 	p.until(t, "the hidden new file", func() bool { return slices.Contains(shownNames(f), "notes.md") })
 	tt.Frame()
 	if f.search.open || f.search.filter != "" || len(shownNames(f)) != len(all)+2 ||
@@ -289,8 +295,8 @@ func TestFileSearch(t *testing.T) {
 func TestFileSearchHidesChoice(t *testing.T) {
 	a, p, tt, s, _ := newSearchFixture(t)
 	f := &s.files
-	tt.ClickAt(rowCenter(t, tt, "big.log"))
-	if err := tt.ClickWith(ui.Cmd, "app.yaml"); err != nil {
+	tt.ClickAt(pt(rowCenter(t, tt, "big.log")))
+	if err := clickWith(tt, ui.Cmd, "app.yaml"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -301,13 +307,14 @@ func TestFileSearchHidesChoice(t *testing.T) {
 	if f.chosen.Has("big.log") || !slices.Equal(f.chosenNames(), []string{"app.yaml"}) {
 		t.Fatalf("filtered, chosen %q", f.chosenNames())
 	}
-	tt.ClickAt(rowCenter(t, tt, "app.yaml"))
+	tt.ClickAt(pt(rowCenter(t, tt, "app.yaml")))
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
 	if a.fileDlg == nil || a.fileDlg.op != opDelete || !slices.Equal(a.fileDlg.names, []string{"app.yaml"}) {
 		t.Fatalf("Delete asks about %+v", a.fileDlg)
 	}
 	a.closeFileDialog(a.fileDlg)
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.SearchFiles()); err != nil {
 		t.Fatal(err)
@@ -342,7 +349,7 @@ func TestFileSearchSorted(t *testing.T) {
 
 	// Search, then sort by size, both ways.
 	openFileSearch(t, p, tt, f, "a")
-	tt.ClickAt(rowCenter(t, tt, "beta.conf"))
+	tt.ClickAt(pt(rowCenter(t, tt, "beta.conf")))
 	sortBy(locales.ColSize())
 	got := shownNames(f)
 	if !slices.Equal(got, want("a")) || !slices.Equal(got, []string{"data", "beta.conf", "app.yaml", "gamma.yaml", "alpha.txt"}) {
@@ -358,8 +365,8 @@ func TestFileSearchSorted(t *testing.T) {
 	saveShot(t, tt, "file-search-sorted-en.png")
 
 	// Shift-click chooses the rows that show between the two, none hidden.
-	tt.ClickAt(rowCenter(t, tt, "alpha.txt"))
-	if err := tt.ClickWith(ui.Shift, "app.yaml"); err != nil {
+	tt.ClickAt(pt(rowCenter(t, tt, "alpha.txt")))
+	if err := clickWith(tt, ui.Shift, "app.yaml"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -396,15 +403,17 @@ func TestFileSearchSorted(t *testing.T) {
 // do, show without a listing, as they are set, and a search filters them
 // too.
 func TestFileSearchFixtureEntries(t *testing.T) {
-	_, p, tt, s, _ := newSearchFixture(t)
+	a, p, tt, s, _ := newSearchFixture(t)
 	f := &s.files
 	f.entries = []remotefs.Entry{{Name: "z.txt"}, {Name: "b.txt"}, {Name: "a.conf"}}
+	a.changed()
 	tt.Frame()
 	if got := shownNames(f); !slices.Equal(got, []string{"z.txt", "b.txt", "a.conf"}) || !tt.HasText("b.txt") {
 		t.Fatalf("set entries: %q", got)
 	}
 	openFileSearch(t, p, tt, f, "txt")
 	f.entries = []remotefs.Entry{{Name: "c.txt"}, {Name: "d.conf"}}
+	a.changed()
 	tt.Frame()
 	if got := shownNames(f); !slices.Equal(got, []string{"c.txt"}) || !tt.HasText("c.txt") || tt.HasText("d.conf") {
 		t.Fatalf("set entries while searching: %q", got)
@@ -435,6 +444,7 @@ func TestFileSearchPlaces(t *testing.T) {
 		a.rightWidth = width
 		a.setPanelOnRight(true)
 		a.bottomTab = tabFiles
+		a.changed()
 		tt.Frame()
 		tt.Frame()
 		left := winW - a.rightWidth
@@ -461,7 +471,7 @@ func TestFileSearchPlaces(t *testing.T) {
 			p.SetLocale("en")
 			tt.Frame()
 		}
-		tt.ClickAt(rowCenter(t, tt, "app.yaml"))
+		tt.ClickAt(pt(rowCenter(t, tt, "app.yaml")))
 		if err := tt.Click(locales.SearchFiles()); err != nil {
 			t.Fatal(err)
 		}
@@ -472,6 +482,7 @@ func TestFileSearchPlaces(t *testing.T) {
 
 	// Maximized.
 	a.setPanelMaximized(s, true)
+	a.changed()
 	tt.Frame()
 	openFileSearch(t, p, tt, f, "gamma")
 	if !slices.Equal(shownNames(f), []string{"gamma.yaml"}) || !tt.HasText("gamma.yaml") || tt.HasText("app.yaml") {
@@ -480,6 +491,7 @@ func TestFileSearchPlaces(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	a.setPanelMaximized(s, false)
+	a.changed()
 	tt.Frame()
 
 	// The panel's window.

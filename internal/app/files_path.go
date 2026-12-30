@@ -2,64 +2,77 @@ package app
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"finallyshell/internal/icons"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *App) filePathBar(c *ui.Context, s *Session) {
-	f := &s.files
-	if !a.settings.FilePathBreadcrumbs {
-		if ui.TextInput(c, &f.pathEdit).Grow(filePathGrow).MinWidth(80).Label(locales.EditRemotePath()).Submitted() {
-			a.openDir(s, f.pathEdit)
+func (a *App) filePathBar(s *Session) {
+	ui.DynamicOn(a.live(func() bool { return a.settings.FilePathBreadcrumbs }), func(breadcrumbs bool) {
+		if breadcrumbs {
+			a.breadcrumbBar(s)
+			return
 		}
-		return
-	}
+		f := &s.files
+		ui.TextInput(a.bound(&f.pathEdit)).OnSubmit(a.on(func() { a.openDir(s, f.pathEdit) })).
+			Style(style.Grow(filePathGrow), style.MinWidth(80)).Label(locales.EditRemotePath())
+	})
+}
 
-	editing := f.pathEditing
-	border := theme.Border
-	if editing {
-		border = theme.Accent
-	}
-	bar := ui.Row(c.Key("file-path")).Grow(filePathGrow).MinWidth(0).Height(30).AlignItems(ui.Center).
-		PaddingX(3).Radius(5).Background(theme.Background).Border(1, border)
+// breadcrumbBar is the path bar as breadcrumbs, whose pencil edits the
+// path in their place.
+func (a *App) breadcrumbBar(s *Session) {
+	f := &s.files
+	editing := a.live(func() bool { return f.pathEditing })
+	bar := ui.Row().Style(style.Grow(filePathGrow), style.MinWidth(0), style.Height(30), style.Align(style.Center), style.Padding(0, 3, 0, 3), style.Radius(5), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(func() style.Color {
+		if editing() {
+			return style.Palette.Accent
+		}
+		return style.Palette.Border
+	}))
+	leave := func() { f.pathEditing, f.pathEdit = false, f.cwd }
+	bar.OnPressOutside(func() {
+		if f.pathEditing {
+			leave()
+			a.changed()
+		}
+	})
+	bar.OnFocusLeave(func() {
+		// Not as the user switches apps, see renameField.
+		if f.pathEditing && !bar.FocusWithin() {
+			leave()
+			a.changed()
+		}
+	})
 	bar.Children(func() {
-		var restoreFocus bool
-		if editing {
-			in := ui.TextInputBase(c.Key("path-input"), &f.pathEdit).Grow(1).MinWidth(0).
-				PaddingX(5).TextColor(theme.Text).Label(locales.EditRemotePath()).AutoFocus()
-			switch {
-			case in.Submitted():
+		var edit ui.Element
+		ui.Show(editing, func() {
+			ui.TextInputBase(a.bound(&f.pathEdit)).OnSubmit(a.on(func() {
 				dir := f.pathEdit
-				f.pathEditing, f.pathEdit = false, f.cwd
+				edit.Focus()
+				leave()
 				if dir != "" {
 					a.openDir(s, dir)
 				}
-				restoreFocus = true
-			case in.Shortcut(0, ui.KeyEscape):
-				f.pathEditing, f.pathEdit = false, f.cwd
-				restoreFocus = true
-			case bar.PressedOutside() || in.FocusLeft() && !bar.FocusWithin():
-				f.pathEditing, f.pathEdit = false, f.cwd
-			}
-		} else {
-			a.fileBreadcrumbs(c, s)
-		}
-		edit := widgets.ToggleIconButton(c, "pencil", locales.EditRemotePath(), editing).
-			Focusable().Disabled(s.sftp == nil && f.cwd == "")
-		if edit.Clicked() {
-			f.pathEditing, f.pathEdit = !editing, f.cwd
-		}
-		if restoreFocus {
-			edit.Focus()
-		}
-		if f.pathEditing != editing {
-			c.Invalidate()
-		}
+			})).OnTextKey(func(k ui.TextKey) bool {
+				if k.Key != ui.KeyEscape || k.Mods != 0 {
+					return false
+				}
+				edit.Focus()
+				leave()
+				a.changed()
+				return true
+			}).Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 5, 0, 5), style.TextColor(style.Palette.Text)).Label(locales.EditRemotePath()).AutoFocus()
+		}, func() { a.fileBreadcrumbs(s) })
+		edit = widgets.ToggleIconButton("pencil", locales.EditRemotePath(), editing).
+			Focusable().Disabled(a.live(func() bool { return s.sftp == nil && f.cwd == "" })).
+			OnClick(a.on(func() { f.pathEditing, f.pathEdit = !f.pathEditing, f.cwd }))
 	})
 }
 
@@ -70,97 +83,112 @@ func (a *App) resetFilePathEdits() {
 	}
 }
 
-func (a *App) fileBreadcrumbs(c *ui.Context, s *Session) {
-	const (
-		fontSize = 12.5
-		pad      = 3
-		maxWidth = 156
-		chevron  = 12
-		overflow = 27
-	)
-	row := ui.Row(c.Key("breadcrumbs")).Grow(1).MinWidth(0).Height(26).AlignItems(ui.Center).Clip()
-	if s.files.cwd == "" {
-		return
-	}
-	type crumb struct {
-		name, dir string
-		width     float32
+// The breadcrumbs' sizes.
+const (
+	crumbFontSize = 12.5
+	crumbPad      = 3
+	crumbMaxWidth = 156
+	crumbChevron  = 12
+	crumbOverflow = 27
+)
+
+// crumb is a folder of the path, and how wide it shows.
+type crumb struct {
+	name, dir string
+	width     float32
+}
+
+// crumbsOf are the crumbs of the folder dir, from the root.
+func crumbsOf(dir string) []crumb {
+	if dir == "" {
+		return nil
 	}
 	crumbs := []crumb{{name: "/", dir: "/"}}
-	dir := "/"
-	for name := range strings.SplitSeq(strings.TrimPrefix(s.files.cwd, "/"), "/") {
+	at := "/"
+	for name := range strings.SplitSeq(strings.TrimPrefix(dir, "/"), "/") {
 		if name != "" {
-			dir = path.Join(dir, name)
-			crumbs = append(crumbs, crumb{name: name, dir: dir})
+			at = path.Join(at, name)
+			crumbs = append(crumbs, crumb{name: name, dir: at})
 		}
 	}
-	width := float32(chevron * (len(crumbs) - 1))
 	for i := range crumbs {
-		w, _ := c.MeasureText(0, ui.Span{Text: crumbs[i].name, Size: fontSize})
-		crumbs[i].width = min(maxWidth, w+2*pad+1)
-		width += crumbs[i].width
+		w := ui.ShapeText(crumbs[i].name, style.FontSize(crumbFontSize), 0).Width
+		crumbs[i].width = min(crumbMaxWidth, w+2*crumbPad+1)
+	}
+	return crumbs
+}
+
+// firstCrumb is the first of crumbs that shows in the room available:
+// those before it go in a menu.
+func firstCrumb(crumbs []crumb, available float32) int {
+	width := float32(crumbChevron * (len(crumbs) - 1))
+	for _, c := range crumbs {
+		width += c.width
 	}
 	first := 0
-	available := row.LayoutBounds().W
-	// Build the overflow menu again when this frame lays out a new width.
-	row.DrawOver(func(_ *ui.Painter, r ui.Rect) {
-		if r.W != available {
-			c.Invalidate()
-		}
-	})
 	if available > 0 && width > available {
-		width += overflow + chevron
+		width += crumbOverflow + crumbChevron
 		for first < len(crumbs)-1 && width > available {
-			width -= crumbs[first].width + chevron
+			width -= crumbs[first].width + crumbChevron
 			first++
 		}
 	}
+	return first
+}
+
+func (a *App) fileBreadcrumbs(s *Session) {
+	row := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(26), style.Align(style.Center), style.Overflow(style.Clip))
+	crumbs := ui.NewMemoFunc(a.live(func() []crumb { return crumbsOf(s.files.cwd) }), slices.Equal)
+	type look struct {
+		cwd   string
+		first int
+	}
 	row.Children(func() {
-		separator := func() {
-			ui.Icon(c, icons.Get("chevron-right")).FontSize(chevron).Width(chevron).
-				Shrink(0).TextColor(theme.TextMuted).AccessHidden(true)
-		}
-		if first > 0 {
-			more := ui.ButtonBase(c.Key("more-folders")).Size(overflow, 24).Shrink(0).Center().Radius(4).
-				Label(locales.MoreParentFolders()).Tooltip(locales.MoreParentFolders())
-			if more.Hovered() {
-				more.Background(theme.Text.Alpha(0.07))
+		ui.DynamicOn(func() look {
+			crumbs := crumbs.Get()
+			if len(crumbs) == 0 {
+				return look{}
 			}
-			more.Children(func() { widgets.Muted(c, "…").FontSize(fontSize) })
-			more.PopoverMenuButton(func(m *ui.Menu) {
+			return look{crumbs[len(crumbs)-1].dir, firstCrumb(crumbs, row.Size().Get().Width)}
+		}, func(l look) { a.breadcrumbs(s, crumbs.Peek(), l.first) })
+	})
+}
+
+// breadcrumbs are the crumbs from first, after a menu of those before it.
+func (a *App) breadcrumbs(s *Session, crumbs []crumb, first int) {
+	if len(crumbs) == 0 {
+		return
+	}
+	separator := func() {
+		ui.Icon(icons.Get("chevron-right")).Style(style.FontSize(crumbChevron), style.Width(crumbChevron), style.NoShrink(true), style.TextColor(style.Palette.TextMuted)).AccessHidden(true)
+	}
+	hover := style.Hover(style.Background(style.Palette.Text.Alpha(0.07)))
+	if first > 0 {
+		ui.ButtonBase().Style(style.Width(crumbOverflow), style.Height(24), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), hover).
+			Label(locales.MoreParentFolders()).Tooltip(locales.MoreParentFolders()).
+			Children(func() { widgets.Muted("…").Style(style.FontSize(crumbFontSize)) }).
+			PopoverMenuButton(func(m *ui.Menu) {
 				m.MaxWidth(360)
 				for _, item := range crumbs[:first] {
-					if m.Item(item.name).ID(item.dir).Tooltip(item.dir).Chosen() {
-						a.openDir(s, item.dir)
-					}
+					m.Item(item.name).ID(item.dir).Tooltip(item.dir).OnClick(a.on(func() { a.openDir(s, item.dir) }))
 				}
 			})
+		separator()
+	}
+	for i, item := range crumbs[first:] {
+		if i > 0 {
 			separator()
 		}
-		for i, item := range crumbs[first:] {
-			if i > 0 {
-				separator()
-			}
-			label := func() ui.Element {
-				return ui.Text(c, item.name).FontSize(fontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-			}
-			if item.dir == s.files.cwd {
-				ui.Row(c.Key(item.dir)).Width(item.width).MinWidth(0).Shrink(1).PaddingX(pad).
-					Children(func() { label().TextColor(theme.Text) })
-				continue
-			}
-			b := ui.ButtonBase(c.Key(item.dir)).Size(item.width, 24).Shrink(0).PaddingX(pad).Center().Radius(4).
-				Label(item.dir)
-			if b.Hovered() {
-				b.Background(theme.Text.Alpha(0.07))
-			}
-			if a.moveTarget(b, s, item.dir) {
-				moveHighlight(b)
-			}
-			b.Children(func() { label().TextColor(theme.TextMuted) })
-			if b.Clicked() {
-				a.openDir(s, item.dir)
-			}
+		label := func(color style.Color) {
+			ui.Text(item.name).Style(style.FontSize(crumbFontSize), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1), style.TextColor(color))
 		}
-	})
+		if first+i == len(crumbs)-1 {
+			ui.Row().Style(style.Width(item.width), style.MinWidth(0), style.Shrink(1), style.Padding(0, crumbPad, 0, crumbPad)).
+				Children(func() { label(style.Palette.Text) })
+			continue
+		}
+		b := ui.ButtonBase().Style(style.Width(item.width), style.Height(24), style.NoShrink(true), style.Padding(0, crumbPad, 0, crumbPad), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), hover).
+			Label(item.dir).Children(func() { label(style.Palette.TextMuted) }).OnClick(a.on(func() { a.openDir(s, item.dir) }))
+		moveHighlight(b, a.moveTarget(b, s, func() string { return item.dir }).Get)
+	}
 }

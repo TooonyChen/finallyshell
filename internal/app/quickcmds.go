@@ -14,6 +14,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -48,25 +49,13 @@ type quickState struct {
 	naming *groupNaming
 	ed     *quickEditor // the editor window's fields, while it is open
 	box    cmdEditor    // the command editor beside the buttons (cmdeditor.go)
-
-	// fit is what the buttons were last fitted to (quickButtonLimit).
-	fit quickFit
-}
-
-// quickFit is the width the buttons' row had and the window's when the
-// buttons were last built, and how many frames in a row were asked for
-// because only the row's changed.
-type quickFit struct {
-	row, win float32
-	settling int
 }
 
 // groupNaming is the group whose name is being typed in place, in the
 // list of groups.
 type groupNaming struct {
-	id    string // the group renamed; "" for a new one
-	text  string
-	fresh bool // focus the field, its text selected, as it shows
+	id   string // the group renamed; "" for a new one
+	text string
 }
 
 // quickDrag is a command being dragged: onto another to move it there,
@@ -121,7 +110,7 @@ func (a *App) quickSession() (*Session, bool) {
 // followed by a carriage return, but the last when cmd's Enter is off.
 // In the session's row the terminal then has the keyboard, to press
 // Enter there or type on.
-func (a *App) sendQuick(c *ui.Context, s *Session, cmd *config.QuickCommand) {
+func (a *App) sendQuick(s *Session, cmd *config.QuickCommand) {
 	lines := config.QuickCommandLines(cmd.Text)
 	send := func(t *Session) {
 		sendQuickLines(lines, cmd.Enter, func(line string, enter bool) {
@@ -133,7 +122,7 @@ func (a *App) sendQuick(c *ui.Context, s *Session, cmd *config.QuickCommand) {
 			s.bar.popup, s.bar.toTerm = popupNone, true
 		}
 	})
-	c.Invalidate()
+	a.changed()
 }
 
 // sendQuickLines applies the saved command's Enter option to its last line.
@@ -157,7 +146,7 @@ func (a *App) barLine(s *Session, cmd *config.QuickCommand) (string, bool) {
 // at its end and the keyboard in the bar; a maximized panel gives the
 // terminal its place back, and from a panel window the main window comes
 // to the front on the session.
-func (a *App) putInBar(c *ui.Context, s *Session, line string) {
+func (a *App) putInBar(s *Session, line string) {
 	if a.drawing != nil { // from its panel window: the main window shows it
 		if i := slices.Index(a.sessions, s); i >= 0 {
 			a.active = i
@@ -169,61 +158,76 @@ func (a *App) putInBar(c *ui.Context, s *Session, line string) {
 	b := &s.bar
 	b.popup = popupNone
 	b.text, b.newCaret, b.caretSet, b.focus = line, utf8.RuneCountInString(line), true, true
-	c.Invalidate()
+	a.changed()
 }
 
 // quickPanel is the Commands tab.
-func (a *App) quickPanel(c *ui.Context) {
+func (a *App) quickPanel() {
 	q := &a.quickUI
 	store := a.quick()
-	if store.Group(q.group) == nil {
-		q.group = ""
-	}
-	s, live := a.quickSession()
-	tab := ui.Column(c.Key("quick-commands")).Grow(1).MinHeight(0)
+	a.follow(func() {
+		if store.Group(q.group) == nil && q.group != "" {
+			q.group = ""
+			a.changed()
+		}
+	})
+	s, _ := a.quickSession()
+	live := a.live(func() bool { _, live := a.quickSession(); return live })
+	tab := ui.Column().Style(style.Grow(1), style.MinHeight(0))
 	tab.Children(func() {
-		a.quickBanner(c)
+		a.quickBanner()
 		buttons := func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				a.quickToolbar(c, s, live)
-				a.quickButtons(c, store, s, live)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				a.quickToolbar(s, live)
+				a.quickButtons(store, s, live)
 			})
 		}
 		commands := func(buttons func()) {
-			ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-				a.quickGroups(c, store)
+			ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+				a.quickGroups(store)
 				buttons()
 			})
 		}
-		a.withCmdEditor(c, tab, s, live, commands, buttons)
+		a.withCmdEditor(tab, s, live, commands, buttons)
+	})
+}
+
+// noteBanner is a note on the tab while msg has one; closes tells whether
+// it has a button that closes it, which runs close.
+func (a *App) noteBanner(msg func() string, closes func() bool, close func()) {
+	ui.Show(a.live(func() bool { return msg() != "" }), func() {
+		ui.Row().Style(style.Gap(8), style.Padding(4, 8), style.Align(style.Center), style.Background(colors.warningBanner)).Children(func() {
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.NoShrink(true))
+			ui.Text(a.live(msg)).Style(style.Grow(1), style.MinWidth(0))
+			ui.Show(a.live(closes), func() {
+				widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20)).OnClick(a.on(close))
+			})
+		})
 	})
 }
 
 // quickBanner says why the file could not be read or saved.
-func (a *App) quickBanner(c *ui.Context) {
+func (a *App) quickBanner() {
 	q := &a.quickUI
-	var msg string
-	var broken *config.BrokenFileError
-	switch {
-	case q.saveErr != nil:
-		msg = locales.ErrSaveFailed(q.saveErr.Error())
-	case errors.As(q.loadErr, &broken):
-		msg = locales.QuickLoadBroken(filepath.Base(broken.Copy))
-	case q.loadErr != nil:
-		msg = locales.QuickLoadFailed(q.loadErr.Error())
-	default:
-		return
-	}
-	ui.Row(c).Gap(8).Padding(4, 8).AlignItems(ui.Center).Background(colors.warningBanner).Children(func() {
-		ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).Shrink(0)
-		ui.Text(c, msg).Grow(1).MinWidth(0)
+	a.noteBanner(func() string {
+		var broken *config.BrokenFileError
+		switch {
+		case q.saveErr != nil:
+			return locales.ErrSaveFailed(q.saveErr.Error())
+		case errors.As(q.loadErr, &broken):
+			return locales.QuickLoadBroken(filepath.Base(broken.Copy))
+		case q.loadErr != nil:
+			return locales.QuickLoadFailed(q.loadErr.Error())
+		}
+		return ""
+	}, func() bool {
 		// The file not saved over stays said, as long as it is so.
-		if !(q.saveErr == nil && q.noSave) && widgets.IconButton(c, "x", locales.Close()).Size(20, 20).Clicked() {
-			if q.saveErr != nil {
-				q.saveErr = nil
-			} else {
-				q.loadErr = nil
-			}
+		return q.saveErr != nil || !q.noSave
+	}, func() {
+		if q.saveErr != nil {
+			q.saveErr = nil
+		} else {
+			q.loadErr = nil
 		}
 	})
 }
@@ -233,129 +237,152 @@ const quickGroupsWidth = 170
 
 // quickGroups is the list of groups at the tab's left: All, the user's
 // groups, and New group.
-func (a *App) quickGroups(c *ui.Context, store *config.QuickCommands) {
+func (a *App) quickGroups(store *config.QuickCommands) {
 	q := &a.quickUI
-	var act func()
-	ui.Column(c).Width(quickGroupsWidth).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(colors.line).Children(func() {
-		ui.Scroll(c).Grow(1).MinHeight(0).Padding(6).Gap(2).Children(func() {
-			a.quickGroupRow(c, store, nil, &act)
-			for _, g := range store.Groups {
-				a.quickGroupRow(c, store, g, &act)
-			}
-			if q.naming != nil && q.naming.id == "" {
-				a.groupNameField(c)
-				return
-			}
-			add := ui.Row(c.Key("new-group")).Gap(4).Padding(6, 8).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-				TextColor(theme.Accent).Children(func() {
-				ui.Icon(c, icons.Get("plus")).FontSize(13)
-				ui.Text(c, locales.QuickNewGroup()).SingleLine()
+	naming := func(id string) func() bool {
+		return a.live(func() bool { return q.naming != nil && q.naming.id == id })
+	}
+	ui.Column().Style(style.Width(quickGroupsWidth), style.NoShrink(true), style.BorderColor(colors.line), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(6), style.Gap(2)).Children(func() {
+			a.quickGroupRow(store, nil)
+			ui.For(a.live(func() []*config.QuickGroup { return slices.Clone(store.Groups) }), func(g *config.QuickGroup) string { return g.ID }, func(g *config.QuickGroup) {
+				ui.Show(naming(g.ID), a.groupNameField, func() { a.quickGroupRow(store, g) })
 			})
-			if add.Clicked() {
-				q.naming = &groupNaming{text: locales.QuickNewGroup(), fresh: true}
-			}
+			ui.Show(naming(""), a.groupNameField, func() {
+				ui.Row().Style(style.Gap(4), style.Padding(6, 8), style.Align(style.Center), style.Cursor(style.CursorPointer), style.TextColor(style.Palette.Accent)).Children(func() {
+					ui.Icon(icons.Get("plus")).Style(style.FontSize(13))
+					ui.Text(locales.QuickNewGroup()).Style(style.SingleLine(true))
+				}).OnClick(a.on(func() {
+					q.naming = &groupNaming{text: locales.QuickNewGroup()}
+				}))
+			})
 		})
 	})
-	// Build every row against the same order before applying a drop.
-	if act != nil {
-		act()
-	}
 }
 
 // quickGroupRow is the row of g, or of All for nil: a click shows its
 // commands, dragging a group reorders it, a command dropped on a group
 // moves into it, and a group's context menu renames or deletes it.
-func (a *App) quickGroupRow(c *ui.Context, store *config.QuickCommands, g *config.QuickGroup, act *func()) {
+func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 	q := &a.quickUI
-	id, name, count := "", locales.QuickAll(), len(store.Commands)
+	id := ""
+	name := locales.QuickAll
+	count := func() int { return len(store.Commands) }
 	if g != nil {
-		id, name, count = g.ID, g.Name, len(store.InGroup(g.ID))
-		if q.naming != nil && q.naming.id == id {
-			a.groupNameField(c)
-			return
-		}
+		id = g.ID
+		name = func() string { return g.Name }
+		count = func() int { return len(store.InGroup(g.ID)) }
 	}
-	on := q.group == id
-	row := ui.Row(c.Key("group-"+id)).Gap(6).Padding(5, 8).Radius(5).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Border(1, ui.Transparent).Label(name)
-	if on {
-		row.Background(theme.Selection).TextColor(theme.Accent)
-	} else if row.Hovered() {
-		row.Background(theme.SurfaceHover)
-	}
+	on := a.live(func() bool { return q.group == id })
+	into := ui.NewSignal(false) // a command is dragged over the group
+	row := ui.Row().Style(style.Gap(6), style.Padding(5, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderWidth(1),
+		style.BorderColor(func() style.Color {
+			if into.Get() {
+				return style.Palette.Accent
+			}
+			return style.Transparent
+		}),
+		style.Dynamic(func() style.Attr {
+			if on() {
+				return style.Of(style.Background(style.Palette.Selection), style.TextColor(style.Palette.Accent))
+			}
+			return style.Of(style.Hover(style.Background(style.Palette.SurfaceHover)))
+		})).Label(a.live(name))
 	if g != nil {
-		row.Cursor(ui.CursorGrab).Drag(quickGroupDrag{id})
-		if row.Dragging() {
-			row.Opacity(0.4)
+		row.Style(style.Cursor(style.CursorGrab)).Drag(quickGroupDrag{id})
+		dragFade(row, whole)
+		// place is where a group dragged over the row would go: before it,
+		// after it, or neither.
+		place := 0
+		after := func(at ui.Point) bool {
+			b := row.Bounds()
+			return at.Y-b.Y >= b.H/2
 		}
-		_, y, _ := row.PointerPosition()
-		after := y >= row.Bounds().H/2
-		if d, over := ui.DragOver[quickGroupDrag](row); over && d.id != id && store.Group(d.id) != nil {
-			row.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				y := r.Y
-				if after {
-					y += r.H
-				}
-				p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 8, H: 2}, theme.Accent, 1)
-			})
-		}
-		if d, ok := ui.Drop[quickGroupDrag](row); ok {
-			*act = func() {
-				if store.MoveGroup(d.id, id, after) {
-					a.saveQuick()
-				}
+		show := func(p int) {
+			if p != place {
+				place = p
+				row.Repaint()
 			}
 		}
-		if _, over := ui.DragOver[quickDrag](row); over {
-			row.Border(1, theme.Accent)
-		}
-		if d, ok := ui.Drop[quickDrag](row); ok {
+		row.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			if place == 0 {
+				return
+			}
+			y := r.Y
+			if place > 0 {
+				y += r.H
+			}
+			p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 8, H: 2}, style.Palette.Accent, 1)
+		})
+		row.OnDragMove(func(d quickGroupDrag, at ui.Point) {
+			switch {
+			case d.id == id || store.Group(d.id) == nil:
+				show(0)
+			case after(at):
+				show(1)
+			default:
+				show(-1)
+			}
+		}).OnDragOver(func(_ quickGroupDrag, over bool) {
+			if !over {
+				show(0)
+			}
+		}).OnDrop(func(d quickGroupDrag, at ui.Point) {
+			show(0)
+			if store.MoveGroup(d.id, id, after(at)) {
+				a.saveQuick()
+			}
+		}).OnDragOver(func(_ quickDrag, over bool) { into.Set(over) }).OnDrop(func(d quickDrag, _ ui.Point) {
+			into.Set(false)
 			if cmd := store.Command(d.id); cmd != nil && cmd.Group != g.ID {
 				cmd.Group = g.ID
 				a.saveQuick()
 			}
-		}
+		})
 		row.ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.Rename()).Chosen() {
-				q.naming = &groupNaming{id: g.ID, text: g.Name, fresh: true}
-			}
+			m.Item(locales.Rename()).OnClick(a.on(func() {
+				q.naming = &groupNaming{id: g.ID, text: g.Name}
+			}))
 			m.Separator()
-			if m.Item(locales.Delete()).Danger().Chosen() {
-				a.askDeleteGroup(g)
-			}
+			m.Item(locales.Delete()).Danger().OnClick(func() { a.askDeleteGroup(g) })
 		})
 	}
 	row.Children(func() {
-		t := ui.Text(c, name).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
-		if on {
-			t.Bold()
-		}
-		ui.Text(c, strconv.Itoa(count)).FontSize(11).TextColor(theme.TextMuted).Shrink(0)
+		ui.Text(a.live(name)).Style(style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0),
+			style.FontWeight(func() style.Weight { return rowWeight(on()) }))
+		ui.Text(a.live(func() string { return strconv.Itoa(count()) })).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 	})
-	if row.Clicked() {
-		q.group = id
-	}
+	row.OnClick(a.on(func() { q.group = id }))
 }
 
 // groupNameField is the field in place of a group's name, or of New
 // group: Enter, or the focus going elsewhere, keeps the name typed, and
 // Escape gives it up. An empty name keeps none.
-func (a *App) groupNameField(c *ui.Context) {
+func (a *App) groupNameField() {
 	n := a.quickUI.naming
-	in := ui.TextInput(c.Key("group-name"), &n.text).FillWidth().MinWidth(0).Label(locales.QuickGroupName())
-	switch {
-	case n.fresh:
-		n.fresh = false
-		in.Focus().SetTextSelection(0, utf8.RuneCountInString(n.text))
-	case in.Submitted():
-		a.endGroupNaming(true)
-	case in.Shortcut(0, ui.KeyEscape):
-		a.endGroupNaming(false)
-	case in.PressedOutside():
-		a.endGroupNaming(true)
-	case in.FocusLeft() && !in.FocusWithin():
-		a.endGroupNaming(true)
+	if n == nil {
+		return
 	}
+	end := func(keep bool) {
+		if a.quickUI.naming == n {
+			a.endGroupNaming(keep)
+			a.changed()
+		}
+	}
+	in := ui.TextInput(a.bound(&n.text)).OnSubmit(func() { end(true) })
+	in.SetTextSelection(0, utf8.RuneCountInString(n.text))
+	in.Style(style.Width(style.Fill), style.MinWidth(0)).Label(locales.QuickGroupName()).AutoFocus().
+		OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != 0 || k.Key != ui.KeyEscape {
+				return false
+			}
+			end(false)
+			return true
+		}).OnPressOutside(func() { end(true) }).OnFocusLeave(func() {
+		if !in.FocusWithin() { // not as the user switches apps, see renameField
+			end(true)
+		}
+	})
 }
 
 // endGroupNaming hides the group name field, adding the group or
@@ -435,36 +462,31 @@ func (a *App) askDeleteQuick(cmd *config.QuickCommand) {
 
 // quickToolbar is the row above the buttons: New command, the command
 // editor's toggle, why the buttons are disabled, Send to and the search.
-func (a *App) quickToolbar(c *ui.Context, s *Session, live bool) {
+func (a *App) quickToolbar(s *Session, live func() bool) {
 	// Narrow, as in the right column or beside the command editor, it
 	// wraps: Send to and the search go to a row of their own, at its end.
 	// While the command editor shows, Send to is the one by its Send.
-	ui.Row(c).Padding(6, 8).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
-		add := ui.Button(c, "").Label(locales.QuickNewCommand()).Shrink(0).Children(func() {
-			ui.Icon(c, icons.Get("plus")).FontSize(13)
-			ui.Text(c, locales.QuickNewCommand()).SingleLine()
+	ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.Wrap(true), style.Align(style.Center)).Children(func() {
+		ui.Button("").Label(locales.QuickNewCommand()).Style(style.NoShrink(true)).Children(func() {
+			ui.Icon(icons.Get("plus")).Style(style.FontSize(13))
+			ui.Text(locales.QuickNewCommand()).Style(style.SingleLine(true))
+		}).OnClick(a.on(a.newQuickCommand))
+		a.cmdEditorToggle()
+		a.check(locales.QuickNamesOnly(), func() bool { return a.settings.QuickCommandNamesOnly }, a.setQuickCommandNamesOnly).Style(style.NoShrink(true))
+		ui.Show(func() bool { return !live() && s != nil }, func() {
+			widgets.Muted(locales.QuickOffline()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		})
-		if add.Clicked() {
-			a.newQuickCommand()
-		}
-		a.cmdEditorToggle(c)
-		namesOnly := a.settings.QuickCommandNamesOnly
-		if ui.Checkbox(c, &namesOnly, locales.QuickNamesOnly()).Shrink(0).Changed() {
-			a.setQuickCommandNamesOnly(namesOnly)
-		}
-		if !live && s != nil {
-			widgets.Muted(c, locales.QuickOffline()).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		}
-		ui.Row(c).Grow(1).Basis(searchMinWidth).MinWidth(0).Gap(8).Wrap().Justify(ui.End).AlignItems(ui.Center).Children(func() {
-			// Beside the command editor the search has little room: its
-			// placeholder is the short one, which fits its least width.
-			placeholder := locales.QuickSearch()
-			if a.quickUI.box.shown {
-				placeholder = locales.QuickSearchShort()
-			} else {
-				a.quickTarget(c, "quick")
-			}
-			ui.SearchField(c, &a.quickUI.query).Placeholder(placeholder).Label(locales.QuickSearch()).Basis(220).Shrink(1).MinWidth(searchMinWidth)
+		ui.Row().Style(style.Grow(1), style.Basis(searchMinWidth), style.MinWidth(0), style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Align(style.Center)).Children(func() {
+			beside := a.live(func() bool { return a.quickUI.box.shown })
+			ui.Show(func() bool { return !beside() }, func() { a.quickTarget("quick") })
+			ui.SearchField(a.bound(&a.quickUI.query)).Placeholder(func() string {
+				// Beside the command editor the search has little room:
+				// the short one fits its least width.
+				if beside() {
+					return locales.QuickSearchShort()
+				}
+				return locales.QuickSearch()
+			}).Label(locales.QuickSearch()).Style(style.Basis(220), style.Shrink(1), style.MinWidth(searchMinWidth))
 		})
 	})
 }
@@ -478,7 +500,7 @@ func (a *App) setQuickCommandNamesOnly(on bool) {
 		a.settings.QuickCommandNamesOnly = previous
 		a.notify(locales.ErrSaveFailed(err.Error()))
 	}
-	a.redraw()
+	a.changed()
 }
 
 // searchMinWidth is the least width of the toolbar's search, in DIPs.
@@ -505,40 +527,33 @@ func (a *App) shownQuick(store *config.QuickCommands) []*config.QuickCommand {
 // quickButtons are the commands shown, as buttons in rows that wrap. A
 // command dropped on another takes its place; dropped after the last, it
 // goes to the end.
-func (a *App) quickButtons(c *ui.Context, store *config.QuickCommands, s *Session, live bool) {
-	cmds := a.shownQuick(store)
-	// What the buttons ask that changes the list is done after it is
-	// built: the loop goes on over the list as it was.
-	var act func()
-	area := ui.Scroll(c.Key("quick-buttons")).Grow(1).MinHeight(0).Children(func() {
-		row := ui.Row(c.Key("quick-row")).Wrap().Gap(6).Padding(2, quickRowPadding, 8, quickRowPadding)
-		limit := a.quickButtonLimit(c, row)
+func (a *App) quickButtons(store *config.QuickCommands, s *Session, live func() bool) {
+	cmds := ui.NewMemoFunc(a.live(func() []*config.QuickCommand { return slices.Clone(a.shownQuick(store)) }), slices.Equal)
+	area := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		row := ui.Row().Style(style.Wrap(true), style.Gap(6), style.Padding(2, quickRowPadding, 8, quickRowPadding))
+		limit := ui.NewMemo(func() float32 { return quickButtonLimit(row.Size().Get().Width) })
 		row.Children(func() {
-			for _, cmd := range cmds {
-				a.quickButton(c, store, s, live, limit, cmd, &act)
-			}
+			ui.For(cmds, func(cmd *config.QuickCommand) string { return cmd.ID }, func(cmd *config.QuickCommand) {
+				a.quickButton(store, s, live, limit.Get, cmd)
+			})
 		})
-		if len(cmds) == 0 {
-			msg := locales.QuickNoneInGroup()
-			switch {
-			case len(store.Commands) == 0:
-				msg = locales.QuickNone()
-			case strings.TrimSpace(a.quickUI.query) != "":
-				msg = locales.QuickNoMatches()
-			}
-			widgets.Muted(c, msg).Padding(4, 10)
+		ui.Show(func() bool { return len(cmds.Get()) == 0 }, func() {
+			widgets.Muted(a.live(func() string {
+				switch {
+				case len(store.Commands) == 0:
+					return locales.QuickNone()
+				case strings.TrimSpace(a.quickUI.query) != "":
+					return locales.QuickNoMatches()
+				}
+				return locales.QuickNoneInGroup()
+			})).Style(style.Padding(4, 10))
+		})
+	})
+	area.OnDrop(func(d quickDrag, _ ui.Point) {
+		if store.MoveCommand(d.id, "") {
+			a.saveQuick()
 		}
 	})
-	if d, ok := ui.Drop[quickDrag](area); ok {
-		act = func() {
-			if store.MoveCommand(d.id, "") {
-				a.saveQuick()
-			}
-		}
-	}
-	if act != nil {
-		act()
-	}
 }
 
 // quickButtonMaxWidth is the most a command's button takes, in DIPs; it
@@ -549,33 +564,11 @@ const (
 	quickRowPadding     = 8
 )
 
-// quickButtonLimit is the most a button of row can be wide: the row's
-// content, up to quickButtonMaxWidth. quickButton measures the name
-// against it, to tell what else the button has room for.
-//
-// MyGo lays a frame out after it is built, so the width is the one the
-// last frame gave the row: a frame built as the window or the panel is
-// resized fits its buttons to the width before. One more frame is asked
-// for then, which has the new width: at once when the window's size
-// changed, and when the row's width is another than the one last seen, as
-// after a divider moved or the scrollbar came, twice in a row at most so
-// that two widths that bring each other about cannot go on forever. The
-// first frame the row shows in has no width yet, and takes the maximum.
-func (a *App) quickButtonLimit(c *ui.Context, row ui.Element) float32 {
-	fit := &a.quickUI.fit
-	rowW := row.Bounds().W
-	winW, _ := c.Size()
-	switch {
-	case winW != fit.win:
-		fit.settling = 0
-		c.Invalidate()
-	case rowW != fit.row && fit.settling < 2:
-		fit.settling++
-		c.Invalidate()
-	case rowW == fit.row:
-		fit.settling = 0
-	}
-	fit.row, fit.win = rowW, winW
+// quickButtonLimit is the most a button of the buttons' row, rowW wide,
+// can be wide: the row's content, up to quickButtonMaxWidth. quickButton
+// measures the name against it, to tell what else the button has room
+// for. A row not laid out yet (0) gives the maximum.
+func quickButtonLimit(rowW float32) float32 {
 	limit := float32(quickButtonMaxWidth)
 	if w := rowW - 2*quickRowPadding; w > 0 {
 		limit = min(limit, w)
@@ -597,171 +590,167 @@ const quickPreviewLeast = 3
 // flex shrink would take from the name as well, so the name is measured.
 // A click sends the command; it drags, and takes a command dropped on
 // it; its context menu has the rest. Its tooltip is quickCommandTooltip's.
-func (a *App) quickButton(c *ui.Context, store *config.QuickCommands, s *Session, live bool, limit float32, cmd *config.QuickCommand, act *func()) {
-	lines := config.QuickCommandLines(cmd.Text)
-	title := cmd.Title()
-	named := strings.TrimSpace(cmd.Name) != ""
-	tip := cmd.Text
-	if named {
-		tip = title + "\n" + tip
-	}
+func (a *App) quickButton(store *config.QuickCommands, s *Session, live func() bool, limit func() float32, cmd *config.QuickCommand) {
 	// The padding, gap and border are the theme's for a button, set here
-	// so that the room counted below is the room the button has.
-	t := c.Theme()
-	const border = 1
-	padX, gap := t.Space(3.5), t.Space(1.5)
-	btn := ui.Button(c.Key(cmd.ID), "").Label(title).Description(cmd.Text).AccessDisabled(!live).
-		MaxWidth(quickButtonMaxWidth).MaxWidthPercent(100).MinWidth(0).
-		Padding(t.Space(1.5), padX).Gap(gap).Border(border, theme.Border).Drag(quickDrag{cmd.ID})
-	switch {
-	case btn.Dragging():
-		btn.Opacity(0.4)
-	case !live:
-		btn.Opacity(0.5)
-	}
-	if _, over := ui.DragOver[quickDrag](btn); over {
-		btn.Border(border, theme.Accent)
-	}
-	const (
-		previewFontSize = 12
-		badgeFontSize   = 11
-		badgePadX       = 4
-	)
-	width := func(s string, f ui.Font) float32 {
-		w, _ := ui.ShapeText(s, f, 0).Size()
-		return w
-	}
-	// room is what the name leaves in the button for what follows it,
-	// after the gap between them; a DIP is kept for the rounding.
-	room := limit - 2*(padX+border) - width(title, ui.Font{Family: t.Font, Size: t.FontSize}) - gap - 1
-	preview, badge := "", ""
-	switch {
-	case a.settings.QuickCommandNamesOnly:
-		// The title uses the first nonblank command line when unnamed.
-		// Hide only the inline details; keep the tooltip and command intact.
-	case len(lines) > 1:
-		badge = locales.QuickLines(len(lines))
-		if room < width(badge, ui.Font{Family: t.Font, Size: badgeFontSize})+2*(badgePadX+border) {
-			badge = ""
-		}
-	case len(lines) == 1 && named:
-		preview = strings.TrimSpace(lines[0])
-		least := preview
-		if r := []rune(preview); len(r) > quickPreviewLeast {
-			least = string(r[:quickPreviewLeast]) + "…"
-		}
-		if room < width(least, ui.Font{Family: "monospace", Size: previewFontSize}) {
-			preview = ""
-		}
-	}
-	// Beside its gray line or its count the name fits whole, and does not
-	// give way; alone it is cut where the button ends.
-	nameShrink := float32(1)
-	if preview != "" || badge != "" {
-		nameShrink = 0
-	}
-	btn.Children(func() {
-		ui.Text(c, title).SingleLine().Ellipsis("…").MinWidth(0).Shrink(nameShrink)
-		switch {
-		case badge != "":
-			ui.Text(c, badge).FontSize(badgeFontSize).TextColor(theme.TextMuted).
-				Padding(0, badgePadX).Border(border, theme.Border).Radius(3).SingleLine().Shrink(0)
-		case preview != "":
-			ui.Text(c, preview).Font("monospace").FontSize(previewFontSize).TextColor(theme.TextMuted).
-				SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		}
-	})
-	quickCommandTooltip(c, btn, tip)
-	btn.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.QuickSend()).Disabled(!live).Chosen() {
-			*act = func() { a.sendQuick(c, s, cmd) }
-		}
-		line, ok := a.barLine(s, cmd)
-		if m.Item(locales.QuickPutInBar()).Disabled(!ok).Chosen() {
-			*act = func() { a.putInBar(c, s, line) }
-		}
-		m.Separator()
-		if m.Item(locales.QuickEdit()).Chosen() {
-			a.editQuickCommand(cmd)
-		}
-		if m.Item(locales.QuickDuplicate()).Chosen() {
-			*act = func() {
-				dup := *cmd
-				if n := strings.TrimSpace(cmd.Name); n != "" {
-					dup.Name = locales.QuickCopyName(n)
+	// so that the room counted by quickLook is the room the button has.
+	over := ui.NewSignal(false) // another command is dragged over it
+	btn := ui.Button("").Label(a.live(cmd.Title)).Description(a.live(func() string { return cmd.Text })).AccessDisabled(func() bool { return !live() }).
+		Style(style.MaxWidth(limit), style.MinWidth(0), style.Padding(space(1.5), space(3.5)), style.Gap(space(1.5)), style.BorderWidth(quickBorder),
+			style.BorderColor(func() style.Color {
+				if over.Get() {
+					return style.Palette.Accent
 				}
-				store.AddCommand(&dup, cmd.ID)
-				a.saveQuick()
-			}
+				return style.Palette.Border
+			})).Drag(quickDrag{cmd.ID})
+	dragFade(btn, func() float32 {
+		if !live() {
+			return 0.5
 		}
+		return 1
+	})
+	btn.Children(func() {
+		ui.DynamicOn(a.live(func() quickLook { return quickLookOf(cmd, limit(), a.settings.QuickCommandNamesOnly) }), func(look quickLook) {
+			// Beside its gray line or its count the name fits whole, and
+			// does not give way; alone it is cut where the button ends.
+			nameShrink := float32(1)
+			if look.preview != "" || look.badge != "" {
+				nameShrink = 0
+			}
+			ui.Text(look.title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(nameShrink))
+			switch {
+			case look.badge != "":
+				ui.Text(look.badge).Style(style.FontSize(quickBadgeFontSize), style.TextColor(style.Palette.TextMuted), style.Padding(0, quickBadgePadX), style.BorderWidth(quickBorder), style.BorderColor(style.Palette.Border), style.Radius(3), style.SingleLine(true), style.NoShrink(true))
+			case look.preview != "":
+				ui.Text(look.preview).Style(style.Font("monospace"), style.FontSize(quickPreviewFontSize), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+			}
+		})
+	})
+	quickCommandTooltip(btn, a.live(func() string {
+		if strings.TrimSpace(cmd.Name) != "" {
+			return cmd.Title() + "\n" + cmd.Text
+		}
+		return cmd.Text
+	}))
+	btn.ContextMenu(func(m *ui.Menu) {
+		m.Item(locales.QuickSend()).Disabled(!live()).OnClick(a.on(func() { a.sendQuick(s, cmd) }))
+		line, ok := a.barLine(s, cmd)
+		m.Item(locales.QuickPutInBar()).Disabled(!ok).OnClick(a.on(func() { a.putInBar(s, line) }))
+		m.Separator()
+		m.Item(locales.QuickEdit()).OnClick(a.on(func() { a.editQuickCommand(cmd) }))
+		m.Item(locales.QuickDuplicate()).OnClick(a.on(func() {
+			dup := *cmd
+			if n := strings.TrimSpace(cmd.Name); n != "" {
+				dup.Name = locales.QuickCopyName(n)
+			}
+			store.AddCommand(&dup, cmd.ID)
+			a.saveQuick()
+		}))
 		m.Submenu(locales.QuickMoveTo(), func(m *ui.Menu) {
-			to := func(group string) {
-				*act = func() {
+			to := func(group string) func() {
+				return func() {
 					if cmd.Group != group {
 						cmd.Group = group
 						a.saveQuick()
 					}
 				}
 			}
-			if m.Item(locales.QuickNoGroup()).ID("no-group").Radio(store.Group(cmd.Group) == nil).Chosen() {
-				to("")
-			}
+			m.Item(locales.QuickNoGroup()).ID("no-group").Radio(store.Group(cmd.Group) == nil).OnClick(to(""))
 			for _, g := range store.Groups {
-				if m.Item(g.Name).ID("group-" + g.ID).Radio(cmd.Group == g.ID).Chosen() {
-					to(g.ID)
-				}
+				m.Item(g.Name).ID("group-" + g.ID).Radio(cmd.Group == g.ID).OnClick(to(g.ID))
 			}
 		})
 		m.Separator()
-		if m.Item(locales.Delete()).Danger().Chosen() {
-			a.askDeleteQuick(cmd)
+		m.Item(locales.Delete()).Danger().OnClick(func() { a.askDeleteQuick(cmd) })
+	})
+	btn.OnDragOver(func(_ quickDrag, on bool) { over.Set(on) }).OnDrop(func(d quickDrag, _ ui.Point) {
+		over.Set(false)
+		if store.MoveCommand(d.id, cmd.ID) {
+			a.saveQuick()
 		}
 	})
-	if d, ok := ui.Drop[quickDrag](btn); ok {
-		*act = func() {
-			if store.MoveCommand(d.id, cmd.ID) {
-				a.saveQuick()
-			}
+	btn.OnClick(a.on(func() {
+		if _, live := a.quickSession(); live {
+			a.sendQuick(s, cmd)
+		}
+	}))
+}
+
+// The measures of a command's button that quickLookOf counts, besides
+// the theme's.
+const (
+	quickBorder          = 1
+	quickPreviewFontSize = 12
+	quickBadgeFontSize   = 11
+	quickBadgePadX       = 4
+)
+
+// quickLook is what a command's button shows: its name, and its gray
+// line or its count of lines where there is room.
+type quickLook struct{ title, preview, badge string }
+
+func quickLookOf(cmd *config.QuickCommand, limit float32, namesOnly bool) quickLook {
+	lines := config.QuickCommandLines(cmd.Text)
+	look := quickLook{title: cmd.Title()}
+	width := func(s, font string, size float32) float32 {
+		return ui.ShapeText(s, style.Of(style.Font(font), style.FontSize(size)), 0).Width
+	}
+	// room is what the name leaves in the button for what follows it,
+	// after the gap between them; a DIP is kept for the rounding.
+	font := lightTheme.Font
+	room := limit - 2*(space(3.5)+quickBorder) - width(look.title, font, lightTheme.FontSize) - space(1.5) - 1
+	switch {
+	case namesOnly:
+		// The title uses the first nonblank command line when unnamed.
+		// Hide only the inline details; keep the tooltip and command intact.
+	case len(lines) > 1:
+		badge := locales.QuickLines(len(lines))
+		if room >= width(badge, font, quickBadgeFontSize)+2*(quickBadgePadX+quickBorder) {
+			look.badge = badge
+		}
+	case len(lines) == 1 && strings.TrimSpace(cmd.Name) != "":
+		preview := strings.TrimSpace(lines[0])
+		least := preview
+		if r := []rune(preview); len(r) > quickPreviewLeast {
+			least = string(r[:quickPreviewLeast]) + "…"
+		}
+		if room >= width(least, "monospace", quickPreviewFontSize) {
+			look.preview = preview
 		}
 	}
-	if btn.Clicked() && live {
-		*act = func() { a.sendQuick(c, s, cmd) }
-	}
+	return look
 }
 
 // quickCommandTooltip shows text, a command under its name, by its
 // button: above it, or below where there is more room. A command that
 // would run past the window's edge is cut to the lines that fit, and
 // ends with a line telling where the whole of it can be read.
-func quickCommandTooltip(c *ui.Context, button ui.Element, text string) {
-	if text == "" {
-		return
-	}
-	ui.TooltipBase(c, button, func(tip ui.Element) {
-		t := c.Theme()
+func quickCommandTooltip(button ui.Element, text func() string) {
+	c := ui.Current()
+	button.TooltipPlacement(ui.Placement{Side: ui.SideTop, Offset: space(1.5)})
+	ui.TooltipBase(button, text, func(tip ui.Element) {
+		text := ui.Untrack(text)
 		const edge = 4
-		padX, padY, gap := t.Space(2), t.Space(1.25), t.Space(1.5)
-		width, height := c.Size()
-		maxWidth := min(t.Space(120), width-2*edge)
-		font := ui.Font{Family: t.Font, Size: t.FontSize - 1, LineHeight: 1.5}
-		lineHeight := font.Size * font.LineHeight
+		padX, padY, gap := space(2), space(1.25), space(1.5)
+		size := c.Size().Peek()
+		maxWidth := min(space(120), size.Width-2*edge)
+		fontSize := lightTheme.FontSize - 1
+		lineHeight := fontSize * 1.5
 		box := button.Bounds()
-		room := max(box.Y, height-box.Y-box.H) - edge - gap - 2*padY
+		room := max(box.Y, size.Height-box.Y-box.H) - edge - gap - 2*padY
 		maxLines := max(1, int(room/lineHeight))
-		_, textHeight := ui.ShapeText(text, font, maxWidth-2*padX).Size()
+		textHeight := ui.ShapeText(text, style.Of(style.Font(lightTheme.Font), style.FontSize(fontSize), style.FixedLineHeight(lineHeight)), maxWidth-2*padX).Height
 		more := textHeight > float32(maxLines)*lineHeight
 		if more {
 			maxLines = max(1, maxLines-1)
 		}
 
-		tip.MaxWidth(maxWidth).Padding(padY, padX).Radius(t.Space(1.25)).
-			Background(t.Text).TextColor(t.Background).FontSize(font.Size).
-			Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.2)).
-			AttachTo(button, ui.AnchorTop, ui.AnchorBottom).AttachEdgeMargin(edge).Margin(0, 0, gap, 0).
+		tip.Style(style.MaxWidth(maxWidth), style.Padding(padY, padX), style.Radius(space(1.25)),
+			style.Background(style.Palette.Text), style.TextColor(style.Palette.Background), style.FontSize(fontSize),
+			style.Shadow(style.BoxShadow{Y: 2, Blur: 8, Color: style.RGBA(0, 0, 0, 0.2)})).
 			Children(func() {
-				ui.Text(c, text).FixedLineHeight(lineHeight).MaxLines(maxLines)
+				ui.Text(text).Style(style.FixedLineHeight(lineHeight), style.MaxLines(maxLines))
 				if more {
-					ui.Text(c, locales.QuickTooltipMore()).FixedLineHeight(lineHeight).SingleLine()
+					ui.Text(locales.QuickTooltipMore()).Style(style.FixedLineHeight(lineHeight), style.SingleLine(true))
 				}
 			})
 	})

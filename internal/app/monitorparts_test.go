@@ -42,10 +42,12 @@ func monitorPartsApp(t *testing.T, lang string) (*App, *ui.Tester, *Session) {
 	a.active = 0
 	// Menus in the window, so that their check boxes can be read, and
 	// the screenshots show them.
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := newTester(t, func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
+		a.View()
 	}, 1280, 820)
+	a.changed()
 	tt.SetLocale(lang)
 	p.tt = tt
 	tt.Frame()
@@ -64,7 +66,7 @@ func openMonitorMenu(t *testing.T, tt *ui.Tester, ip string) {
 		want = append(want, p.label())
 	}
 	want = append(want, "-", locales.LayoutMenuItem())
-	if got := tt.Menu(); !slices.Equal(got, want) {
+	if got := menuOf(tt); !slices.Equal(got, want) {
 		t.Fatalf("menu %q, want %q", got, want)
 	}
 }
@@ -104,13 +106,13 @@ func TestMonitorPartsMenu(t *testing.T) {
 			t.Errorf("%s not checked", p.key)
 		}
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	// Hide each part in turn, then show them all again.
 	var hidden []string
 	for _, p := range monitorParts {
 		openMonitorMenu(t, tt, s.ip)
-		if err := tt.ChooseMenuItem(p.label()); err != nil {
+		if err := chooseItem(tt, p.label()); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -127,14 +129,14 @@ func TestMonitorPartsMenu(t *testing.T) {
 		t.Errorf("all hidden: texts %q", tt.Texts())
 	}
 	// The empty room under the hint has the menu too.
-	tt.RightClickAt(120, 300)
+	tt.RightClickAt(pt(120, 300))
 	if menuChecked(t, tt, locales.MonitorPartNetwork()) {
 		t.Error("network checked while hidden")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	for _, p := range monitorParts {
 		openMonitorMenu(t, tt, s.ip)
-		if err := tt.ChooseMenuItem(p.label()); err != nil {
+		if err := chooseItem(tt, p.label()); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -148,7 +150,7 @@ func TestMonitorPartsMenu(t *testing.T) {
 	if err := tt.Click(locales.NetIfaces()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); len(got) == 0 || got[0] != locales.NetIfaceAutomatic() {
+	if got := menuOf(tt); len(got) == 0 || got[0] != locales.NetIfaceAutomatic() {
 		t.Errorf("interfaces' menu %q", got)
 	}
 }
@@ -163,6 +165,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 		} else {
 			s.status = statusConnecting
 		}
+		a.changed()
 		tt.Frame()
 		_, skeleton := monitorMarks(s)
 		base := markCounts(tt, skeleton)
@@ -177,6 +180,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 			{partUptime, partCPU, partProcesses, partNetwork, partLatency, partDisks},
 		} {
 			a.settings.MonitorHidden = config.NewNames(hidden...)
+			a.changed()
 			tt.Frame()
 			checkParts(t, tt, skeleton, base, hidden...)
 		}
@@ -191,12 +195,13 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 func TestMonitorPartsUnknownKept(t *testing.T) {
 	a, tt, s := monitorPartsApp(t, "en")
 	a.settings.MonitorHidden = config.NewNames("gpu")
+	a.changed()
 	tt.Frame()
 	if tt.HasText(locales.MonitorPartsHint()) {
 		t.Error("hint with only an unknown part hidden")
 	}
 	openMonitorMenu(t, tt, s.ip)
-	if err := tt.ChooseMenuItem(locales.MonitorPartDisks()); err != nil {
+	if err := chooseItem(tt, locales.MonitorPartDisks()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -210,7 +215,7 @@ func menuChecked(t *testing.T, tt *ui.Tester, label string) bool {
 	t.Helper()
 	item, ok := tt.AccessByRole(ui.RoleMenuItemCheckBox, label)
 	if !ok {
-		t.Fatalf("no check box %q in the menu %q", label, tt.Menu())
+		t.Fatalf("no check box %q in the menu %q", label, menuOf(tt))
 	}
 	return item.Checked
 }
@@ -224,8 +229,9 @@ func TestMonitorPartsShots(t *testing.T) {
 			suffix := "-" + lang + ".png"
 			openMonitorMenu(t, tt, s.ip)
 			saveShot(t, tt, "monitor-parts-menu"+suffix)
-			tt.CloseMenu()
+			closeMenu(tt)
 			a.settings.MonitorHidden = config.NewNames(partProcesses, partDisks)
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "monitor-parts-trimmed"+suffix)
 			var all []string
@@ -233,6 +239,7 @@ func TestMonitorPartsShots(t *testing.T) {
 				all = append(all, p.key)
 			}
 			a.settings.MonitorHidden = config.NewNames(all...)
+			a.changed()
 			tt.Frame()
 			if !tt.HasText(locales.MonitorPartsHint()) {
 				t.Errorf("no hint; texts %q", tt.Texts())

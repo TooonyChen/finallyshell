@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -44,49 +45,40 @@ func (a *App) loadFilePermissions(d *fileDialog) {
 	}()
 }
 
-func (a *App) filePermissionsView(c *ui.Context, d *fileDialog) {
-	ui.Column(c).Width(290).Gap(10).Children(func() {
-		ui.Text(c, locales.ChangePermissionsTitle()).FontSize(16).Bold().AlignSelf(ui.Center)
-		ui.Text(c, d.old).SingleLine()
-		if d.perms.loaded {
-			filePermissionGroups(c, d)
-		}
-		if d.err != nil {
-			ui.Text(c, fileOpErrorText(d.err)).TextColor(theme.Danger).MaxLines(3)
-			if !d.perms.loaded && ui.Button(c, locales.Retry()).AlignSelf(ui.Start).Clicked() {
-				a.loadFilePermissions(d)
-			}
-		}
-		if d.busy {
-			ui.Spinner(c).AlignSelf(ui.Center)
-		}
-		ui.Row(c).Gap(10).Justify(ui.Center).Children(func() {
-			unchanged := !d.perms.loaded || d.perms.mode == d.perms.original
-			if ui.PrimaryButton(c, locales.Ok()).Width(108).Disabled(d.busy || unchanged).Clicked() {
-				a.runFileDialog(d)
-			}
-			if ui.Button(c, locales.Cancel()).Width(108).Clicked() {
-				a.closeFileDialog(d)
-			}
+func (a *App) filePermissionsView(d *fileDialog) {
+	busy := a.live(func() bool { return d.busy })
+	ui.Column().Style(style.Width(290), style.Gap(10)).Children(func() {
+		ui.Text(locales.ChangePermissionsTitle()).Style(style.FontSize(16), style.FontWeight(style.Bold), style.AlignSelf(style.Center))
+		ui.Text(d.old).Style(style.SingleLine(true))
+		ui.Show(a.live(func() bool { return d.perms.loaded }), func() { a.filePermissionGroups(d) })
+		a.fileDialogError(d)
+		ui.Show(a.live(func() bool { return d.err != nil && !d.perms.loaded }), func() {
+			ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).OnClick(a.on(func() { a.loadFilePermissions(d) }))
+		})
+		ui.Show(busy, func() { ui.Spinner().Style(style.AlignSelf(style.Center)) })
+		ui.Row().Style(style.Gap(10), style.Justify(style.Center)).Children(func() {
+			ui.PrimaryButton(locales.Ok()).Style(style.Width(108)).Disabled(a.live(func() bool {
+				return d.busy || !d.perms.loaded || d.perms.mode == d.perms.original
+			})).OnClick(a.on(func() { a.runFileDialog(d) }))
+			ui.Button(locales.Cancel()).Style(style.Width(108)).OnClick(a.on(func() { a.closeFileDialog(d) }))
 		})
 	})
 }
 
-func filePermissionGroups(c *ui.Context, d *fileDialog) {
+func (a *App) filePermissionGroups(d *fileDialog) {
 	groups := [...]string{locales.PermissionOwner(), locales.PermissionGroup(), locales.PermissionOthers()}
 	actions := [...]string{locales.PermissionRead(), locales.PermissionWrite(), locales.PermissionExecute()}
 	for i, group := range groups {
-		ui.Row(c).Gap(8).Padding(11, 10, 7).Margin(4, 0, 0, 0).AlignItems(ui.Center).
-			Border(1, theme.Border).Radius(3).Role(ui.RoleGroup).Label(group).Children(func() {
-			ui.Text(c, group).Bold().Padding(0, 4).Background(theme.Background).
-				Attach(ui.AnchorTopStart, ui.AnchorStart).Left(8)
+		ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(3), style.Padding(11, 10, 7)).
+			Role(ui.RoleGroup).Label(group).Children(func() {
+			ui.Text(group).Style(style.FontWeight(style.Bold), style.Padding(0, 4), style.Background(style.Palette.Background), style.Attach(
+				style.AnchorTopStart, style.AnchorStart), style.Left(8))
 			for j, action := range actions {
 				bit := fs.FileMode(0o400 >> (i*len(actions) + j))
-				on := d.perms.mode&bit != 0
-				if ui.Checkbox(c, &on, action).Width(88).Disabled(d.busy).Changed() {
+				a.check(action, func() bool { return d.perms.mode&bit != 0 }, func(bool) {
 					d.perms.mode ^= bit
 					d.err = nil
-				}
+				}).Style(style.Width(88)).Disabled(a.live(func() bool { return d.busy }))
 			}
 		})
 	}

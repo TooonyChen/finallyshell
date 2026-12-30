@@ -33,6 +33,7 @@ func TestSFTPMenuCustomization(t *testing.T) {
 	a, tt := f.a, f.tt
 	a.openOptions()
 	options := f.p.show(t, WindowOptions)
+	a.changed()
 	if err := options.Click(locales.OptionsSftpMenus()); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func TestSFTPMenuCustomization(t *testing.T) {
 		t.Fatal(err)
 	}
 	options.Key(ui.Shift, ui.KeyF10)
-	if err := options.ChooseMenuItem(locales.SftpMenuMoveDown()); err != nil {
+	if err := chooseItem(options, locales.SftpMenuMoveDown()); err != nil {
 		t.Fatalf("open the focused row's menu from the keyboard: %v", err)
 	}
 	orderAfterKey := config.LoadSettings().SFTPMenuOrder.List()
@@ -55,10 +56,10 @@ func TestSFTPMenuCustomization(t *testing.T) {
 	if !ok {
 		t.Fatal("Edit is missing from the settings page")
 	}
-	options.Press(from.X+from.W/2, from.Y+from.H/2)
-	options.Move(from.X+from.W/2, from.Y+from.H/2)
-	options.Move(to.X+to.W/2, to.Y+1)
-	options.Release(to.X+to.W/2, to.Y+1)
+	options.Press(pt(from.X+from.W/2, from.Y+from.H/2), 0)
+	options.MoveTo(pt(from.X+from.W/2, from.Y+from.H/2))
+	options.MoveTo(pt(to.X+to.W/2, to.Y+1))
+	options.Release(pt(to.X+to.W/2, to.Y+1))
 	options.Frame()
 	saved := config.LoadSettings()
 	order := saved.SFTPMenuOrder.List()
@@ -85,17 +86,17 @@ func TestSFTPMenuCustomization(t *testing.T) {
 		}
 	}
 
-	tt.CloseMenu()
+	closeMenu(tt)
 	button, ok := tt.AccessByRole(ui.RoleButton, locales.Download())
 	if !ok {
 		t.Fatal("download toolbar button is missing")
 	}
 	r := button.Bounds
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
-	if !slices.Contains(tt.Menu(), locales.Download()) {
-		t.Fatalf("download toolbar menu %q", tt.Menu())
+	tt.RightClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
+	if !slices.Contains(menuOf(tt), locales.Download()) {
+		t.Fatalf("download toolbar menu %q", menuOf(tt))
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	if err := options.Click(locales.LayoutRestoreDefaults()); err != nil {
 		t.Fatal(err)
@@ -118,19 +119,20 @@ func TestSFTPMenuSharedVisibilityAndCopyTarget(t *testing.T) {
 		slices.Contains(menu, locales.NewFolder()) || slices.Contains(menu, locales.NewFile()) {
 		t.Fatalf("file table menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	f.menu(t, "deploy.sh", locales.CopyPath())
 	if got := tt.Clipboard(); got != path.Join(f.dir, "deploy.sh") {
 		t.Fatalf("copied %q", got)
 	}
 	f.showInTree(t, "/")
-	tt.RightClickAt(treeRowCenter(t, tt, "/"))
-	menu = tt.Menu()
+	a.changed()
+	tt.RightClickAt(pt(treeRowCenter(t, tt, "/")))
+	menu = menuOf(tt)
 	if len(menu) == 0 || menu[0] != locales.CopyPath() ||
 		slices.Contains(menu, locales.NewFolder()) || slices.Contains(menu, locales.NewFile()) {
 		t.Fatalf("folder tree menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem(locales.CopyPath()); err != nil || tt.Clipboard() != "/" {
+	if err := chooseItem(tt, locales.CopyPath()); err != nil || tt.Clipboard() != "/" {
 		t.Fatalf("copy root: %v, clipboard %q", err, tt.Clipboard())
 	}
 }

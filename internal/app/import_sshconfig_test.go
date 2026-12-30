@@ -40,6 +40,7 @@ func TestImportSSHConfig(t *testing.T) {
 	p.pickFolder("") // FinalShell's chooser canceled
 	_, tt := openImport(t, a, p)
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceSSHConfig())
+	a.changed()
 	p.until(t, "the config read", func() bool { return !a.imp.busy && a.imp.src != nil })
 	tt.Frame()
 	if len(p.typedPicks()) != 0 {
@@ -123,6 +124,7 @@ func TestImportSSHConfigChooseFile(t *testing.T) {
 	if len(picks) != 1 || picks[0].title != locales.ChooseSSHConfigFile() || picks[0].typeName != "" || picks[0].extensions != nil {
 		t.Fatalf("picks %+v", picks)
 	}
+	a.changed()
 	if !tt.HasText(locales.ImportSSHConfigNotFound(sshConfigPath(runtime.GOOS))) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -181,7 +183,7 @@ func TestImportSSHConfigJumpUnchecked(t *testing.T) {
 	toggle := func() {
 		t.Helper()
 		box := importBox(t, tt, "bastion")
-		tt.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2)
+		tt.ClickAt(pt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2))
 		tt.Frame()
 	}
 	if countText(tt, via) != 2 || countText(tt, none) != 1 {

@@ -2,11 +2,13 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -122,73 +124,70 @@ func uniqueQuickLabel(name string, used map[string]bool) string {
 
 // quickEditorView is the editor's window: Enter in the name saves, and
 // Escape cancels.
-func (a *App) quickEditorView(c *ui.Context) {
+func (a *App) quickEditorView() {
 	ed := a.quickUI.ed
 	if ed == nil {
 		return
 	}
 	store := a.quick()
-	submit := false
-	var problem string
-	if ed.checked {
-		problem = ed.problem()
-	}
-	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).Padding(18, 20, 8, 20).Children(func() {
-			ui.Form(c, func() {
-				ui.Field(c, locales.FieldName(), func() {
-					in := ui.TextInput(c, &ed.name).Placeholder(locales.QuickNamePlaceholder()).FillWidth()
+	save := a.on(func() {
+		if a.quickUI.ed == ed {
+			a.saveQuickEditor()
+		}
+	})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(18, 20, 8, 20)).Children(func() {
+			ui.Form(func() {
+				ui.Field(locales.FieldName(), func() {
+					in := ui.TextInput(a.bound(&ed.name)).Placeholder(locales.QuickNamePlaceholder()).OnSubmit(save).Style(s.Width(s.Fill))
 					if ed.id == "" {
 						in.AutoFocus()
 					}
-					submit = in.Submitted()
 				})
-				ui.Field(c, locales.QuickFieldGroup(), func() {
-					ids, labels := quickGroupChoices(store)
-					chosen := labels[0]
-					for i, id := range ids {
-						if id == ed.group {
-							chosen = labels[i]
+				ui.Field(locales.QuickFieldGroup(), func() {
+					ui.Select(a.bind(func() string {
+						ids, labels := quickGroupChoices(store)
+						return labels[max(slices.Index(ids, ed.group), 0)]
+					}, func(label string) {
+						ids, labels := quickGroupChoices(store)
+						if i := slices.Index(labels, label); i >= 0 {
+							ed.group = ids[i]
 						}
-					}
-					if ui.Select(c, &chosen, labels).FillWidth().Changed() {
-						for i, l := range labels {
-							if l == chosen {
-								ed.group = ids[i]
-							}
-						}
-					}
+					}), a.live(func() []string {
+						_, labels := quickGroupChoices(store)
+						return labels
+					})).Style(s.Width(s.Fill))
 				})
-				ui.Field(c, locales.QuickFieldCommand(), func() {
-					area := ui.TextArea(c, &ed.text).Font("monospace").Lines(5, 9).FillWidth()
+				ui.Field(locales.QuickFieldCommand(), func() {
+					area := ui.TextArea(a.bound(&ed.text)).Lines(5, 9).Style(s.Font("monospace"), s.Width(s.Fill))
 					if ed.id != "" {
 						area.AutoFocus()
 					}
-				}).Error(problem)
-				hint := locales.QuickEnterOn()
-				if !ed.enter {
-					hint = locales.QuickEnterOff()
-				}
-				ui.Field(c, "", func() {
-					ui.Checkbox(c, &ed.enter, locales.QuickEnter())
-				}).Description(hint)
+				}).Error(a.live(func() string {
+					if ed.checked {
+						return ed.problem()
+					}
+					return ""
+				}))
+				ui.Field("", func() {
+					ui.Checkbox(a.bound(&ed.enter), locales.QuickEnter())
+				}).Description(a.live(func() string {
+					if ed.enter {
+						return locales.QuickEnterOn()
+					}
+					return locales.QuickEnterOff()
+				}))
 			})
 		})
-		ui.Row(c).Gap(8).Padding(10, 20, 16, 20).AlignItems(ui.Center).Children(func() {
-			if ed.saveErr != nil {
-				ui.Text(c, locales.ErrSaveFailed(ed.saveErr.Error())).TextColor(theme.Danger).Grow(1).MinWidth(0)
-			} else {
-				ui.Spacer(c)
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.closeWindow(WindowQuickCommand)
-			}
-			if ui.PrimaryButton(c, locales.Save()).Clicked() {
-				submit = true
-			}
+		ui.Row().Style(s.Gap(8), s.Padding(10, 20, 16, 20), s.Align(s.Center)).Children(func() {
+			ui.Text(a.live(func() string {
+				if ed.saveErr == nil {
+					return ""
+				}
+				return locales.ErrSaveFailed(ed.saveErr.Error())
+			})).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.closeWindow(WindowQuickCommand) }))
+			ui.PrimaryButton(locales.Save()).OnClick(save)
 		})
 	})
-	if submit && a.quickUI.ed == ed {
-		a.saveQuickEditor()
-	}
 }

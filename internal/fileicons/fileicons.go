@@ -19,7 +19,10 @@ package fileicons
 
 //go:generate go run ./internal/gen
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // Icon is a file icon: an image, or a character of a font.
 type Icon struct {
@@ -34,7 +37,7 @@ type Icon struct {
 	Font  string
 	// Color is the character's color, when HasColor; else it takes the
 	// text's.
-	Color    ui.Color
+	Color    s.Color
 	HasColor bool
 	// Scale is the character's size as a share of the explorer's font
 	// size, 1 for the same size.

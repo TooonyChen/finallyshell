@@ -45,10 +45,11 @@ func followServer(t *testing.T, home string, monitor bool) (*App, *fakePlatform,
 	h := &config.Host{ID: "follow", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: !monitor}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
+	a.changed()
 	p.until(t, "the files", func() bool {
 		if s.hostKeyQ != nil {
 			s.hostKeyQ.Answer <- true
@@ -61,7 +62,8 @@ func followServer(t *testing.T, home string, monitor bool) (*App, *fakePlatform,
 	}
 	t.Cleanup(a.CloseAll)
 	s.term().Feed([]byte("tester@web-1:~$ "))
-	tt.ClickAt(760, 200) // in the terminal
+	a.changed()
+	tt.ClickAt(pt(760, 200)) // in the terminal
 	return a, p, s, tt
 }
 
@@ -138,6 +140,7 @@ func TestFilesFollowLoginCommand(t *testing.T) {
 					t.Fatal("SFTP result was not posted")
 				}
 			} else {
+				a.changed()
 				p.until(t, "SFTP opens the home directory", func() bool {
 					return s.files.cwd == home && !s.files.loading
 				})
@@ -179,6 +182,7 @@ func TestFilesFollowLatestDirectory(t *testing.T) {
 	// Both changes reach the UI before the first SFTP listing finishes.
 	a.shellDirRead(s, pane, home+"/a", false)
 	a.shellDirRead(s, pane, home, false)
+	a.changed()
 	p.until(t, "the last SFTP listing", func() bool { return !s.files.loading })
 	if got := s.files.cwd; got != home {
 		t.Fatalf("the file panel shows %q, want %q", got, home)
@@ -206,6 +210,7 @@ func TestFilesFollowShell(t *testing.T) {
 
 	// The user browses to b; a command that stays in a keeps it there.
 	a.openDir(s, home+"/b")
+	a.changed()
 	p.until(t, "the panel in b", func() bool { return f.cwd == home+"/b" && !f.loading })
 	tt.Key(0, ui.KeyEnter)
 	settle(p, 150*time.Millisecond)
@@ -221,7 +226,7 @@ func TestFilesFollowShell(t *testing.T) {
 		t.Fatal("the toggle did not turn following off")
 	}
 	saveShot(t, tt, "files-follow-off-en.png")
-	tt.ClickAt(760, 200) // back in the terminal
+	tt.ClickAt(pt(760, 200)) // back in the terminal
 	reportDir(s, home+"/c")
 	tt.Key(0, ui.KeyEnter)
 	settle(p, 150*time.Millisecond)
@@ -235,7 +240,7 @@ func TestFilesFollowShell(t *testing.T) {
 	if a.settings.NoFollowTerminalDir {
 		t.Fatal("the toggle did not turn following on")
 	}
-	tt.ClickAt(760, 200)
+	tt.ClickAt(pt(760, 200))
 
 	// A folder the panel can't open, as one on another host the shell
 	// went to with ssh.
@@ -340,8 +345,9 @@ func TestFilesFollowShellRead(t *testing.T) {
 		t.Fatalf("%d reads before any command, want %d", n, start)
 	}
 	a.openDir(s, home+"/c")
+	a.changed()
 	p.until(t, "the panel in c", func() bool { return f.cwd == home+"/c" && !f.loading })
-	tt.ClickAt(760, 200)
+	tt.ClickAt(pt(760, 200))
 	tt.Key(0, ui.KeyEnter) // ls, in the home folder
 	settle(p, 150*time.Millisecond)
 	if f.cwd != home+"/c" {

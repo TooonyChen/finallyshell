@@ -242,13 +242,25 @@ func openShortcutsPage(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 	t.Helper()
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if err := tt.Click(locales.OptionsShortcuts()); err != nil {
 		t.Fatal(err)
 	}
-	if a.optionsNav.Page != pageShortcuts {
-		t.Fatalf("page %q", a.optionsNav.Page)
+	if a.optionsNav.Page.Peek() != pageShortcuts {
+		t.Fatalf("page %q", a.optionsNav.Page.Peek())
 	}
 	return tt
+}
+
+// scrollShortcuts scrolls the page's table by dy.
+func scrollShortcuts(t *testing.T, tt *ui.Tester, dy float32) {
+	t.Helper()
+	r, ok := tt.Find(locales.ShortcutColAction())
+	if !ok {
+		t.Fatalf("no table; texts %q", tt.Texts())
+	}
+	tt.Wheel(pt(r.X+r.W/2, r.Y+r.H+60), 0, dy, true, 0)
+	tt.Frame()
 }
 
 // The Shortcuts page lists the actions, takes a new key in its dialog,
@@ -256,11 +268,20 @@ func openShortcutsPage(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 func TestShortcutsPage(t *testing.T) {
 	a, p := testApp(t)
 	tt := openShortcutsPage(t, a, p)
+	// The table makes the rows in view: down through them all, and back.
+	seen := map[string]bool{}
+	for range 20 {
+		for _, s := range tt.Texts() {
+			seen[s] = true
+		}
+		scrollShortcuts(t, tt, 100)
+	}
 	for _, act := range shortcutActions {
-		if !tt.HasText(act.title()) || !tt.HasText(a.shortcutLabel(act.id)) {
+		if !seen[act.title()] || !seen[a.shortcutLabel(act.id)] {
 			t.Errorf("no row %q %q; texts %q", act.title(), a.shortcutLabel(act.id), tt.Texts())
 		}
 	}
+	scrollShortcuts(t, tt, -10000)
 	if tt.HasText(locales.OptionAsAlt()) != optionAsAltShown {
 		t.Errorf("Option as Alt shows %v", !optionAsAltShown)
 	}
@@ -398,10 +419,10 @@ func TestReconnectKey(t *testing.T) {
 	s := newSession(h)
 	a.sessions, a.active = []*Session{s}, 0
 	s.status, s.err = statusClosed, errConnectionLost
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
-	tt.ClickAt(760, 260) // in the terminal area
+	tt.ClickAt(pt(760, 260)) // in the terminal area
 	tt.Key(0, ui.KeyEnter)
 	if s.status != statusConnecting {
 		t.Fatalf("Enter: status %v", s.status)

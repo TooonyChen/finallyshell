@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -213,11 +215,11 @@ func (a *App) saveEditor() {
 		for _, f := range append([]editorField{fieldAddr, fieldPort, fieldUser, fieldKeyPath, fieldTermType}, proxyFieldOrder...) {
 			if errs[f] != "" {
 				first = cmp.Or(first, f.page())
-				here = here || f.page() == ed.nav.Page
+				here = here || f.page() == ed.nav.Page.Peek()
 			}
 		}
 		if !here {
-			ed.nav.Page = first
+			ed.nav.Page.Set(first)
 		}
 		return
 	}
@@ -302,137 +304,175 @@ func (a *App) browseKey() {
 // termTypes are the terminal types the editor suggests.
 var termTypes = []string{"xterm-256color", "xterm", "xterm-color", "vt100", "vt220", "linux", "screen-256color", "tmux-256color", "ansi"}
 
+// editorForm is what the editor's pages make their fields with.
+type editorForm struct {
+	a    *App
+	ed   *connEditor
+	errs *ui.Memo[map[editorField]string] // none until OK was pressed
+}
+
+// input is a text field of p whose Enter is OK.
+func (f editorForm) input(p *string) *ui.TextInputElement {
+	return ui.TextInput(f.a.bound(p)).OnSubmit(f.a.on(f.a.saveEditor))
+}
+
+// err is what is wrong with a field, for its Error.
+func (f editorForm) err(field editorField) func() string {
+	return func() string { return f.errs.Get()[field] }
+}
+
 // editorView is the connection editor's window: the pages on the left,
 // OK and Cancel below. Enter is OK, but in the notes, where it breaks
 // the line, and Escape is Cancel.
-func (a *App) editorView(c *ui.Context) {
+func (a *App) editorView() {
 	ed := a.editor
 	if ed == nil {
 		return
 	}
-	// Enter where no field takes it, and Enter in a text input, which
-	// takes it as submitting.
-	submit := c.Shortcut(0, ui.KeyEnter)
-	input := func(e ui.Element) ui.Element {
-		submit = e.Submitted() || submit
-		return e
-	}
-	var errs map[editorField]string
-	if ed.checked {
-		errs = ed.problems()
-	}
+	save := a.on(func() {
+		if a.editor == ed {
+			a.saveEditor()
+		}
+	})
+	// Enter where no field takes it; it is the tunnels' dialog's while
+	// that shows.
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		if !ed.tunnels.dialog {
+			save()
+		}
+	})
+	f := editorForm{a: a, ed: ed, errs: ui.NewMemoFunc(a.live(func() map[editorField]string {
+		if !ed.checked {
+			return nil
+		}
+		return ed.problems()
+	}), maps.Equal)}
 	pages := []widgets.NavPage{
-		{ID: editorSSH, Title: locales.EditorPageSSH, View: func(c *ui.Context) { a.sshPage(c, ed, errs, input) }},
-		{ID: editorTerminal, Title: locales.EditorPageTerminal, View: func(c *ui.Context) { a.terminalPage(c, ed, errs, input) }},
-		{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
-		{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func(c *ui.Context) { a.tunnelsPage(c, ed) }},
+		{ID: editorSSH, Title: locales.EditorPageSSH, View: f.sshPage},
+		{ID: editorTerminal, Title: locales.EditorPageTerminal, View: f.terminalPage},
+		{ID: editorProxy, Title: locales.EditorPageProxy, View: f.proxyPage},
+		{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func() { a.tunnelsPage(ed) }},
 	}
-	ui.Column(c).Fill().Children(func() {
-		widgets.NavPages(c, &ed.nav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Gap(8).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
-			if ed.saveErr != nil {
-				ui.Text(c, ed.saveErr()).TextColor(theme.Danger).Grow(1).MinWidth(0)
-			} else {
-				ui.Spacer(c)
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.closeWindow(WindowEditor)
-			}
-			if ui.PrimaryButton(c, locales.Ok()).Clicked() {
-				submit = true
-			}
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		widgets.NavPages(&ed.nav, pages).Style(style.Grow(1), style.MinHeight(0))
+		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Text(a.live(func() string {
+				if ed.saveErr == nil {
+					return ""
+				}
+				return ed.saveErr()
+			})).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.closeWindow(WindowEditor) }))
+			ui.PrimaryButton(locales.Ok()).OnClick(save)
 		})
 	})
-	if submit && a.editor == ed {
-		a.saveEditor()
-	}
 }
 
 // sshPage is the editor's first page: the address, how to log in, and
-// options for the session. input marks a text input whose Enter is OK.
-func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+// options for the session.
+func (f editorForm) sshPage() {
+	a, ed := f.a, f.ed
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				f.input(&ed.name).Placeholder(locales.FieldNamePlaceholder())
 			})
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
-			}).Error(errs[fieldAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &ed.port).Width(90))
-			}).Error(errs[fieldPort])
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldHost(), func() {
+				f.input(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus()
+			}).Error(f.err(fieldAddr))
+			ui.Field(locales.FieldPort(), func() {
+				f.input(&ed.port).Style(style.Width(90))
+			}).Error(f.err(fieldPort))
+			ui.Field(locales.FieldNotes(), func() {
+				ui.TextArea(a.bound(&ed.notes)).Lines(2, 4)
 			})
 		})
-		ui.Fieldset(c, locales.SectionAuth(), func() {
-			ui.Field(c, locales.FieldAuth(), func() {
-				kinds := []config.AuthKind{config.AuthPassword, config.AuthKey, config.AuthAgent}
-				names := []string{locales.AuthPassword(), locales.AuthKey(), locales.AuthAgent()}
-				chosen := names[max(slices.Index(kinds, ed.auth), 0)]
-				if ui.Select(c, &chosen, names).Width(160).Changed() {
-					ed.auth = kinds[slices.Index(names, chosen)]
-				}
+		ui.Fieldset(locales.SectionAuth(), func() {
+			ui.Field(locales.FieldAuth(), func() {
+				a.pick([]config.AuthKind{config.AuthPassword, config.AuthKey, config.AuthAgent}, authName,
+					func() config.AuthKind { return ed.auth }, func(k config.AuthKind) { ed.auth = k }).Style(style.Width(160))
 			})
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &ed.user))
-			}).Error(errs[fieldUser])
-			switch ed.auth {
-			case config.AuthAgent:
-				a.agentField(c, ed)
-			case config.AuthKey:
-				a.keySelectField(c, ed)
-				if !ed.key.file() {
-					break
-				}
-				ui.Field(c, locales.FieldKeyFile(), func() {
-					ui.Row(c).Gap(8).Children(func() {
-						input(ui.TextInput(c, &ed.keyPath).Placeholder("~/.ssh/id_ed25519").Grow(1).MinWidth(0))
-						if ui.Button(c, locales.Browse()).Clicked() {
-							a.browseKey()
-						}
+			ui.Field(locales.FieldUser(), func() {
+				f.input(&ed.user)
+			}).Error(f.err(fieldUser))
+			ui.DynamicOn(a.live(func() config.AuthKind { return ed.auth }), func(auth config.AuthKind) {
+				switch auth {
+				case config.AuthAgent:
+					a.agentField(ed)
+				case config.AuthKey:
+					a.keySelectField(ed)
+					ui.Show(a.live(func() bool { return ed.key.file() }), func() {
+						ui.Field(locales.FieldKeyFile(), func() {
+							ui.Row().Style(style.Gap(8)).Children(func() {
+								f.input(&ed.keyPath).Placeholder("~/.ssh/id_ed25519").Style(style.Grow(1), style.MinWidth(0))
+								ui.Button(locales.Browse()).OnClick(a.browseKey)
+							})
+						}).Error(f.err(fieldKeyPath))
+						ui.Field(locales.FieldPassphrase(), func() {
+							f.input(&ed.passphrase).Password(true).Placeholder(locales.PassphrasePlaceholder())
+						})
+						a.rememberField(&ed.remember, true)
 					})
-				}).Error(errs[fieldKeyPath])
-				ui.Field(c, locales.FieldPassphrase(), func() {
-					input(ui.TextInput(c, &ed.passphrase).Password().Placeholder(locales.PassphrasePlaceholder()))
-				})
-			default:
-				ui.Field(c, locales.FieldPassword(), func() {
-					input(ui.TextInput(c, &ed.password).Password())
-				})
-			}
-			if ed.auth == config.AuthPassword || ed.auth == config.AuthKey && ed.key.file() {
-				a.rememberField(c, &ed.remember, ed.auth == config.AuthKey)
-			}
+				default:
+					ui.Field(locales.FieldPassword(), func() {
+						f.input(&ed.password).Password(true)
+					})
+					a.rememberField(&ed.remember, false)
+				}
+			})
 		})
-		ui.Fieldset(c, locales.SectionAdvanced(), func() {
-			a.loginCommandField(c, ed)
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
+		ui.Fieldset(locales.SectionAdvanced(), func() {
+			a.loginCommandField(ed)
+			ui.Field("", func() {
+				ui.Checkbox(a.bound(&ed.monitor), locales.MonitorChannel())
 			}).Description(locales.MonitorChannelHint())
-		}).Gap(6)
+		}).Style(style.Gap(6))
 	})
+}
+
+// authName is what the editor calls a way to log in.
+func authName(k config.AuthKind) string {
+	switch k {
+	case config.AuthKey:
+		return locales.AuthKey()
+	case config.AuthAgent:
+		return locales.AuthAgent()
+	}
+	return locales.AuthPassword()
 }
 
 // loginCommandField keeps a missing reference selected until the user
 // explicitly chooses another command or None.
-func (a *App) loginCommandField(c *ui.Context, ed *connEditor) {
-	store := a.quick()
-	ids, labels := loginCommandChoices(store, ed.loginCommandID)
-	ui.Field(c, locales.FieldLoginCommand(), func() {
-		selected := labels[slices.Index(ids, ed.loginCommandID)]
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			selectCommand := ui.Select(c, &selected, labels).Label(locales.FieldLoginCommand())
-			if len(store.Commands) == 0 {
-				selectCommand.Width(144)
-				ui.Text(c, locales.LoginCommandEmpty()).TextColor(c.Theme().TextMuted).FontSize(12).Grow(1).MinWidth(0)
-			} else {
-				selectCommand.FillWidth().Tooltip(locales.LoginCommandHint())
-			}
-			if selectCommand.Changed() {
-				ed.loginCommandID = ids[slices.Index(labels, selected)]
-			}
+func (a *App) loginCommandField(ed *connEditor) {
+	choices := func() (ids, labels []string) { return loginCommandChoices(a.quick(), ed.loginCommandID) }
+	selected := a.bind(func() string {
+		ids, labels := choices()
+		return labels[slices.Index(ids, ed.loginCommandID)]
+	}, func(label string) {
+		ids, labels := choices()
+		if i := slices.Index(labels, label); i >= 0 {
+			ed.loginCommandID = ids[i]
+		}
+	})
+	ui.Field(locales.FieldLoginCommand(), func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			none := a.live(func() bool { return len(a.quick().Commands) == 0 })
+			ui.Select(selected, a.live(func() []string { _, labels := choices(); return labels })).Label(locales.FieldLoginCommand()).
+				Tooltip(func() string {
+					if none() {
+						return ""
+					}
+					return locales.LoginCommandHint()
+				}).
+				Style(style.Dynamic(func() style.Attr {
+					if none() {
+						return style.Of(style.Width(144))
+					}
+					return style.Of(style.Width(style.Fill))
+				}))
+			ui.Show(none, func() {
+				ui.Text(locales.LoginCommandEmpty()).Style(style.TextColor(style.Palette.TextMuted), style.FontSize(12), style.Grow(1), style.MinWidth(0))
+			})
 		})
 	})
 }
@@ -466,38 +506,36 @@ func loginCommandChoices(store *config.QuickCommands, current string) (ids, labe
 
 // agentField is the SSH agent's line of the editor, for a host that logs
 // in with one: the address is the options', and Check lists its keys.
-func (a *App) agentField(c *ui.Context, ed *connEditor) {
-	ui.Field(c, locales.FieldAgent(), func() {
-		ui.Column(c).Gap(8).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.AgentUsesOptions())
-				if ui.Button(c, locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(ed.agentCheck.running).Clicked() {
+func (a *App) agentField(ed *connEditor) {
+	ui.Field(locales.FieldAgent(), func() {
+		ui.Column().Style(style.Gap(8)).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+				ui.Text(locales.AgentUsesOptions())
+				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(a.live(func() bool { return ed.agentCheck.running })).OnClick(a.on(func() {
 					a.checkAgent(&ed.agentCheck)
-				}
+				}))
 			})
-			agentCheckView(c, &ed.agentCheck)
+			a.agentCheckView(&ed.agentCheck)
 		})
 	}).Description(locales.AgentEditorNote())
 }
 
 // terminalPage is the editor's page of the terminal's options.
-func (a *App) terminalPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldTermType(), func() {
-			input(ui.Autocomplete(c, &ed.termType, termTypes).Placeholder(config.DefaultTermType).Width(240))
-		}).Error(errs[fieldTermType])
-		ui.Field(c, locales.FieldEncoding(), func() {
-			def := a.settings.TermEncodingName()
-			choiceSelect(c, locales.FieldEncoding(), &ed.encoding, encodingChoices, &def)
+func (f editorForm) terminalPage() {
+	a, ed := f.a, f.ed
+	ui.Form(func() {
+		ui.Field(locales.FieldTermType(), func() {
+			ui.Autocomplete(a.bound(&ed.termType), termTypes).OnSubmit(a.on(a.saveEditor)).Placeholder(config.DefaultTermType).Style(style.Width(240))
+		}).Error(f.err(fieldTermType))
+		ui.Field(locales.FieldEncoding(), func() {
+			a.choiceSelect(locales.FieldEncoding(), func() config.Encoding { return ed.encoding }, func(v config.Encoding) { ed.encoding = v }, encodingChoices, a.settings.TermEncodingName)
 		}).Description(locales.EncodingHint())
-		ui.Field(c, locales.FieldBackspace(), func() {
-			def := a.settings.TermBackspaceKey()
-			choiceSelect(c, locales.FieldBackspace(), &ed.backspace, backspaceChoices, &def)
+		ui.Field(locales.FieldBackspace(), func() {
+			a.choiceSelect(locales.FieldBackspace(), func() config.BackspaceKey { return ed.backspace }, func(v config.BackspaceKey) { ed.backspace = v }, backspaceChoices, a.settings.TermBackspaceKey)
 		})
-		ui.Field(c, locales.FieldDelete(), func() {
-			def := a.settings.TermDeleteKey()
-			choiceSelect(c, locales.FieldDelete(), &ed.delete, deleteChoices, &def)
+		ui.Field(locales.FieldDelete(), func() {
+			a.choiceSelect(locales.FieldDelete(), func() config.DeleteKey { return ed.delete }, func(v config.DeleteKey) { ed.delete = v }, deleteChoices, a.settings.TermDeleteKey)
 		})
 	})
-	widgets.Muted(c, locales.TerminalNextConnect()).FontSize(12)
+	widgets.Muted(locales.TerminalNextConnect()).Style(style.FontSize(12))
 }

@@ -215,27 +215,49 @@ func (a *App) syncSecretKeys() []string {
 	return keys
 }
 
-// syncTick runs automatic sync, from the main window's view: at start,
-// when the payload changed since the last sync, and every interval. It
-// asks for the frame of its next check.
-func (a *App) syncTick(c *ui.Context) {
+// syncTick runs automatic sync for as long as the first main window's
+// view, which calls it, shows: at start, when the payload changed since
+// the last sync, and every interval, checking every syncCheckEvery.
+func (a *App) syncTick() {
+	c := ui.Current()
+	var stop func()
+	var check func()
+	check = func() {
+		if stop != nil {
+			stop()
+			stop = nil
+		}
+		if wait := a.syncCheck(c.Now()); wait > 0 {
+			stop = c.After(wait, check)
+		}
+	}
+	// The sync being turned on, one ending or a change of the settings has
+	// the next check come sooner than none.
+	a.follow(check)
+	ui.OnCleanup(func() {
+		if stop != nil {
+			stop()
+		}
+	})
+}
+
+// syncCheck starts a sync if one is due at now, and tells how long until
+// the next check: 0 for none, until the state changes.
+func (a *App) syncCheck(now time.Time) time.Duration {
 	s, st := a.settings.Sync, &a.sync
 	if s.Provider == config.SyncOff || !s.Auto {
-		return
+		return 0
 	}
 	a.loadSyncSecrets()
 	if st.running || !st.loaded {
-		return
+		return 0
 	}
-	now := c.Now()
 	if wait := st.nextCheck.Sub(now); wait > 0 {
-		c.After(wait)
-		return
+		return wait
 	}
 	st.nextCheck = now.Add(syncCheckEvery)
-	c.After(syncCheckEvery)
 	if !a.syncReady() {
-		return
+		return syncCheckEvery
 	}
 	interval := time.Duration(s.IntervalOrDefault()) * time.Minute
 	due := st.lastTry.IsZero() || now.Sub(st.lastTry) >= interval
@@ -245,6 +267,7 @@ func (a *App) syncTick(c *ui.Context) {
 	if due {
 		a.startSync(false, now)
 	}
+	return syncCheckEvery
 }
 
 // startSync syncs now, the frame's time; with force, it replaces the

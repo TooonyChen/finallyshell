@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,15 +25,17 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					demoSession(a, "alpha", "10.0.0.1")
 					demoSession(a, "bravo", "10.0.0.2")
 					a.active, a.left.page = len(a.sessions)-1, page
-					text, label := "", "Other input"
+					text, label := ui.NewSignal(""), "Other input"
 					if lang == "zh-Hans" {
 						label = "其他输入框"
 					}
-					tt := ui.NewTester(func(c *ui.Context) {
-						useTheme(c)
-						ui.Row(c).Fill().AlignItems(ui.Stretch).Background(theme.Background).Children(func() {
-							ui.Column(c).Width(320).Shrink(0).Children(func() { a.sessionPanel(c) })
-							ui.Column(c).Grow(1).Padding(16).Children(func() { ui.TextInput(c, &text).Label(label) })
+					tt := newTester(t, func() {
+						useTheme()
+						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
+							ui.Column().Style(s.Width(320), s.NoShrink(true)).Children(func() { a.sessionPanel() })
+							ui.Column().Style(s.Grow(1), s.Padding(16)).Children(func() {
+								ui.TextInput(text).Label(label)
+							})
 						})
 					}, 640, 360)
 					p.tt = tt
@@ -46,11 +49,11 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					if !ok {
 						t.Fatalf("no sidebar row: %q", tt.Texts())
 					}
-					tt.ClickAt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+					tt.ClickAt(pt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2))
 					names := []string{"bravo"}
 					if page == leftConnections {
 						row, _ := tt.AccessByRole(role, "alpha")
-						tt.ClickAtWith(ui.Cmd, row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+						clickAtWith(tt, ui.Cmd, pt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2))
 						names = append(names, "alpha")
 					}
 					check := func() {
@@ -60,8 +63,13 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 							if !row.Selected {
 								t.Fatalf("focus transfer cleared the selection of %s", name)
 							}
-							if got := pixel(tt, int(row.Bounds.X+3), int(row.Bounds.Y+row.Bounds.H/2), 1); !sameColor(got, theme.Accent) {
-								t.Fatalf("selected row %s background %v, want accent %v", name, got, theme.Accent)
+							theme := lightTheme
+							if dark {
+								theme = darkTheme
+							}
+							want := theme.Resolve(s.Palette.Accent)
+							if got := pixel(tt, int(row.Bounds.X+3), int(row.Bounds.Y+row.Bounds.H/2), 1); !sameColor(got, want) {
+								t.Fatalf("selected row %s background %v, want accent %v", name, got, want)
 							}
 						}
 					}

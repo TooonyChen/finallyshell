@@ -28,13 +28,14 @@ func TestSSHReconnectHistory(t *testing.T) {
 	}
 	for attempt := range 2 {
 		srv.DropConnections()
+		a.changed()
 		p.until(t, "connection lost", func() bool { return s.status == statusClosed })
 		if attempt == 0 {
 			if err := tt.Click(locales.Reconnect()); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			tt.ClickAt(paneAt(t, a, tt, s, s.pane()))
+			tt.ClickAt(pt(paneAt(t, a, tt, s, s.pane())))
 			press(tt, a, scReconnect)
 		}
 		p.until(t, "reconnected", func() bool { return s.status != statusConnecting })
@@ -75,6 +76,7 @@ func TestSSHReconnectFailedHistory(t *testing.T) {
 			old := s.term()
 			old.Feed([]byte("before failed reconnect\r\n"))
 			srv.DropConnections()
+			a.changed()
 			p.until(t, "connection lost", func() bool { return s.status == statusClosed })
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
@@ -88,6 +90,7 @@ func TestSSHReconnectFailedHistory(t *testing.T) {
 			if s.term() != old {
 				t.Fatal("history disappeared while connecting")
 			}
+			a.changed()
 			p.until(t, "failed reconnect", func() bool { return s.status == statusFailed })
 			if s.term() != old || !strings.Contains(string(old.History()), "before failed reconnect") {
 				t.Fatal("failed reconnect destroyed previous output")
@@ -97,6 +100,7 @@ func TestSSHReconnectFailedHistory(t *testing.T) {
 			} else {
 				s.Host.Port = goodPort
 				a.reconnect(s)
+				a.changed()
 				p.until(t, "retry", func() bool { return s.status != statusConnecting })
 				if s.status != statusConnected || !strings.Contains(string(s.term().History()), "before failed reconnect") {
 					t.Fatalf("retry lost output: %v", s.err)
@@ -125,6 +129,7 @@ func TestSSHReconnectPaneHistories(t *testing.T) {
 	// Explicitly reconnect an active connection, so the last reader must
 	// finish before its output is exported.
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "reconnected panes", func() bool { return s.status != statusConnecting })
 	if s.status != statusConnected {
 		t.Fatalf("reconnect: %v", s.err)
@@ -274,8 +279,9 @@ func TestSSHDisconnectReconnectHistory(t *testing.T) {
 	a, p, s, tt, _ := paneHost(t, followHome(t), false)
 	old := s.term()
 	old.Feed([]byte("manually disconnected history\r\n"))
-	tt.RightClickAt(rowCenter(t, tt, s.label()))
-	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
+	a.changed()
+	tt.RightClickAt(pt(rowCenter(t, tt, s.label())))
+	if err := chooseItem(tt, locales.Disconnect()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -283,6 +289,7 @@ func TestSSHDisconnectReconnectHistory(t *testing.T) {
 		t.Fatal("Disconnect menu cleared the old output")
 	}
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "manual reconnect", func() bool { return s.status != statusConnecting })
 	if s.status != statusConnected || !strings.Contains(string(s.term().History()), "manually disconnected history") {
 		t.Fatalf("manual reconnect: %v", s.err)

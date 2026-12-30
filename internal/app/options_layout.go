@@ -6,6 +6,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -28,16 +29,12 @@ import (
 // layoutDrag is a block dragged on the Layout page.
 type layoutDrag struct{ b block }
 
-// layoutPageState is the Layout page's drag, as the last frame saw it:
-// the block dragged, and the place it is over ("" for none).
+// layoutPageState is the Layout page's drag: the block dragged, and the
+// place it is over ("" for none).
 type layoutPageState struct {
 	dragging bool
 	drag     block
 	over     config.Slot
-	// What this frame sees, which the next frame shows.
-	seenDragging bool
-	seenDrag     block
-	seenOver     config.Slot
 }
 
 // The thumbnail's largest width and height, in DIPs, which fit the page
@@ -54,56 +51,42 @@ const (
 // layoutMenuItem is the last entry of the context menus of the blocks
 // that move: it opens the Layout page.
 func (a *App) layoutMenuItem(m *ui.Menu) {
-	if m.Item(locales.LayoutMenuItem()).Chosen() {
-		a.openLayoutPage()
-	}
+	m.Item(locales.LayoutMenuItem()).OnClick(a.on(a.openLayoutPage))
 }
 
 // openLayoutPage opens the options window on the Layout page.
 func (a *App) openLayoutPage() {
-	a.optionsNav.Page = pageLayout
+	a.optionsNav.Page.Set(pageLayout)
 	a.openOptions()
 	a.redraw()
 }
 
 // layoutPage is the Layout page.
-func (a *App) layoutPage(c *ui.Context) {
-	st := &a.layoutUI
-	st.seenDragging, st.seenOver = false, ""
-	ui.Column(c).Gap(10).Children(func() {
-		a.layoutHintLine(c)
-		a.layoutThumbnail(c)
-		a.layoutSelects(c)
-		a.layoutPresetRow(c)
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Padding(4, 0, 0, 0).Children(func() {
-			widgets.Muted(c, locales.LayoutLocalNote()).FontSize(12).Grow(1).MinWidth(0)
-			if ui.Button(c, locales.LayoutRestoreDefaults()).Clicked() {
-				a.restoreDefaultLayout()
-			}
+func (a *App) layoutPage() {
+	ui.OnCleanup(func() { a.layoutUI = layoutPageState{} })
+	ui.Column().Style(style.Gap(10)).Children(func() {
+		a.layoutHintLine()
+		a.layoutThumbnail()
+		a.layoutSelects()
+		a.layoutPresetRow()
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Padding(4, 0, 0, 0)).Children(func() {
+			widgets.Muted(locales.LayoutLocalNote()).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
+			ui.Button(locales.LayoutRestoreDefaults()).OnClick(a.on(a.restoreDefaultLayout))
 		})
 	})
-	if !st.seenDragging {
-		st.seenOver = ""
-	}
-	if st.seenDragging != st.dragging || st.seenDrag != st.drag || st.seenOver != st.over {
-		st.dragging, st.drag, st.over = st.seenDragging, st.seenDrag, st.seenOver
-		c.Invalidate()
-	}
 }
 
 // layoutHintLine is the page's hint, or, while a block is dragged, what
 // dropping it where the pointer is does.
-func (a *App) layoutHintLine(c *ui.Context) {
+func (a *App) layoutHintLine() {
 	st := &a.layoutUI
-	ui.Row(c).Height(24).AlignItems(ui.Center).Children(func() {
-		if !st.dragging {
-			widgets.Muted(c, locales.LayoutHint())
-			return
-		}
-		text := layoutDropText(a.layout, st.drag, st.over)
-		ui.Row(c).Padding(3, 8).Radius(4).Background(theme.Accent).Children(func() {
-			ui.Text(c, text).TextColor(theme.AccentText).FontSize(12.5).SingleLine()
-		}).Role(ui.RoleStatus).Label(text)
+	ui.Row().Style(style.Height(24), style.Align(style.Center)).Children(func() {
+		ui.Show(a.live(func() bool { return st.dragging }), func() {
+			text := a.live(func() string { return layoutDropText(a.layout, st.drag, st.over) })
+			ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Background(style.Palette.Accent)).Children(func() {
+				ui.Text(text).Style(style.TextColor(style.Palette.AccentText), style.FontSize(12.5), style.SingleLine(true))
+			}).Role(ui.RoleStatus).Label(text)
+		}, func() { widgets.Muted(locales.LayoutHint()) })
 	})
 }
 
@@ -177,130 +160,146 @@ func (a *App) thumbGeometryFor(l arrangement, dragging bool) thumbGeometry {
 }
 
 // layoutThumbnail is the thumbnail of the main window: a bar on top, as
-// a window's title bar, then the columns and the terminal. The places
-// keep their keys whatever the frame shows, so that a block dragged
+// a window's title bar, then the columns and the terminal. The blocks
+// stay the elements they are as a drag starts, so that a block dragged
 // stays the source of its drag as the empty places appear.
-func (a *App) layoutThumbnail(c *ui.Context) {
+func (a *App) layoutThumbnail() {
 	st := &a.layoutUI
-	l := a.layout
-	g := a.thumbGeometryFor(l, st.dragging)
-	ui.Column(c).Width(g.w).Shrink(0).Border(1, theme.Border).Radius(6).Clip().Background(theme.Background).
+	g := ui.NewMemo(a.live(func() thumbGeometry { return a.thumbGeometryFor(a.layout, st.dragging) }))
+	size := func(of func(g thumbGeometry) float32) func() float32 {
+		return func() float32 { return of(g.Get()) }
+	}
+	ui.Column().Style(style.Width(size(func(g thumbGeometry) float32 { return g.w })), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6), style.Overflow(style.Clip), style.Background(style.Palette.Background)).
 		Role(ui.RoleGroup).Label(locales.OptionsLayout()).Children(func() {
-		ui.Row(c).Height(thumbBarHeight).Gap(3).PaddingX(6).AlignItems(ui.Center).Background(colors.sidebar).
-			BorderWidth(0, 0, 1, 0).BorderColor(theme.Border).Children(func() {
+		ui.Row().Style(style.Height(thumbBarHeight), style.Gap(3), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			for range 3 {
-				ui.Box(c).Size(5, 5).Radius(2.5).Background(theme.TextMuted.Alpha(0.5))
+				ui.Box().Style(style.Width(5), style.Height(5), style.Radius(2.5), style.Background(style.Palette.TextMuted.Alpha(0.5)))
 			}
 		})
-		ui.Row(c).Height(g.h).AlignItems(ui.Stretch).Children(func() {
-			if g.left > 0 {
-				ui.Column(c.Key("left")).Width(g.left).Shrink(0).Background(colors.sidebar).
-					BorderWidth(0, 1, 0, 0).BorderColor(theme.Border).Children(func() {
-					a.thumbColumn(c, l, slotLeftTop, slotLeftBottom, g.leftPct, g.h)
+		ui.Row().Style(style.Height(size(func(g thumbGeometry) float32 { return g.h })), style.Align(style.Stretch)).Children(func() {
+			ui.Show(func() bool { return g.Get().left > 0 }, func() {
+				ui.Column().Style(style.Width(size(func(g thumbGeometry) float32 { return g.left })), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+					a.thumbColumn(slotLeftTop, slotLeftBottom, size(func(g thumbGeometry) float32 { return g.h * g.leftPct / 100 }))
 				})
-			}
-			ui.Column(c.Key("center")).Grow(1).MinWidth(0).Children(func() {
-				under := l[blockPanel] == slotUnderTerminal || st.dragging
-				term := ui.Box(c.Key("terminal"))
-				if under {
-					term.Height(g.h * g.under / 100).Shrink(0)
-				} else {
-					term.Grow(1)
-				}
-				term.Children(func() { a.thumbTerminal(c) })
-				if under {
-					a.thumbCell(c, l, slotUnderTerminal, func(e ui.Element) { e.Grow(1).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border) })
-				}
 			})
-			if g.right > 0 {
-				ui.Column(c.Key("right")).Width(g.right).Shrink(0).Background(colors.sidebar).
-					BorderWidth(0, 0, 0, 1).BorderColor(theme.Border).Children(func() {
-					a.thumbColumn(c, l, slotRightTop, slotRightBottom, g.rightPct, g.h)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				under := a.live(func() bool { return a.layout[blockPanel] == slotUnderTerminal || st.dragging })
+				ui.Box().Style(style.Dynamic(func() style.Attr {
+					if under() {
+						g := g.Get()
+						return style.Of(style.Height(g.h*g.under/100), style.Shrink(0))
+					}
+					return style.Of(style.Grow(1))
+				})).Children(a.thumbTerminal)
+				ui.Show(under, func() {
+					a.thumbCell(slotUnderTerminal).Style(style.Grow(1), style.BorderWidth(1, 0, 0, 0), style.BorderColor(style.Palette.Border))
 				})
-			}
+			})
+			ui.Show(func() bool { return g.Get().right > 0 }, func() {
+				ui.Column().Style(style.Width(size(func(g thumbGeometry) float32 { return g.right })), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 0, 1)).Children(func() {
+					a.thumbColumn(slotRightTop, slotRightBottom, size(func(g thumbGeometry) float32 { return g.h * g.rightPct / 100 }))
+				})
+			})
 		})
 	})
 }
 
 // thumbColumn is a column of the thumbnail: the blocks of its places,
-// top over bottom at pct of h, or the one there is filling it; both
+// top, topH high, over bottom, or the one there is filling it; both
 // places while a block is dragged.
-func (a *App) thumbColumn(c *ui.Context, l arrangement, top, bottom config.Slot, pct, h float32) {
-	_, hasTop := l.at(top)
-	_, hasBottom := l.at(bottom)
-	both := (hasTop && hasBottom) || a.layoutUI.dragging
-	if both || hasTop {
-		a.thumbCell(c, l, top, func(e ui.Element) {
-			if both {
-				e.Height(h*pct/100).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border)
-			} else {
-				e.Grow(1)
+func (a *App) thumbColumn(top, bottom config.Slot, topH func() float32) {
+	has := func(s config.Slot) bool {
+		_, ok := a.layout.at(s)
+		return ok || a.layoutUI.dragging
+	}
+	hasTop, hasBottom := a.live(func() bool { return has(top) }), a.live(func() bool { return has(bottom) })
+	ui.Show(hasTop, func() {
+		a.thumbCell(top).Style(style.Dynamic(func() style.Attr {
+			if hasBottom() {
+				return style.Of(style.Height(topH()), style.Shrink(0), style.BorderWidth(0, 0, 1, 0), style.BorderColor(style.Palette.Border))
 			}
-		})
-	}
-	if both || hasBottom {
-		a.thumbCell(c, l, bottom, func(e ui.Element) { e.Grow(1) })
-	}
+			return style.Of(style.Grow(1))
+		}))
+	})
+	ui.Show(hasBottom, func() { a.thumbCell(bottom).Style(style.Grow(1)) })
 }
 
-// thumbCell is the place s of the thumbnail, sized by size: its block,
-// and while a block is dragged, the outline showing whether that block
-// may go there, which takes it.
-func (a *App) thumbCell(c *ui.Context, l arrangement, s config.Slot, size func(e ui.Element)) {
+// thumbCell is the place s of the thumbnail: its block, and while a block
+// is dragged, the outline showing whether that block may go there, which
+// takes it.
+func (a *App) thumbCell(s config.Slot) ui.Element {
 	st := &a.layoutUI
-	cell := ui.Column(c.Key(string(s))).MinHeight(0).Clip()
-	size(cell)
-	cell.Children(func() {
-		if b, ok := l.at(s); ok {
-			a.thumbBlock(c, b)
-		}
-		if !st.dragging {
-			return
-		}
-		d := st.drag
-		// The place the block left covers it fully: its copy follows
-		// the pointer.
-		inset := float32(2)
-		if l[d] == s {
-			inset = 0
-		}
-		over := ui.Column(c).Absolute().Top(inset).Left(inset).Right(inset).Bottom(inset).Radius(4).Center().
-			Role(ui.RoleGroup).Label(slotName(s))
-		if !allows(d, s) {
-			over.Background(dimColor())
-			return
-		}
-		if v, ok := ui.Drop[layoutDrag](over); ok {
-			a.placeBlock(v.b, s)
-		}
-		if v, ok := ui.DragOver[layoutDrag](over); ok && v.b == d {
-			st.seenOver = s
-		}
-		hovered := st.over == s
-		over.Border(2, theme.Accent).BorderStyle(ui.BorderDashed)
-		_, taken := l.at(s)
-		label := ""
-		switch {
-		case l[d] == s:
-			over.Background(theme.Background)
-			label = locales.LayoutOriginalPlace()
-		case !taken:
-			label = slotName(s)
-		}
-		if hovered {
-			over.BorderStyle(ui.BorderSolid).Background(theme.Accent.Alpha(0.22))
-		}
-		over.Children(func() {
-			if label != "" {
-				ui.Text(c, label).TextColor(theme.Accent).FontSize(12).SingleLine()
+	type held struct {
+		b  block
+		ok bool
+	}
+	return ui.Column().Style(style.MinHeight(0), style.Overflow(style.Clip)).Children(func() {
+		ui.DynamicOn(a.live(func() held { b, ok := a.layout.at(s); return held{b, ok} }), func(h held) {
+			if h.ok {
+				a.thumbBlock(h.b)
+			}
+		})
+		ui.DynamicOn(a.live(func() held { return held{st.drag, st.dragging} }), func(h held) {
+			if h.ok {
+				a.thumbOutline(s, h.b)
 			}
 		})
 	})
 }
 
+// thumbOutline covers the place s while the block d is dragged.
+func (a *App) thumbOutline(s config.Slot, d block) {
+	st := &a.layoutUI
+	l := a.layout
+	// The place the block left covers it fully: its copy follows the
+	// pointer.
+	inset := float32(2)
+	if l[d] == s {
+		inset = 0
+	}
+	over := ui.Column().Style(style.Position(style.Absolute), style.Top(inset), style.Left(inset), style.Right(inset), style.Bottom(inset), style.Radius(4), style.Align(style.Center), style.Justify(style.Center)).
+		Role(ui.RoleGroup).Label(slotName(s))
+	if !allows(d, s) {
+		over.Style(style.Background(dimColor()))
+		return
+	}
+	over.OnDragOver(func(v layoutDrag, on bool) {
+		if on && v.b == d {
+			st.over = s
+		} else if !on && st.over == s {
+			st.over = ""
+		}
+		a.changed()
+	}).OnDrop(func(v layoutDrag, _ ui.Point) {
+		a.placeBlock(v.b, s)
+		a.changed()
+	})
+	_, taken := l.at(s)
+	label := ""
+	bg := style.Color(style.Transparent)
+	switch {
+	case l[d] == s:
+		bg = style.Palette.Background
+		label = locales.LayoutOriginalPlace()
+	case !taken:
+		label = slotName(s)
+	}
+	over.Style(style.BorderWidth(2), style.BorderColor(style.Palette.Accent), style.Dynamic(a.live(func() style.Attr {
+		if st.over == s {
+			return style.Of(style.BorderStyle(style.Solid), style.Background(style.Palette.Accent.Alpha(0.22)))
+		}
+		return style.Of(style.BorderStyle(style.Dashed), style.Background(bg))
+	})))
+	if label != "" {
+		over.Children(func() {
+			ui.Text(label).Style(style.TextColor(style.Palette.Accent), style.FontSize(12), style.SingleLine(true))
+		})
+	}
+}
+
 // dimColor is what covers a place a dragged block may not take, and the
 // terminal.
-func dimColor() ui.Color { return ui.RGB(120, 120, 120).Alpha(0.45) }
+func dimColor() style.Color { return style.RGB(120, 120, 120).Alpha(0.45) }
 
 // The thumbnail's columns are at least thumbColumnMin wide, whatever the
 // window's proportions, so that a block's short name, after its padding
@@ -327,28 +326,30 @@ func blockShortName(b block) string {
 
 // thumbBlock is b drawn schematically, the source of its drag: a grip
 // and its name, and lines that suggest what it shows.
-func (a *App) thumbBlock(c *ui.Context, b block) {
+func (a *App) thumbBlock(b block) {
 	st := &a.layoutUI
 	bg := colors.sidebar
 	if b == blockPanel {
-		bg = theme.Background
+		bg = style.Palette.Background
 	}
-	el := ui.Column(c).Fill().MinHeight(0).Padding(5, thumbPadX).Gap(4).Background(bg).Clip().
-		Cursor(ui.CursorGrab).Drag(layoutDrag{b}).Role(ui.RoleGroup).Label(blockName(b)).Tooltip(blockName(b))
-	if el.Dragging() {
-		st.seenDragging, st.seenDrag = true, b
-		// Its copy follows the pointer lifted, as the place it left
-		// shows under the outline on top of it.
-		el.Rotate(-2).Shadow(0, 4, 14, 0, ui.RGB(0, 0, 0).Alpha(0.25)).Border(1, theme.Accent)
-	}
+	el := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Padding(5, thumbPadX), style.Gap(4), style.Background(bg), style.Overflow(style.Clip), style.Cursor(style.CursorGrab)).Drag(layoutDrag{b}).Role(ui.RoleGroup).Label(blockName(b)).Tooltip(blockName(b))
+	// Its copy follows the pointer lifted, as the place it left shows
+	// under the outline on top of it.
+	el.OnDragging(func(on bool) {
+		*st = layoutPageState{}
+		if on {
+			st.dragging, st.drag = true, b
+		}
+		a.changed()
+	}).DragLook(style.Rotate(-2), style.Shadow(style.BoxShadow{Y: 4, Blur: 14, Color: style.RGB(0, 0, 0).Alpha(0.25)}), style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
 	el.Children(func() {
-		ui.Row(c).Gap(thumbGripGap).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get("grip-vertical")).FontSize(thumbGripSize).Width(thumbGripSize).Shrink(0).TextColor(theme.TextMuted)
-			ui.Text(c, blockShortName(b)).FontSize(thumbNameSize).SingleLine()
+		ui.Row().Style(style.Gap(thumbGripGap), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get("grip-vertical")).Style(style.FontSize(thumbGripSize), style.Width(thumbGripSize), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+			ui.Text(blockShortName(b)).Style(style.FontSize(thumbNameSize), style.SingleLine(true))
 		})
-		bar := func(w float32, color ui.Color, h float32) {
-			ui.Row(c).FillWidth().Height(h).Radius(h / 2).Background(theme.TextMuted.Alpha(0.15)).Children(func() {
-				ui.Box(c).Width(w).Height(h).Radius(h / 2).Background(color)
+		bar := func(w float32, color style.Color, h float32) {
+			ui.Row().Style(style.Width(style.Fill), style.Height(h), style.Radius(h/2), style.Background(style.Palette.TextMuted.Alpha(0.15))).Children(func() {
+				ui.Box().Style(style.Width(w), style.Height(h), style.Radius(h/2), style.Background(color))
 			})
 		}
 		switch b {
@@ -356,23 +357,23 @@ func (a *App) thumbBlock(c *ui.Context, b block) {
 			bar(14, colors.cpu, 4)
 			bar(46, colors.mem, 4)
 			bar(6, colors.swap, 4)
-			ui.Box(c).FillWidth().Height(16).Radius(2).Background(colors.cpu.Alpha(0.35))
+			ui.Box().Style(style.Width(style.Fill), style.Height(16), style.Radius(2), style.Background(colors.cpu.Alpha(0.35)))
 		case blockSessions:
-			ui.Box(c).FillWidth().Height(8).Radius(2).Background(theme.Accent)
+			ui.Box().Style(style.Width(style.Fill), style.Height(8), style.Radius(2), style.Background(style.Palette.Accent))
 			for range 3 {
-				ui.Box(c).FillWidth().Height(6).Radius(2).Background(theme.TextMuted.Alpha(0.15))
+				ui.Box().Style(style.Width(style.Fill), style.Height(6), style.Radius(2), style.Background(style.Palette.TextMuted.Alpha(0.15)))
 			}
 		case blockPanel:
-			ui.Row(c).Gap(6).Clip().Children(func() {
+			ui.Row().Style(style.Gap(6), style.Overflow(style.Clip)).Children(func() {
 				for i, name := range panelTabNames {
-					t := ui.Text(c, name()).FontSize(10).SingleLine().Shrink(0).TextColor(theme.TextMuted)
+					t := ui.Text(name()).Style(style.FontSize(10), style.SingleLine(true), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 					if i == 0 {
-						t.TextColor(theme.Accent)
+						t.Style(style.TextColor(style.Palette.Accent))
 					}
 				}
 			})
 			for range 2 {
-				ui.Box(c).FillWidth().Height(5).Radius(2).Background(theme.TextMuted.Alpha(0.15))
+				ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(2), style.Background(style.Palette.TextMuted.Alpha(0.15)))
 			}
 		}
 	})
@@ -380,26 +381,26 @@ func (a *App) thumbBlock(c *ui.Context, b block) {
 
 // thumbTerminal is the terminal in the thumbnail: dark, with a lock and
 // "Fixed", taking no drag; dimmed while a block is dragged.
-func (a *App) thumbTerminal(c *ui.Context) {
-	ui.Column(c).Fill().Padding(5, 6).Gap(3).Background(ui.RGB(36, 36, 36)).Clip().
-		Role(ui.RoleGroup).Label(locales.LayoutTerminal() + ", " + locales.LayoutFixed()).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.LayoutTerminal()).FontSize(12).TextColor(ui.RGB(230, 230, 230)).SingleLine()
-			ui.Row(c).Gap(2).Padding(1, 4).Radius(3).Border(1, ui.RGB(110, 110, 110)).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, icons.Get("lock")).FontSize(10).TextColor(ui.RGB(170, 170, 170))
-				ui.Text(c, locales.LayoutFixed()).FontSize(10).TextColor(ui.RGB(170, 170, 170)).SingleLine()
+func (a *App) thumbTerminal() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(5, 6), style.Gap(3), style.Background(style.RGB(36, 36, 36)), style.Overflow(style.Clip)).
+		Role(ui.RoleGroup).Label(func() string { return locales.LayoutTerminal() + ", " + locales.LayoutFixed() }).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.LayoutTerminal()).Style(style.FontSize(12), style.TextColor(style.RGB(230, 230, 230)), style.SingleLine(true))
+			ui.Row().Style(style.Gap(2), style.Padding(1, 4), style.Radius(3), style.BorderWidth(1), style.BorderColor(style.RGB(110, 110, 110)), style.Align(style.Center)).Children(func() {
+				ui.Icon(icons.Get("lock")).Style(style.FontSize(10), style.TextColor(style.RGB(170, 170, 170)))
+				ui.Text(locales.LayoutFixed()).Style(style.FontSize(10), style.TextColor(style.RGB(170, 170, 170)), style.SingleLine(true))
 			})
 		})
 		for i, w := range []float32{0.55, 0.4, 0.3} {
-			color := ui.RGB(150, 150, 150).Alpha(0.5)
+			color := style.RGB(150, 150, 150).Alpha(0.5)
 			if i == 0 {
-				color = ui.RGB(110, 190, 120).Alpha(0.7)
+				color = style.RGB(110, 190, 120).Alpha(0.7)
 			}
-			ui.Box(c).Width(0).Height(5).Radius(2).Background(color).FillWidth().MaxWidth(w * 300)
+			ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(2), style.Background(color), style.MaxWidth(w*300))
 		}
-		if a.layoutUI.dragging {
-			ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(dimColor())
-		}
+		ui.Show(a.live(func() bool { return a.layoutUI.dragging }), func() {
+			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Background(dimColor()))
+		})
 	})
 }
 
@@ -413,32 +414,18 @@ const layoutPresetSize float32 = 12.5
 // layoutSelects are the selects of the blocks' places, each listing the
 // places its block may take; choosing a taken one moves the block there
 // as a drop does.
-func (a *App) layoutSelects(c *ui.Context) {
+func (a *App) layoutSelects() {
 	sel := func(b block, first bool) {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			label := ui.Text(c, blockName(b)).SingleLine()
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			label := ui.Text(blockName(b)).Style(style.SingleLine(true))
 			if first {
-				label.Width(layoutLabelWidth)
+				label.Style(style.Width(layoutLabelWidth))
 			}
-			slots := blockSlots[b]
-			names := make([]string, len(slots))
-			chosen := ""
-			for i, s := range slots {
-				names[i] = slotName(s)
-				if s == a.layout[b] {
-					chosen = names[i]
-				}
-			}
-			if ui.Select(c, &chosen, names).Width(170).Label(locales.LayoutPositionOf(blockName(b))).Changed() {
-				for i, n := range names {
-					if n == chosen {
-						a.placeBlock(b, slots[i])
-					}
-				}
-			}
+			a.pick(blockSlots[b], slotName, func() config.Slot { return a.layout[b] }, func(s config.Slot) { a.placeBlock(b, s) }).
+				Style(style.Width(170)).Label(locales.LayoutPositionOf(blockName(b)))
 		})
 	}
-	ui.Row(c).Gap(20).Wrap().Children(func() {
+	ui.Row().Style(style.Gap(20), style.Wrap(true)).Children(func() {
 		sel(blockMonitor, true)
 		sel(blockSessions, false)
 	})
@@ -446,26 +433,26 @@ func (a *App) layoutSelects(c *ui.Context) {
 }
 
 // layoutPresetRow is the presets, the one the window matches pressed.
-func (a *App) layoutPresetRow(c *ui.Context) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+func (a *App) layoutPresetRow() {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
 		// A little smaller than the selects, so that the four fit beside
 		// their label in the window at its default width.
-		ui.Text(c, locales.LayoutPresets()).SingleLine().Margin(0, 4, 0, 0)
+		ui.Text(locales.LayoutPresets()).Style(style.SingleLine(true), style.Margin(0, 4, 0, 0))
 		for _, p := range layoutPresets {
-			on := a.layout.shown() == p.l.shown()
-			b := ui.Toggle(c, &on, "").Padding(5, 9).Label(p.name())
-			if on {
-				b.Border(1, theme.Accent).Background(theme.Accent.Alpha(0.08))
-			}
-			b.Children(func() {
-				t := ui.Text(c, p.name()).FontSize(layoutPresetSize).SingleLine()
-				if on {
-					t.TextColor(theme.Accent)
+			on := a.bind(func() bool { return a.layout.shown() == p.l.shown() }, func(bool) { a.setLayout(p.l) })
+			ui.Toggle(on, "").Style(style.Padding(5, 9), style.Dynamic(func() style.Attr {
+				if on.Get() {
+					return style.Of(style.BorderWidth(1), style.BorderColor(style.Palette.Accent), style.Background(style.Palette.Accent.Alpha(0.08)))
 				}
+				return style.Of()
+			})).Label(p.name()).Children(func() {
+				ui.Text(p.name()).Style(style.FontSize(layoutPresetSize), style.SingleLine(true), style.TextColor(func() style.Color {
+					if on.Get() {
+						return style.Palette.Accent
+					}
+					return style.Palette.Text
+				}))
 			})
-			if b.Changed() {
-				a.setLayout(p.l)
-			}
 		}
 	})
 }

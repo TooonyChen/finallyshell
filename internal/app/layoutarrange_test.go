@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -32,6 +33,7 @@ var namedArrangements = []struct {
 // useArrangement puts a's window into l, as the Layout page does.
 func useArrangement(a *App, tt *ui.Tester, l arrangement) {
 	a.setLayout(l)
+	a.changed()
 	tt.Frame()
 }
 
@@ -43,7 +45,7 @@ func arrangeApp(t *testing.T, l arrangement) (*App, *fakePlatform, *ui.Tester) {
 	demoSession(a, "web-1", "45.56.78.90")
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := newTester(t, a.View, winW, winH)
 	p.tt = tt
 	tt.Frame()
 	useArrangement(a, tt, l)
@@ -74,12 +76,12 @@ func TestArrangementPanelAndCloseAll(t *testing.T) {
 				}
 			}
 			if _, ok := tt.Find(locales.ShowPanel()); !ok {
-				if _, ok := tt.Access(locales.ShowPanel()); !ok {
+				if _, ok := tt.AccessNamed(locales.ShowPanel()); !ok {
 					t.Errorf("no Show panel; texts %q", tt.Texts())
 				}
 			}
-			if r, ok := tt.Access(locales.ShowPanel()); ok {
-				tt.ClickAt(center(r.Bounds))
+			if r, ok := tt.AccessNamed(locales.ShowPanel()); ok {
+				tt.ClickAt(pt(center(r.Bounds)))
 			}
 			tt.Frame()
 			if a.bottomHidden {
@@ -121,6 +123,7 @@ func TestArrangementPanelAndCloseAll(t *testing.T) {
 			if row == nil || !a.windowOpen(panelKind(row)) {
 				t.Fatal("no panel window")
 			}
+			a.changed()
 			if _, ok := tt.Find(locales.TabTransfers()); ok {
 				t.Error("the panel still in the main window")
 			}
@@ -132,6 +135,7 @@ func TestArrangementPanelAndCloseAll(t *testing.T) {
 			}
 			a.closeSession(row)
 			_ = p
+			a.changed()
 			tt.Frame()
 			checkMainShows(t, a, tt, na.l)
 
@@ -147,7 +151,7 @@ func TestArrangementPanelAndCloseAll(t *testing.T) {
 			if side, _, ok := mainSide(t, a, tt, locales.ConnectionsPage()); !ok || side != column(na.l[blockSessions]) {
 				t.Errorf("connections page in column %d (shown %v)", side, ok)
 			}
-			if r, ok := tt.Access(locales.NewConnection()); !ok || a.layoutNow(winW, winH).leftW < r.Bounds.X && column(na.l[blockSessions]) == -1 {
+			if r, ok := tt.AccessNamed(locales.NewConnection()); !ok || a.layoutNow(winW, winH).leftW < r.Bounds.X && column(na.l[blockSessions]) == -1 {
 				t.Errorf("New connection %+v", r)
 			}
 			if err := tt.Click(locales.SessionsTitle(a.sessionCount())); err != nil {
@@ -160,11 +164,13 @@ func TestArrangementPanelAndCloseAll(t *testing.T) {
 
 			// Full screen shows the terminal alone, and the layout after.
 			a.setFullScreen(true)
+			a.changed()
 			tt.Frame()
 			if _, ok := tt.Find("IP 45.56.78.90"); ok {
 				t.Error("the monitor in full screen")
 			}
 			a.setFullScreen(false)
+			a.changed()
 			checkMainShows(t, a, tt, na.l)
 
 			// Close all, from the session list's blank area.
@@ -198,7 +204,7 @@ func TestArrangementDividers(t *testing.T) {
 			if na.l.inColumn(-1) {
 				ds = append(ds, divider{
 					name: "left column", by: 40, size: func() float32 { return a.sideWidth }, reset: defaultSideWidth,
-					find: func() (float32, float32) { return handleNear(t, tt, a.sideWidth-20, y, 0.5, 0, ui.CursorResizeEW) },
+					find: func() (float32, float32) { return handleNear(t, tt, a.sideWidth-20, y, 0.5, 0, s.CursorResizeEW) },
 					want: func(b float32) float32 { return b + 40 },
 				})
 			}
@@ -206,7 +212,7 @@ func TestArrangementDividers(t *testing.T) {
 				ds = append(ds, divider{
 					name: "right column", by: -40, size: func() float32 { return a.rightWidth }, reset: defaultRightWidth,
 					find: func() (float32, float32) {
-						return handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, ui.CursorResizeEW)
+						return handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, s.CursorResizeEW)
 					},
 					want: func(b float32) float32 { return b + 40 },
 				})
@@ -214,7 +220,7 @@ func TestArrangementDividers(t *testing.T) {
 			pctDivider := func(name string, pct *float32, reset float32, x func() float32) divider {
 				return divider{
 					name: name, by: 40, vert: true, size: func() float32 { return *pct }, reset: reset,
-					find: func() (float32, float32) { return handleNear(t, tt, x(), *pct/100*room-20, 0, 0.5, ui.CursorResizeNS) },
+					find: func() (float32, float32) { return handleNear(t, tt, x(), *pct/100*room-20, 0, 0.5, s.CursorResizeNS) },
 					want: func(b float32) float32 { return b + 40*100/room },
 				}
 			}
@@ -241,18 +247,19 @@ func TestArrangementDividers(t *testing.T) {
 			for _, d := range ds {
 				before := d.size()
 				x, yy := d.find()
-				tt.Press(x, yy)
+				a.changed()
+				tt.Press(pt(x, yy), 0)
 				for i := float32(1); i <= 4; i++ {
 					if d.vert {
-						tt.Move(x, yy+d.by*i/4)
+						tt.MoveTo(pt(x, yy+d.by*i/4))
 					} else {
-						tt.Move(x+d.by*i/4, yy)
+						tt.MoveTo(pt(x+d.by*i/4, yy))
 					}
 				}
 				if d.vert {
-					tt.Release(x, yy+d.by)
+					tt.Release(pt(x, yy+d.by))
 				} else {
-					tt.Release(x+d.by, yy)
+					tt.Release(pt(x+d.by, yy))
 				}
 				tt.Frame()
 				if got, want := d.size(), d.want(before); !near(got, want) {
@@ -260,8 +267,7 @@ func TestArrangementDividers(t *testing.T) {
 				}
 				checkMainShows(t, a, tt, na.l)
 				x, yy = d.find()
-				tt.ClickAt(x, yy)
-				tt.ClickAt(x, yy)
+				doubleClick(tt, pt(x, yy))
 				tt.Frame()
 				if got := d.size(); got != d.reset {
 					t.Errorf("%s: %v after a double click, want %v", d.name, got, d.reset)
@@ -315,7 +321,7 @@ func testAtLeastSize(t *testing.T, lang string) {
 	demoSession(a, "web-1", "45.56.78.90")
 	demoSession(a, "db-1", "10.0.0.12")
 	a.active = 0
-	tt := ui.NewTester(a.View, minWindowW, minWindowH)
+	tt := newTester(t, a.View, minWindowW, minWindowH)
 	tt.SetLocale(lang)
 	p.tt = tt
 	a.sideWidth, a.rightWidth = 400, 700 // wider than the window allows
@@ -323,6 +329,7 @@ func testAtLeastSize(t *testing.T, lang string) {
 		for _, hidden := range []bool{false, true} {
 			name := fmt.Sprintf("%v hidden %v", l, hidden)
 			a.layout, a.bottomHidden = l, hidden
+			a.changed()
 			tt.Frame()
 			m := a.layoutNow(minWindowW, minWindowH)
 			used := m.centerMin
@@ -346,6 +353,7 @@ func testAtLeastSize(t *testing.T, lang string) {
 				if b == blockPanel && hidden {
 					continue
 				}
+				a.changed()
 				r, ok := tt.Find(anchors[b])
 				if !ok || r.X < 0 || r.X+8 > minWindowW || r.Y < 0 || r.Y+r.H > minWindowH {
 					t.Errorf("%s: %q at %+v (shown %v)", name, anchors[b], r, ok)
@@ -369,12 +377,12 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 	narrow := func(t *testing.T, a *App, tt *ui.Tester) {
 		t.Helper()
 		const y = 300
-		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, ui.CursorResizeEW)
-		tt.Press(x, y)
+		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, s.CursorResizeEW)
+		tt.Press(pt(x, y), 0)
 		for i := float32(1); i <= 4; i++ {
-			tt.Move(x+2000*i/4, y)
+			tt.MoveTo(pt(x+2000*i/4, y))
 		}
-		tt.Release(x+2000, y)
+		tt.Release(pt(x+2000, y))
 		tt.Frame()
 		if a.rightWidth != columnMinWidth {
 			t.Fatalf("width %v after the drag, want %v", a.rightWidth, columnMinWidth)
@@ -389,10 +397,11 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 			t.Errorf("drawn %v, kept %v: narrower than the panel's %v", m.rightW, a.rightWidth, panelColumnMinWidth)
 		}
 		// As drawn: the column's divider is that far from the edge.
-		x, _ := handleNear(t, tt, winW-panelColumnMinWidth+20, 300, -0.5, 0, ui.CursorResizeEW)
+		x, _ := handleNear(t, tt, winW-panelColumnMinWidth+20, 300, -0.5, 0, s.CursorResizeEW)
 		if w := winW - x; w < panelColumnMinWidth-1 {
 			t.Errorf("the column is %v wide on screen", w)
 		}
+		a.changed()
 		tt.Advance(time.Second)
 		tt.Frame()
 		if w := config.LoadSettings().RightPanelWidth; w < panelColumnMinWidth {
@@ -402,6 +411,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 	hidden := func(t *testing.T, a *App, tt *ui.Tester) {
 		useArrangement(a, tt, shared)
 		a.setBottomPanelHidden(true)
+		a.changed()
 		tt.Frame()
 		narrow(t, a, tt)
 	}
@@ -411,17 +421,17 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 		back func(t *testing.T, a *App, tt *ui.Tester)
 	}{
 		{"shown by its button", hidden, func(t *testing.T, a *App, tt *ui.Tester) {
-			r, ok := tt.Access(locales.ShowPanel())
+			r, ok := tt.AccessNamed(locales.ShowPanel())
 			if !ok {
 				t.Fatal("no Show panel")
 			}
-			tt.ClickAt(center(r.Bounds))
+			tt.ClickAt(pt(center(r.Bounds)))
 		}},
 		{"shown from the menu", hidden, func(t *testing.T, a *App, tt *ui.Tester) {
 			if err := tt.RightClick(locales.TabTransfers()); err != nil {
 				t.Fatal(err)
 			}
-			if err := tt.ChooseMenuItem(locales.ShowPanel()); err != nil {
+			if err := chooseItem(tt, locales.ShowPanel()); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -444,6 +454,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 		{"its window closed", func(t *testing.T, a *App, tt *ui.Tester) {
 			useArrangement(a, tt, shared)
 			a.openPanelWindow(a.sessions[0], tabFiles)
+			a.changed()
 			tt.Frame()
 			narrow(t, a, tt)
 		}, func(t *testing.T, a *App, tt *ui.Tester) {
@@ -481,7 +492,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 		a.saveHosts = func(*config.Store) error { return nil }
 		demoSession(a, "web-1", "45.56.78.90")
 		a.active = 0
-		tt := ui.NewTester(a.View, winW, winH)
+		tt := newTester(t, a.View, winW, winH)
 		p.tt = tt
 		check(t, a, tt)
 	})

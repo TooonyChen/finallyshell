@@ -38,11 +38,13 @@ func TestRekeyAfterTrustingHostKey(t *testing.T) {
 	h := &config.Host{ID: "rekey", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	s := connectQuiet(t, a, p, h)
+	a.changed()
 	p.until(t, "SFTP", func() bool { return s.sftp != nil && !s.files.loading })
 
 	dst := t.TempDir()
 	a.download(s, []string{name}, dst)
 	job := a.transfers.jobs[len(a.transfers.jobs)-1]
+	a.changed()
 	p.until(t, "the download", func() bool { return job.finished() || s.hostKeyQ != nil })
 	if s.hostKeyQ != nil {
 		t.Fatalf("a rekey asked about the trusted key %s again, %d of %d bytes done", s.hostKeyQ.Fingerprint, job.done, size)

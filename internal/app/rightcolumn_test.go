@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -21,10 +22,10 @@ func moveRight(t *testing.T, tt *ui.Tester) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.MovePanelRight()) || slices.Contains(m, locales.MovePanelBottom()) {
+	if m := menuOf(tt); !slices.Contains(m, locales.MovePanelRight()) || slices.Contains(m, locales.MovePanelBottom()) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseItem(tt, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -35,6 +36,7 @@ func moveRight(t *testing.T, tt *ui.Tester) {
 func TestPanelOnRight(t *testing.T) {
 	a, p, tt, web, _ := panelApp(t)
 	cols0, rows0 := web.term().Size()
+	a.changed()
 	p.until(t, "the processes", func() bool { return a.current().procs.loaded })
 	moveRight(t, tt)
 	if !a.panelOnRight() || config.LoadSettings().BottomPanelSide != config.PanelRight {
@@ -54,6 +56,7 @@ func TestPanelOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "panel-right-processes-en.png")
 	a.bottomTab = tabFiles
+	a.changed()
 	tt.Frame()
 	tt.Frame()
 	saveShot(t, tt, "panel-right-files-en.png")
@@ -62,6 +65,7 @@ func TestPanelOnRight(t *testing.T) {
 	tt.Frame()
 	saveShot(t, tt, "panel-right-files-zh.png")
 	a.bottomTab = tabProcesses
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "panel-right-processes-zh.png")
 	p.SetLocale("en")
@@ -76,10 +80,10 @@ func TestPanelOnRight(t *testing.T) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.MovePanelBottom()) || slices.Contains(m, locales.MovePanelRight()) {
+	if m := menuOf(tt); !slices.Contains(m, locales.MovePanelBottom()) || slices.Contains(m, locales.MovePanelRight()) {
 		t.Fatalf("menu on the right %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
+	if err := chooseItem(tt, locales.MovePanelBottom()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -96,22 +100,23 @@ func TestPanelOnRight(t *testing.T) {
 func TestRightPanelWidth(t *testing.T) {
 	a, p, tt, _, _ := panelApp(t)
 	a.setPanelOnRight(true)
+	a.changed()
 	tt.Frame()
 	const y = 400
 	// handle is the middle of the divider's handle, found from inside the
 	// column.
 	handle := func() float32 {
-		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, ui.CursorResizeEW)
+		x, _ := handleNear(t, tt, winW-a.rightWidth+20, y, -0.5, 0, style.CursorResizeEW)
 		return x
 	}
 	drag := func(by float32) {
 		t.Helper()
 		x := handle()
-		tt.Press(x, y)
+		tt.Press(pt(x, y), 0)
 		for i := float32(1); i <= 4; i++ {
-			tt.Move(x+by*i/4, y)
+			tt.MoveTo(pt(x+by*i/4, y))
 		}
-		tt.Release(x+by, y)
+		tt.Release(pt(x+by, y))
 		tt.Frame()
 	}
 	drag(-100)
@@ -140,15 +145,14 @@ func TestRightPanelWidth(t *testing.T) {
 
 	// A double click puts the default back.
 	x := handle()
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	doubleClick(tt, pt(x, y))
 	tt.Frame()
 	if a.rightWidth != defaultRightWidth {
 		t.Errorf("width %v after a double click, want %v", a.rightWidth, defaultRightWidth)
 	}
 
 	// A wider window gives the room to the terminal.
-	tt.SetSize(1600, 820)
+	tt.Resize(1600, 820)
 	tt.Frame()
 	if r, ok := tt.Find(locales.TabFiles()); !ok || r.X < 1600-defaultRightWidth || r.X > 1600-defaultRightWidth+40 {
 		t.Errorf("Files tab at %+v in a wider window", r)
@@ -164,8 +168,11 @@ func TestRightPanelWidth(t *testing.T) {
 func TestPanelHiddenOnRight(t *testing.T) {
 	a, p, tt, web, _ := panelApp(t)
 	a.setPanelOnRight(true)
+	a.changed()
 	tt.Frame()
+	tt.Frame() // a terminal takes the size the frame before laid out
 	cols0, rows0 := web.term().Size()
+	a.changed()
 	if err := tt.Click(locales.HidePanel()); err != nil {
 		t.Fatal(err)
 	}
@@ -177,6 +184,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 		t.Errorf("the panel shows while hidden; texts %q", tt.Texts())
 	}
 	// The terminal takes the width, up to the strip.
+	tt.Frame()
 	if cols, rows := web.term().Size(); cols <= cols0 || rows != rows0 {
 		t.Errorf("terminal %dx%d hidden, %dx%d shown", cols, rows, cols0, rows0)
 	}
@@ -209,6 +217,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 
 	// Opening a tab, as the monitor's process list does, shows it.
 	a.bottomTab = tabFiles
+	a.changed()
 	if err := tt.Click("mysqld"); err != nil {
 		t.Fatal(err)
 	}
@@ -220,12 +229,13 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	// The strip's menu moves the hidden panel to the bottom, still
 	// collapsed.
 	a.setBottomPanelHidden(true)
+	a.changed()
 	tt.Frame()
 	if err := tt.RightClick(locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.MovePanelBottom()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if a.panelOnRight() || !a.bottomHidden {
@@ -240,6 +250,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	a.setBottomPanelHidden(false)
 	a.bottomTab = tabNetwork
 	a.setPanelMaximized(web, true)
+	a.changed()
 	tt.Frame()
 	if r, ok := tt.Find(locales.RestorePanel()); !ok || r.Y > 40 {
 		t.Errorf("the maximized panel's tab row at %+v, %v", r, ok)
@@ -252,6 +263,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	// Full screen shows the terminal alone.
 	a.active = 0
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	if tt.HasText(locales.TabFiles()) || tt.HasText(locales.ShowPanel()) {
 		t.Errorf("the panel in full screen; texts %q", tt.Texts())
@@ -266,6 +278,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 		a.rightWidth = width
 		a.setPanelOnRight(true)
 		a.openProcTab(s, s.procs.shown()[0]) // java
+		a.changed()
 		p.until(t, "the details", func() bool { return !s.procs.tabs[0].loading })
 		tt.Frame()
 		saveShot(t, tt, fmt.Sprintf("panel-right-proc-details-%v-en.png", width))
@@ -278,7 +291,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 				name: "list", vertical: true, size: &a.processes.listPct, def: defaultProcListPct,
 				at: func() (float32, float32) {
 					box, _ := tt.Find("7267-java")
-					return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+					return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 				},
 				saved:    func(s config.Settings) float32 { return s.ProcListPercent },
 				restored: func(b *App) float32 { return b.processes.listPct },
@@ -287,7 +300,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 				name: "fields", size: &a.processes.fieldsPct, def: defaultProcFieldsPct,
 				at: func() (float32, float32) {
 					box, _ := tt.Find(locales.ProcEnvironment())
-					return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, ui.CursorResizeEW)
+					return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, style.CursorResizeEW)
 				},
 				saved:    func(s config.Settings) float32 { return s.ProcFieldsPercent },
 				restored: func(b *App) float32 { return b.processes.fieldsPct },
@@ -298,6 +311,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 		b.rightWidth = width
 		b.setPanelOnRight(true)
 		b.openNetTab(ns, netGroup(t, ns, "0.0.0.0:80"))
+		b.changed()
 		nt.Frame()
 		nt.Frame()
 		saveShot(t, nt, fmt.Sprintf("panel-right-network-%v-en.png", width))
@@ -305,7 +319,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 			name: "list", vertical: true, size: &b.network.listPct, def: defaultNetListPct,
 			at: func() (float32, float32) {
 				box, _ := nt.Find("4 connections")
-				return handleNear(t, nt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+				return handleNear(t, nt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 			},
 			saved:    func(s config.Settings) float32 { return s.NetListPercent },
 			restored: func(b *App) float32 { return b.network.listPct },
@@ -321,6 +335,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	a, _, tt, _, _ := panelApp(t)
 	a.rightWidth = panelColumnMinWidth
 	a.setPanelOnRight(true)
+	a.changed()
 	tt.Frame()
 	hide, ok := tt.Find(locales.HidePanel())
 	if !ok {
@@ -333,16 +348,19 @@ func TestPanelTabsWheel(t *testing.T) {
 		if !ok {
 			t.Fatalf("no Commands tab; texts %q", tt.Texts())
 		}
+		// Find tells the whole tab, though the row cuts it at the buttons.
+		r.W = min(r.W, hide.X-r.X)
 		return r
 	}
 	// The label's width, all of it in view at the bottom.
 	full := func() float32 {
 		a.setPanelOnRight(false)
+		a.changed()
 		tt.Frame()
-		defer func() { a.setPanelOnRight(true); tt.Frame() }()
+		defer func() { a.setPanelOnRight(true); a.changed(); tt.Frame() }()
 		return last().W
 	}()
-	if r := last(); r.W >= full || a.panelTabsScroll.MaxX <= 0 {
+	if r := last(); r.W >= full || a.panelTabsScroll.MaxX() <= 0 {
 		t.Fatalf("Commands %+v in view at %v DIPs: nothing to scroll", r, a.rightWidth)
 	}
 	files, _ := tt.Find(locales.TabFiles())
@@ -351,7 +369,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	// Far enough for the last tab whatever the font: the row's two more
 	// buttons leave the tabs less room.
 	y := hide.Y + hide.H/2
-	tt.Wheel(files.X+files.W/2, y, 0, 360)
+	tt.Wheel(pt(files.X+files.W/2, y), 0, 360, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r := last(); !near(r.W, full) || r.X+r.W > hide.X {
@@ -362,7 +380,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	}
 	saveShot(t, tt, "panel-right-tabs-wheeled-en.png")
 
-	tt.Wheel(files.X+files.W/2, y, 0, -360)
+	tt.Wheel(pt(files.X+files.W/2, y), 0, -360, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {
@@ -370,7 +388,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	}
 
 	// Over the terminal, the wheel leaves the tabs alone.
-	tt.Wheel(termSpotX, termSpotY, 0, 120)
+	tt.Wheel(pt(termSpotX, termSpotY), 0, 120, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {

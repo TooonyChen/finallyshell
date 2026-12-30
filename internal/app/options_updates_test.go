@@ -29,7 +29,8 @@ func generalPageUpdates(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 	t.Helper()
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.SetSize(optionsWindow.Width, 1060)
+	a.changed()
+	tt.Resize(float32(optionsWindow.Width), 1060)
 	tt.Frame()
 	return tt
 }
@@ -68,6 +69,7 @@ func TestUpdatesRowEnabled(t *testing.T) {
 
 	// A check found a version: the platform redraws.
 	p.status.Available = "0.3.0"
+	a.Changed()
 	tt.Frame()
 	if !tt.HasText("Version 0.3.0 is available") {
 		t.Errorf("no available version; texts %q", tt.Texts())
@@ -87,6 +89,7 @@ func TestUpdatesRowEnabled(t *testing.T) {
 	}
 	saveShot(t, tt, "options-updates-available-zh.png")
 	p.status.Available = ""
+	a.Changed()
 	tt.Frame()
 	saveShot(t, tt, "options-updates-zh.png")
 }
@@ -112,6 +115,7 @@ func TestUpdatesRowDisabled(t *testing.T) {
 	}
 
 	p.status = UpdateStatus{Blocked: UpdatesDevelopment}
+	a.Changed()
 	tt.Frame()
 	if !tt.HasText(locales.UpdatesDevelopment()) || !tt.HasText(locales.UpdatesVersionDevelopment()) || tt.HasText(locales.UpdatesManaged()) {
 		t.Errorf("no development build; texts %q", tt.Texts())
@@ -127,6 +131,7 @@ func TestUpdatesRowDisabled(t *testing.T) {
 	}
 	saveShot(t, tt, "options-updates-dev-zh.png")
 	p.status = UpdateStatus{Version: "0.2.0", Blocked: UpdatesManaged}
+	a.Changed()
 	tt.Frame()
 	if !tt.HasText(locales.UpdatesManaged()) {
 		t.Errorf("no reason in Chinese; texts %q", tt.Texts())

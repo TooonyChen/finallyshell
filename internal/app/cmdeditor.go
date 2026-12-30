@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -44,17 +45,17 @@ type cmdEditor struct {
 	// share of the tab's height above it, where it is under them.
 	width, pct float32
 
-	// code is the text, nil until the editor first shows.
-	code *editor.State
+	// text is the text, nil until the editor first shows. Each window
+	// shows it in an editor of its own (cmdCode): MyGo draws an editor's
+	// state in one view.
+	text *editor.Buffer
 	// loadErr is why the file could not be read: then nothing is saved
 	// over it this run. saveErr is why the last save failed.
 	loadErr, saveErr error
-	// saved is the buffer's version the file holds; seen the version
-	// the last frame saw, which changed at changedAt.
-	saved, seen uint64
-	changedAt   time.Time
+	// saved is the buffer's version the file holds.
+	saved uint64
 
-	focus bool // give the text the keyboard in the next frame
+	focus bool // give the text the keyboard
 }
 
 const (
@@ -103,15 +104,28 @@ func (a *App) keepCmdEditorLayout() {
 	a.settings.CommandEditorPercent = b.pct
 }
 
-// cmdCode is the editor's text, read from its file the first time.
-func (a *App) cmdCode() *editor.State {
+// cmdText is the editor's text, read from its file the first time.
+func (a *App) cmdText() *editor.Buffer {
 	b := &a.quickUI.box
-	if b.code == nil {
+	if b.text == nil {
 		text, err := config.LoadCommandEditorText()
 		b.loadErr = err
-		buf := editor.NewBuffer(text)
-		b.code = &editor.State{
-			Buffer: buf,
+		b.text = editor.NewBuffer(text)
+		b.saved = b.text.Version()
+	}
+	return b.text
+}
+
+// cmdCode is the editor of the window being made, or whose event runs:
+// the main window's, or the session's panel window's.
+func (a *App) cmdCode() *editor.State {
+	kept := &a.mainWin.cmdCode
+	if a.drawing != nil {
+		kept = &a.drawing.cmdCode
+	}
+	if *kept == nil {
+		*kept = &editor.State{
+			Buffer: a.cmdText(),
 			Font:   codeFont,
 			// Plain text: what is typed is what is sent.
 			NoAutoClose: true,
@@ -120,185 +134,217 @@ func (a *App) cmdCode() *editor.State {
 			// Cmd+Enter is Send's, not the editor's new line below.
 			Bindings: []editor.Binding{{Mods: cmdSendKey.Mods, Key: cmdSendKey.Key, Command: editor.NoCommand}},
 		}
-		b.saved, b.seen = buf.Version(), buf.Version()
 	}
-	return b.code
+	return *kept
 }
 
-// saveCmdTextAtRest saves the editor's text once typing has stopped,
-// asking for the frame that does while it waits.
-func (a *App) saveCmdTextAtRest(c *ui.Context) {
-	b := &a.quickUI.box
-	if b.code == nil {
-		return
-	}
-	v := b.code.Buffer.Version()
-	if v == b.saved {
-		return
-	}
-	if v != b.seen {
-		b.seen, b.changedAt = v, c.Now()
-	}
-	if wait := cmdTextSaveDelay - c.Now().Sub(b.changedAt); wait > 0 {
-		c.After(wait)
-		return
-	}
-	a.saveCmdText()
+// saveCmdTextAtRest saves the text of code once typing has stopped, or as
+// the editor made here goes.
+func (a *App) saveCmdTextAtRest(code *editor.State) {
+	c, b := ui.Current(), &a.quickUI.box
+	stop := func() {}
+	ui.Watch(code.Version, func(v, _ uint64) {
+		stop()
+		if v != b.saved {
+			stop = c.After(cmdTextSaveDelay, a.on(a.saveCmdText))
+		}
+	})
+	ui.OnCleanup(func() {
+		stop()
+		a.saveCmdText()
+	})
 }
 
 // saveCmdText writes the editor's text to its file, if it changed. A
 // failed save is not tried again until the text changes.
 func (a *App) saveCmdText() {
 	b := &a.quickUI.box
-	if b.code == nil || b.loadErr != nil {
+	if b.text == nil || b.loadErr != nil {
 		return
 	}
-	v := b.code.Buffer.Version()
+	v := b.text.Version()
 	if v == b.saved {
 		return
 	}
 	b.saved = v
-	b.saveErr = config.SaveCommandEditorText(b.code.Buffer.String())
+	b.saveErr = config.SaveCommandEditorText(b.text.String())
 }
 
 // cmdEditorToggle is the toolbar's button that shows and hides the
 // editor, pressed while it shows.
-func (a *App) cmdEditorToggle(c *ui.Context) {
+func (a *App) cmdEditorToggle() {
 	b := &a.quickUI.box
-	t := ui.Toggle(c, &b.shown, "").Label(locales.CmdEditor()).Shrink(0)
-	if b.shown {
-		t.TextColor(theme.Accent).Border(1, theme.Accent).Background(theme.Selection)
-	}
-	t.Children(func() {
-		ui.Icon(c, icons.Get("square-terminal")).FontSize(13)
-		ui.Text(c, locales.CmdEditor()).SingleLine()
-	})
-	if t.Changed() {
-		b.focus = b.shown
+	ui.Toggle(a.bind(func() bool { return b.shown }, func(on bool) {
+		b.shown, b.focus = on, on
 		a.saveLayout()
-	}
+	}), "").Label(locales.CmdEditor()).Style(style.NoShrink(true), style.Dynamic(a.live(func() style.Attr {
+		if b.shown {
+			return style.Of(style.TextColor(style.Palette.Accent), style.BorderWidth(1), style.BorderColor(style.Palette.Accent), style.Background(style.Palette.Selection))
+		}
+		return style.Of()
+	}))).Children(func() {
+		ui.Icon(icons.Get("square-terminal")).Style(style.FontSize(13))
+		ui.Text(locales.CmdEditor()).Style(style.SingleLine(true))
+	})
 }
+
+// cmdEditorPlace is where the command editor shows.
+type cmdEditorPlace int
+
+const (
+	cmdEditorHidden cmdEditorPlace = iota
+	cmdEditorSide                  // beside the buttons
+	cmdEditorUnder                 // under the groups and the buttons
+)
 
 // withCmdEditor lays out the Commands tab, tab, with the editor when it
 // shows: commands are the groups and buttons, which it calls with the
 // buttons, the toolbar over them, to put beside the groups.
-func (a *App) withCmdEditor(c *ui.Context, tab ui.Element, s *Session, live bool, commands func(buttons func()), buttons func()) {
+func (a *App) withCmdEditor(tab ui.Element, s *Session, live func() bool, commands func(buttons func()), buttons func()) {
 	b := &a.quickUI.box
-	if !b.shown {
-		commands(buttons)
-		return
-	}
-	pane := func() { a.cmdEditorPane(c, s, live) }
-	// The tab's width is the last frame's: the first frame, of no width,
-	// has it beside.
-	if w := tab.Bounds().W; w > 0 && w < cmdEditorBeside {
-		top := func() {
-			ui.Column(c).Fill().Children(func() { commands(buttons) })
+	pane := func() { a.cmdEditorPane(s, live) }
+	ui.DynamicOn(a.live(func() cmdEditorPlace {
+		if !b.shown {
+			return cmdEditorHidden
 		}
-		split := ui.SplitVerticalPercent(c, &b.pct, top, pane).SplitReset(defaultCmdEditorPct).Grow(1).MinHeight(0).FillWidth()
-		a.splitMoved(c, split, &b.pct, cmdEditorStackLimits)
-		return
-	}
-	commands(func() {
-		a.endSplit(c, &b.width, defaultCmdEditorWidth, cmdEditorLimits, buttons, pane).Grow(1).MinWidth(0)
+		if w := tab.Size().Get().Width; w > 0 && w < cmdEditorBeside {
+			return cmdEditorUnder
+		}
+		return cmdEditorSide
+	}), func(place cmdEditorPlace) {
+		switch place {
+		case cmdEditorHidden:
+			commands(buttons)
+		case cmdEditorUnder:
+			a.split(splitDivider{
+				shown:  func() float32 { return b.pct },
+				set:    func(v float32) { b.pct = v },
+				reset:  defaultCmdEditorPct,
+				limits: func() splitLimits { return cmdEditorStackLimits },
+			}, func() {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { commands(buttons) })
+			}, pane).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
+		default:
+			commands(func() {
+				a.split(splitDivider{
+					shown:  func() float32 { return b.width },
+					set:    func(v float32) { b.width = v },
+					reset:  defaultCmdEditorWidth,
+					limits: func() splitLimits { return cmdEditorLimits.swapped() },
+					end:    true,
+				}, buttons, pane).Style(style.Grow(1), style.MinWidth(0))
+			})
+		}
 	})
 }
 
 // cmdEditorPane is the editor: its header, the text, and the row that
 // sends it.
-func (a *App) cmdEditorPane(c *ui.Context, s *Session, live bool) {
+func (a *App) cmdEditorPane(s *Session, live func() bool) {
 	b := &a.quickUI.box
 	code := a.cmdCode()
-	code.Theme = codeTheme()
-	code.Label = locales.CmdEditor()
-	code.Placeholder = locales.CmdEditorPlaceholder()
+	a.saveCmdTextAtRest(code)
+	ui.Watch(func() [2]string { return [2]string{locales.CmdEditor(), locales.CmdEditorPlaceholder()} }, func(v, _ [2]string) {
+		code.Label, code.Placeholder = v[0], v[1]
+		code.Refresh()
+	})
+	ui.Watch(codeTheme, func(t, _ *editor.Theme) {
+		code.Theme = t
+		code.Refresh()
+	})
 	buf := code.Buffer
-	ui.Column(c.Key("command-editor")).Fill().Background(theme.Background).Children(func() {
-		ui.Row(c).Padding(6, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Text(c, locales.CmdEditor()).Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-			ui.Spacer(c)
-			if ui.Button(c, locales.CmdEditorSaveAs()).Shrink(0).Disabled(buf.Len() == 0).Clicked() {
-				a.cmdSaveAsCommand()
-			}
-			if ui.Button(c, locales.CmdEditorClear()).Shrink(0).Disabled(buf.Len() == 0).Clicked() {
+	empty := func() bool { code.Version(); return buf.Len() == 0 }
+	send := a.on(func() {
+		if _, live := a.quickSession(); live {
+			a.sendCmdEditor(s)
+		}
+	})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
+		ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(locales.CmdEditor()).Style(style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+			ui.Spacer()
+			ui.Button(locales.CmdEditorSaveAs()).Style(style.NoShrink(true)).Disabled(empty).OnClick(a.on(a.cmdSaveAsCommand))
+			ui.Button(locales.CmdEditorClear()).Style(style.NoShrink(true)).Disabled(empty).OnClick(a.on(func() {
 				buf.Set("") // undone with Cmd+Z
 				b.focus = true
+			}))
+		})
+		a.cmdEditorBanner()
+		text := editor.View(code).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).OnKey(func(k ui.KeyEvent) bool {
+			switch {
+			case k.Mods == cmdSendKey.Mods && k.Key == cmdSendKey.Key:
+				send()
+			case k.Mods == 0 && k.Key == ui.KeyEscape:
+				a.cmdKeysToTerminal()
+				a.changed()
+			default:
+				return false
+			}
+			return true
+		})
+		a.follow(func() {
+			if b.focus {
+				b.focus = false
+				text.Focus()
 			}
 		})
-		a.cmdEditorBanner(c)
-		text := editor.View(c.Key("text"), code).Grow(1).MinHeight(0).FillWidth()
-		if b.focus {
-			b.focus = false
-			text.Focus()
-		}
-		send := text.Shortcut(cmdSendKey.Mods, cmdSendKey.Key)
-		if text.Shortcut(0, ui.KeyEscape) {
-			a.cmdKeysToTerminal()
-		}
 		// Narrow, Send to and Send wrap to a row of their own, at its end.
-		ui.Row(c).Padding(6, 8).Gap(8).Wrap().AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Children(func() {
-			a.cmdEditorOptions(c)
-			ui.Row(c).Grow(1).Gap(8).Wrap().Justify(ui.End).AlignItems(ui.Center).Children(func() {
-				a.quickTarget(c, "editor")
-				if a.cmdSendButton(c, live && buf.Len() > 0) {
-					send = true
-				}
+		ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			a.cmdEditorOptions()
+			ui.Row().Style(style.Grow(1), style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Align(style.Center)).Children(func() {
+				a.quickTarget("editor")
+				a.cmdSendButton(func() bool { return live() && !empty() }, send)
 			})
 		})
-		if send && live {
-			a.sendCmdEditor(c, s)
-		}
 	})
 }
 
 // cmdEditorBanner says why the text could not be read or saved.
-func (a *App) cmdEditorBanner(c *ui.Context) {
+func (a *App) cmdEditorBanner() {
 	b := &a.quickUI.box
-	var msg string
-	switch {
-	case b.loadErr != nil:
-		msg = locales.CmdEditorLoadFailed(b.loadErr.Error())
-	case b.saveErr != nil:
-		msg = locales.ErrSaveFailed(b.saveErr.Error())
-	default:
-		return
-	}
-	ui.Row(c).Gap(8).Padding(4, 8).AlignItems(ui.Center).Background(colors.warningBanner).Children(func() {
-		ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).Shrink(0)
-		ui.Text(c, msg).Grow(1).MinWidth(0)
-	})
+	a.noteBanner(func() string {
+		switch {
+		case b.loadErr != nil:
+			return locales.CmdEditorLoadFailed(b.loadErr.Error())
+		case b.saveErr != nil:
+			return locales.ErrSaveFailed(b.saveErr.Error())
+		}
+		return ""
+	}, func() bool { return false }, func() {})
 }
 
 // cmdEditorOptions is the Options menu: Enter after each line, and
 // emptying the editor of what it sent, both saved.
-func (a *App) cmdEditorOptions(c *ui.Context) {
-	ui.MenuButton(c, locales.CmdEditorOptions(), func(m *ui.Menu) {
+func (a *App) cmdEditorOptions() {
+	ui.MenuButton(locales.CmdEditorOptions(), func(m *ui.Menu) {
 		st := &a.settings
-		if m.Item(locales.QuickEnter()).Checked(!st.CommandEditorNoEnter).Chosen() {
+		m.Item(locales.QuickEnter()).Checked(!st.CommandEditorNoEnter).OnClick(a.on(func() {
 			st.CommandEditorNoEnter = !st.CommandEditorNoEnter
 			a.saveSettings(*st)
-		}
-		if m.Item(locales.CmdEditorClearAfter()).Checked(st.CommandEditorClear).Chosen() {
+		}))
+		m.Item(locales.CmdEditorClearAfter()).Checked(st.CommandEditorClear).OnClick(a.on(func() {
 			st.CommandEditorClear = !st.CommandEditorClear
 			a.saveSettings(*st)
-		}
-	}).Label(locales.CmdEditorOptionsLabel()).Shrink(0)
+		}))
+	}).Label(locales.CmdEditorOptionsLabel()).Style(style.NoShrink(true))
 }
 
 // cmdSendButton is Send, Send selection while text is selected, with
-// its key; it reports a click.
-func (a *App) cmdSendButton(c *ui.Context, enabled bool) bool {
-	label := locales.QuickSend()
-	if cmdSelected(a.quickUI.box.code) {
-		label = locales.CmdEditorSendSelection()
+// its key.
+func (a *App) cmdSendButton(enabled func() bool, send func()) {
+	code := a.cmdCode()
+	label := func() string {
+		if cmdSelected(code) {
+			return locales.CmdEditorSendSelection()
+		}
+		return locales.QuickSend()
 	}
 	key := cmdSendKey.label(runtime.GOOS, false)
-	btn := ui.PrimaryButton(c, "").Label(label).Tooltip(locales.CmdEditorSendTip(key)).Disabled(!enabled).Shrink(0).Gap(6)
-	btn.Children(func() {
-		ui.Text(c, label).SingleLine()
-		ui.Text(c, key).FontSize(11).Opacity(0.75).SingleLine()
+	ui.PrimaryButton("").Label(label).Tooltip(locales.CmdEditorSendTip(key)).Disabled(func() bool { return !enabled() }).Style(style.NoShrink(true), style.Gap(6)).
+		OnClick(send).Children(func() {
+		ui.Text(label).Style(style.SingleLine(true))
+		ui.Text(key).Style(style.FontSize(11), style.Opacity(0.75), style.SingleLine(true))
 	})
-	return btn.Clicked()
 }
 
 // cmdSelected tells whether text is selected in st.
@@ -374,8 +420,8 @@ func cmdClearLines(snap editor.Snapshot, runs []cmdLines) []editor.Edit {
 // unless it was edited since; Cmd+Z brings them back.
 // The text keeps the keyboard, for the next lines; with Enter off, the
 // terminal of s's row takes it, to press Enter there.
-func (a *App) sendCmdEditor(c *ui.Context, s *Session) {
-	st := a.quickUI.box.code
+func (a *App) sendCmdEditor(s *Session) {
+	st := a.cmdCode()
 	buf := st.Buffer
 	snap := buf.Snapshot()
 	runs := cmdSelectedLines(snap, st.Selections())
@@ -404,7 +450,7 @@ func (a *App) sendCmdEditor(c *ui.Context, s *Session) {
 			a.cmdKeysToTerminal()
 		}
 	})
-	c.Invalidate()
+	a.changed()
 }
 
 // cmdKeysToTerminal gives the keyboard to the terminal of the session
@@ -423,7 +469,7 @@ func (a *App) cmdSaveAsCommand() {
 		a.plat.FocusWindow(WindowQuickCommand) // the one open, as New command
 		return
 	}
-	st := a.quickUI.box.code
+	st := a.cmdCode()
 	snap := st.Buffer.Snapshot()
 	text := cmdSendText(snap, cmdSelectedLines(snap, st.Selections()))
 	a.newQuickCommand()

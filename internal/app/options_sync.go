@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -27,136 +28,123 @@ var syncIntervals = []int{5, 15, 30, 60}
 
 // syncPage is Options › Sync: where to sync, its credentials, the sync
 // password, what to include, when to sync, and syncing now.
-func (a *App) syncPage(c *ui.Context) {
-	s := a.settings.Sync
-	ui.Column(c).Gap(8).Children(func() {
-		widgets.Muted(c, locales.SyncIntro()).FontSize(12)
+func (a *App) syncPage() {
+	c := ui.Current()
+	s := &a.settings.Sync
+	provider := a.live(func() config.SyncProvider { return s.Provider })
+	ui.Column().Style(style.Gap(8)).Children(func() {
+		widgets.Muted(locales.SyncIntro()).Style(style.FontSize(12))
 	})
-	if s.Provider != config.SyncOff {
-		a.loadSyncSecrets()
-		if !a.sync.stateLoaded {
-			a.sync.state, a.sync.stateLoaded = config.LoadSyncState(), true
-		}
-	}
-	ui.Form(c, func() {
-		ui.Field(c, locales.SyncService(), func() {
-			p := s.Provider
-			if choiceSelect(c, locales.SyncService(), &p, syncProviders, nil) {
-				a.changeSettings(func() { a.settings.Sync.Provider = p })
-				a.sync.err, a.sync.done, a.sync.confirmReplace = nil, nil, false
-			}
-		})
+	a.follow(func() {
 		if s.Provider == config.SyncOff {
 			return
 		}
-		switch s.Provider {
-		case config.SyncGist:
-			a.syncCredentialField(c, locales.SyncGistToken(), locales.SyncGistTokenHint())
-			ui.Field(c, "", func() { ui.Link(c, locales.SyncGistNewToken(), gistTokenURL) })
-			a.syncTextField(c, locales.SyncGistID(), locales.SyncGistIDPlaceholder(), s.GistID,
-				func(v string) { a.settings.Sync.GistID = v }).Description(locales.SyncGistIDHint())
-		case config.SyncWebDAV:
-			a.syncTextField(c, locales.SyncWebDAVURL(), "https://dav.jianguoyun.com/dav/finallyshell/", s.WebDAVURL,
-				func(v string) { a.settings.Sync.WebDAVURL = v })
-			a.syncTextField(c, locales.SyncUser(), "", s.WebDAVUser, func(v string) { a.settings.Sync.WebDAVUser = v })
-			a.syncCredentialField(c, locales.SyncWebDAVPassword(), locales.SyncWebDAVPasswordHint())
-		case config.SyncS3:
-			a.syncTextField(c, locales.SyncS3Endpoint(), "https://<account>.r2.cloudflarestorage.com", s.S3Endpoint,
-				func(v string) { a.settings.Sync.S3Endpoint = v }).Description(locales.SyncS3EndpointHint())
-			a.syncTextField(c, locales.SyncS3Region(), "us-east-1", s.S3Region, func(v string) { a.settings.Sync.S3Region = v })
-			a.syncTextField(c, locales.SyncS3Bucket(), "", s.S3Bucket, func(v string) { a.settings.Sync.S3Bucket = v })
-			a.syncTextField(c, locales.SyncS3Key(), cloudsync.FileName, s.S3Key, func(v string) { a.settings.Sync.S3Key = v })
-			a.syncTextField(c, locales.SyncS3AccessKey(), "", s.S3AccessKeyID, func(v string) { a.settings.Sync.S3AccessKeyID = v })
-			a.syncCredentialField(c, locales.SyncS3SecretKey(), "")
+		a.loadSyncSecrets()
+		if !a.sync.stateLoaded {
+			a.sync.state, a.sync.stateLoaded = config.LoadSyncState(), true
+			a.changed()
 		}
-		ui.Field(c, locales.SyncPassword(), func() {
-			pw := a.sync.password
-			if ui.TextInput(c, &pw).Password().Width(260).Label(locales.SyncPassword()).Changed() {
-				a.setSyncPassword(pw)
-			}
-		}).Description(locales.SyncPasswordHint())
 	})
-
-	if s.Provider == config.SyncOff {
-		return
-	}
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		withPw := s.Passwords
-		if ui.Checkbox(c, &withPw, locales.SyncIncludePasswords()).Changed() {
-			a.changeSettings(func() { a.settings.Sync.Passwords = withPw })
-		}
-		widgets.Muted(c, locales.SyncIncludePasswordsHint()).FontSize(12).PaddingStart(18)
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			auto := s.Auto
-			if ui.Checkbox(c, &auto, locales.SyncAutomatically()).Changed() {
-				a.changeSettings(func() { a.settings.Sync.Auto = auto })
-				a.sync.nextCheck = a.sync.lastTry // check at once
+	ui.Form(func() {
+		ui.Field(locales.SyncService(), func() {
+			a.choiceSelect(locales.SyncService(), func() config.SyncProvider { return s.Provider }, func(p config.SyncProvider) {
+				a.changeSettings(func() { s.Provider = p })
+				a.sync.err, a.sync.done, a.sync.confirmReplace = nil, nil, false
+			}, syncProviders, nil)
+		})
+		ui.DynamicOn(provider, func(p config.SyncProvider) {
+			switch p {
+			case config.SyncGist:
+				a.syncCredentialField(locales.SyncGistToken(), locales.SyncGistTokenHint())
+				ui.Field("", func() { ui.Link(locales.SyncGistNewToken(), gistTokenURL) })
+				a.syncTextField(locales.SyncGistID(), locales.SyncGistIDPlaceholder(), &s.GistID).Description(locales.SyncGistIDHint())
+			case config.SyncWebDAV:
+				a.syncTextField(locales.SyncWebDAVURL(), "https://dav.jianguoyun.com/dav/finallyshell/", &s.WebDAVURL)
+				a.syncTextField(locales.SyncUser(), "", &s.WebDAVUser)
+				a.syncCredentialField(locales.SyncWebDAVPassword(), locales.SyncWebDAVPasswordHint())
+			case config.SyncS3:
+				a.syncTextField(locales.SyncS3Endpoint(), "https://<account>.r2.cloudflarestorage.com", &s.S3Endpoint).Description(locales.SyncS3EndpointHint())
+				a.syncTextField(locales.SyncS3Region(), "us-east-1", &s.S3Region)
+				a.syncTextField(locales.SyncS3Bucket(), "", &s.S3Bucket)
+				a.syncTextField(locales.SyncS3Key(), cloudsync.FileName, &s.S3Key)
+				a.syncTextField(locales.SyncS3AccessKey(), "", &s.S3AccessKeyID)
+				a.syncCredentialField(locales.SyncS3SecretKey(), "")
 			}
-			labels := make([]string, len(syncIntervals))
-			chosen := ""
-			for i, m := range syncIntervals {
-				labels[i] = locales.SyncEveryMinutes(m)
-				if m == s.IntervalOrDefault() {
-					chosen = labels[i]
-				}
-			}
-			if ui.Select(c, &chosen, labels).Width(160).Label(locales.SyncAutomatically()).Disabled(!s.Auto).Changed() {
-				for i, l := range labels {
-					if l == chosen {
-						m := syncIntervals[i]
-						a.changeSettings(func() { a.settings.Sync.Interval = m })
-					}
-				}
+			if p != config.SyncOff {
+				ui.Field(locales.SyncPassword(), func() {
+					ui.TextInput(a.bind(func() string { return a.sync.password }, a.setSyncPassword)).Password(true).
+						Label(locales.SyncPassword()).Style(style.Width(260))
+				}).Description(locales.SyncPasswordHint())
 			}
 		})
-		widgets.Muted(c, locales.SyncAutomaticallyHint()).FontSize(12).PaddingStart(18)
 	})
 
-	ui.Column(c).Gap(8).Padding(12, 0, 0, 0).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ready := a.syncReady()
-			if ui.PrimaryButton(c, locales.SyncNow()).Disabled(!ready || a.sync.running).Clicked() {
-				a.startSync(false, c.Now())
-			}
-			a.syncStatus(c, ready)
-		})
-		if !a.sync.confirmReplace {
-			ui.Row(c).Children(func() {
-				if ui.Button(c, locales.SyncReplaceRemote()).Disabled(!a.syncReady() || a.sync.running).Clicked() {
-					a.sync.confirmReplace = true
-				}
+	ui.Show(func() bool { return provider() != config.SyncOff }, func() {
+		ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+			a.settingCheck(locales.SyncIncludePasswords(), &s.Passwords)
+			widgets.Muted(locales.SyncIncludePasswordsHint()).Style(style.FontSize(12), style.PaddingStart(18))
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+				a.check(locales.SyncAutomatically(), func() bool { return s.Auto }, func(on bool) {
+					a.changeSettings(func() { s.Auto = on })
+					a.sync.nextCheck = a.sync.lastTry // check at once
+				})
+				a.pick(syncIntervals, func(m int) string { return locales.SyncEveryMinutes(m) }, func() int { return s.IntervalOrDefault() }, func(m int) {
+					a.changeSettings(func() { s.Interval = m })
+				}).Style(style.Width(160)).Label(locales.SyncAutomatically()).Disabled(a.live(func() bool { return !s.Auto }))
 			})
-			return
-		}
-		widgets.Muted(c, locales.SyncReplaceRemoteConfirm())
-		ui.Row(c).Gap(8).Children(func() {
-			if ui.Button(c, locales.SyncReplaceRemoteYes()).Clicked() {
-				a.startSync(true, c.Now())
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.sync.confirmReplace = false
-			}
+			widgets.Muted(locales.SyncAutomaticallyHint()).Style(style.FontSize(12), style.PaddingStart(18))
+		})
+
+		ui.Column().Style(style.Gap(8), style.Padding(12, 0, 0, 0)).Children(func() {
+			blocked := a.live(func() bool { return !a.syncReady() || a.sync.running })
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+				ui.PrimaryButton(locales.SyncNow()).Disabled(blocked).OnClick(a.on(func() { a.startSync(false, c.Now()) }))
+				a.syncStatus()
+			})
+			ui.Show(a.live(func() bool { return !a.sync.confirmReplace }), func() {
+				ui.Row().Children(func() {
+					ui.Button(locales.SyncReplaceRemote()).Disabled(blocked).OnClick(a.on(func() { a.sync.confirmReplace = true }))
+				})
+			}, func() {
+				widgets.Muted(locales.SyncReplaceRemoteConfirm())
+				ui.Row().Style(style.Gap(8)).Children(func() {
+					ui.Button(locales.SyncReplaceRemoteYes()).OnClick(a.on(func() { a.startSync(true, c.Now()) }))
+					ui.Button(locales.Cancel()).OnClick(a.on(func() { a.sync.confirmReplace = false }))
+				})
+			})
 		})
 	})
 }
 
 // syncStatus says what sync is doing, did last, or lacks.
-func (a *App) syncStatus(c *ui.Context, ready bool) {
+func (a *App) syncStatus() {
 	st := &a.sync
-	text, color := "", theme.TextMuted
-	switch {
-	case st.running:
-		text = locales.SyncRunning()
-	case st.err != nil:
-		text, color = syncErrorText(st.err), theme.Danger
-	case !ready && st.loaded:
-		text = locales.SyncIncomplete()
-	case st.done != nil || !st.state.At.IsZero():
-		text = a.syncDoneText()
+	type status struct {
+		text   string
+		failed bool
 	}
-	if text != "" {
-		ui.Text(c, text).TextColor(color).FontSize(12).Grow(1).MinWidth(0)
-	}
+	ui.DynamicOn(a.live(func() status {
+		switch {
+		case st.running:
+			return status{locales.SyncRunning(), false}
+		case st.err != nil:
+			return status{syncErrorText(st.err), true}
+		case !a.syncReady() && st.loaded:
+			return status{locales.SyncIncomplete(), false}
+		case st.done != nil || !st.state.At.IsZero():
+			return status{a.syncDoneText(), false}
+		}
+		return status{}
+	}), func(s status) {
+		if s.text == "" {
+			return
+		}
+		color := style.Palette.TextMuted
+		if s.failed {
+			color = style.Palette.Danger
+		}
+		ui.Text(s.text).Style(style.TextColor(color), style.FontSize(12), style.Grow(1), style.MinWidth(0))
+	})
 }
 
 // syncDoneText is what the last sync did, and when.
@@ -184,28 +172,26 @@ func (a *App) syncDoneText() string {
 	return strings.Join(append([]string{locales.SyncLastSynced(at)}, parts...), " · ")
 }
 
-// syncTextField is a field of the Sync page's settings, set with set as
-// it is typed.
-func (a *App) syncTextField(c *ui.Context, label, placeholder, value string, set func(string)) ui.Element {
-	return ui.Field(c, label, func() {
-		v := value
-		if ui.TextInput(c, &v).Placeholder(placeholder).Width(360).Label(label).Changed() {
-			a.changeSettings(func() { set(strings.TrimSpace(v)) })
-		}
+// syncTextField is the field of the Sync page's settings that value is,
+// set as it is typed.
+func (a *App) syncTextField(label, placeholder string, value *string) *ui.FieldElement {
+	return ui.Field(label, func() {
+		ui.TextInput(a.trimmed(func() string { return *value }, func(v string) {
+			a.changeSettings(func() { *value = v })
+		})).Placeholder(placeholder).Label(label).Style(style.Width(360))
 	})
 }
 
 // syncCredentialField is the provider's credential, kept in the
 // credential store as it is typed.
-func (a *App) syncCredentialField(c *ui.Context, label, hint string) {
-	f := ui.Field(c, label, func() {
-		v := ""
-		if a.sync.credFor == a.settings.Sync.Provider {
-			v = a.sync.credential
-		}
-		if ui.TextInput(c, &v).Password().Width(360).Label(label).Changed() {
-			a.setSyncCredential(strings.TrimSpace(v))
-		}
+func (a *App) syncCredentialField(label, hint string) {
+	f := ui.Field(label, func() {
+		ui.TextInput(a.trimmed(func() string {
+			if a.sync.credFor != a.settings.Sync.Provider {
+				return ""
+			}
+			return a.sync.credential
+		}, a.setSyncCredential)).Password(true).Label(label).Style(style.Width(360))
 	})
 	if hint != "" {
 		f.Description(hint)

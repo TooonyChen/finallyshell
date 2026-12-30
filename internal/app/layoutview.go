@@ -3,6 +3,7 @@ package app
 import (
 	"finallyshell/internal/config"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -197,48 +198,123 @@ func fitPercent(pct, h float32, l splitLimits) float32 {
 	return min(max(pct, lo), hi)
 }
 
+// layoutShown is layoutNow in the window as it is, for a binding.
+func (a *App) layoutShown() mainLayout {
+	size := ui.Current().Size().Get()
+	return a.layoutNow(size.Width, size.Height)
+}
+
+// layoutPlaces is the part of the layout that decides which blocks there
+// are and where: the views are made anew as it changes, and only their
+// dividers move as the rest does.
+type layoutPlaces struct {
+	leftTop, leftBottom, rightTop, rightBottom block
+	hasLT, hasLB, hasRT, hasRB                 bool
+	panelUnder, panelHidden                    bool
+	hiddenStrip, panelMax                      bool
+}
+
+func (m mainLayout) places() layoutPlaces {
+	return layoutPlaces{
+		leftTop: m.leftTop, leftBottom: m.leftBottom, rightTop: m.rightTop, rightBottom: m.rightBottom,
+		hasLT: m.hasLT, hasLB: m.hasLB, hasRT: m.hasRT, hasRB: m.hasRB,
+		panelUnder: m.panelUnder, panelHidden: m.panelHidden,
+		hiddenStrip: m.hiddenStrip, panelMax: m.panelMax,
+	}
+}
+
+// inPlace is a binding on the part of the layout's places get picks, for
+// what is made anew as that part changes alone.
+func (a *App) inPlace[T comparable](get func(m layoutPlaces) T) func() T {
+	return a.live(func() T { return get(a.layoutNow(0, 0).places()) })
+}
+
+// columnPlaces are the blocks of a column.
+type columnPlaces struct {
+	top, bottom       block
+	hasTop, hasBottom bool
+	// hidden is set while the panel, one of the two, is its row of tabs.
+	hidden bool
+}
+
+func (c columnPlaces) any() bool { return c.hasTop || c.hasBottom }
+
+func (m layoutPlaces) left() columnPlaces {
+	c := columnPlaces{top: m.leftTop, bottom: m.leftBottom, hasTop: m.hasLT, hasBottom: m.hasLB}
+	return c.collapsed(m.panelHidden)
+}
+
+func (m layoutPlaces) right() columnPlaces {
+	c := columnPlaces{top: m.rightTop, bottom: m.rightBottom, hasTop: m.hasRT, hasBottom: m.hasRB}
+	return c.collapsed(m.panelHidden)
+}
+
+func (c columnPlaces) collapsed(panelHidden bool) columnPlaces {
+	c.hidden = panelHidden && c.hasTop && c.hasBottom && (c.top == blockPanel || c.bottom == blockPanel)
+	return c
+}
+
 // mainWindow builds the main window's blocks and the terminal, as the
 // arrangement places them.
-func (a *App) mainWindow(c *ui.Context) {
-	a.mainW, a.mainH = c.Size()
-	a.widenRightColumn(c)
-	m := a.layoutNow(a.mainW, a.mainH)
-	withRight := func() { a.centerAndRight(c, &m) }
-	if !m.hasLT && !m.hasLB {
-		withRight()
-		return
-	}
-	left := func() {
-		ui.Column(c).Fill().Background(colors.sidebar).Children(func() {
-			a.columnBlocks(c, m.leftTop, m.leftBottom, m.hasLT, m.hasLB, &a.monitorPct, m.leftPct, defaultMonitorPct, m.leftLimits, false)
-		})
-	}
-	w := m.leftW
-	split := ui.Split(c, &w, left, withRight).SplitReset(defaultSideWidth).Fill()
-	a.splitMoved(c, split, &w, m.splitLeft)
-	if w != m.leftW {
-		a.sideWidth = w
-	}
+func (a *App) mainWindow() {
+	a.follow(a.widenRightColumn)
+	hasLeft := func(m layoutPlaces) bool { return m.left().any() }
+	ui.Show(a.inPlace(hasLeft), func() {
+		a.split(splitDivider{
+			shown:  func() float32 { return a.layoutShown().leftW },
+			set:    func(v float32) { a.sideWidth = v },
+			reset:  defaultSideWidth,
+			limits: func() splitLimits { return a.layoutShown().splitLeft },
+		}, func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(colors.sidebar)).Children(func() {
+				ui.DynamicOn(a.inPlace(layoutPlaces.left), func(c columnPlaces) { a.columnBlocks(c, false) })
+			})
+		}, a.centerAndRight)
+	}, a.centerAndRight)
 }
 
 // centerAndRight is the terminal with the place under it, and the right
 // column beside it when it has a block.
-func (a *App) centerAndRight(c *ui.Context, m *mainLayout) {
-	center := func() { a.centerArea(c, m) }
-	if !m.hasRT && !m.hasRB {
-		center()
-		return
-	}
-	right := func() {
-		ui.Column(c).Fill().Background(theme.Background).Children(func() {
-			a.columnBlocks(c, m.rightTop, m.rightBottom, m.hasRT, m.hasRB, &a.rightMonitorPct, m.rightPct, defaultRightMonitorPct, m.rightLimits, true)
+func (a *App) centerAndRight() {
+	hasRight := func(m layoutPlaces) bool { return m.right().any() }
+	ui.Show(a.inPlace(hasRight), func() {
+		a.split(splitDivider{
+			shown:  func() float32 { return a.layoutShown().rightW },
+			set:    func(v float32) { a.rightWidth = v },
+			reset:  defaultRightWidth,
+			limits: func() splitLimits { return a.layoutShown().splitRight.swapped() },
+			end:    true,
+		}, a.centerArea, func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
+				ui.DynamicOn(a.inPlace(layoutPlaces.right), func(c columnPlaces) { a.columnBlocks(c, true) })
+			})
 		})
+	}, a.centerArea)
+}
+
+// centerKind is what the middle of the main window shows.
+type centerKind int
+
+const (
+	centerTerminal  centerKind = iota // the terminal alone
+	centerPanel                       // the panel alone, maximized
+	centerStrip                       // the terminal, and the strip that shows the panel
+	centerCollapsed                   // the terminal over the panel's tabs
+	centerBoth                        // the terminal over the panel
+)
+
+func (m layoutPlaces) center() centerKind {
+	switch {
+	case m.panelMax:
+		return centerPanel
+	case m.hiddenStrip:
+		return centerStrip
+	case m.panelUnder && m.panelHidden:
+		return centerCollapsed
+	case m.panelUnder:
+		return centerBoth
 	}
-	w := m.rightW
-	a.endSplit(c, &w, defaultRightWidth, m.splitRight, center, right).Fill()
-	if w != m.rightW {
-		a.rightWidth = w
-	}
+	return centerTerminal
 }
 
 // centerArea is the terminal over the panel, or over its tabs alone
@@ -246,81 +322,88 @@ func (a *App) centerAndRight(c *ui.Context, m *mainLayout) {
 // panel is elsewhere, with the strip that shows the panel hidden on the
 // right (rightcolumn.go); the panel alone while it is maximized
 // (paneltab.go).
-func (a *App) centerArea(c *ui.Context, m *mainLayout) {
-	switch {
-	case m.panelMax:
-		a.bottomPanel(c, &a.bottomTab)
-	case m.hiddenStrip:
-		a.hiddenRightMainArea(c)
-	case m.panelUnder && m.panelHidden:
-		a.collapsedMainArea(c)
-	case m.panelUnder:
-		pct := m.termPct
-		split := ui.SplitVerticalPercent(c, &pct, func() { a.terminalArea(c) }, func() { a.bottomPanel(c, &a.bottomTab) }).SplitReset(defaultTerminalPct).Fill()
-		a.splitMoved(c, split, &pct, terminalLimits)
-		if pct != m.termPct {
-			a.terminalPct = pct
+func (a *App) centerArea() {
+	ui.DynamicOn(a.inPlace(layoutPlaces.center), func(kind centerKind) {
+		switch kind {
+		case centerPanel:
+			a.bottomPanel(&a.bottomTab)
+		case centerStrip:
+			a.hiddenRightMainArea()
+		case centerCollapsed:
+			a.collapsedMainArea()
+		case centerBoth:
+			a.split(splitDivider{
+				shown:  func() float32 { return a.terminalPct },
+				set:    func(v float32) { a.terminalPct = v },
+				reset:  defaultTerminalPct,
+				limits: func() splitLimits { return terminalLimits },
+			}, a.terminalArea, func() { a.bottomPanel(&a.bottomTab) })
+		default:
+			a.terminalArea()
 		}
-	default:
-		a.terminalArea(c)
-	}
+	})
 }
 
-// columnBlocks fills a column with the blocks of its places, top over
-// bottom divided at *pct (drawn at shown), or the one there is.
-func (a *App) columnBlocks(c *ui.Context, top, bottom block, hasTop, hasBottom bool, pct *float32, shown, reset float32, l splitLimits, right bool) {
-	build := func(b block) func() { return func() { a.blockView(c, b, right) } }
+// columnBlocks fills a column, the right one or the left, with the blocks
+// of its places c, top over bottom with a divider, or the one there is.
+func (a *App) columnBlocks(c columnPlaces, right bool) {
+	build := func(b block) func() { return func() { a.blockView(b, right) } }
 	switch {
-	case hasTop && hasBottom:
+	case c.hidden:
 		// The hidden panel is its row of tabs, and the other block
 		// takes the height.
-		if a.bottomHidden && (top == blockPanel || bottom == blockPanel) {
-			other, onTop := bottom, top == blockPanel
-			if !onTop {
-				other = top
+		other, onTop := c.bottom, c.top == blockPanel
+		if !onTop {
+			other = c.top
+		}
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			if onTop {
+				a.panelTabRowAt(a.bottomTabs(), &a.bottomTab, true, true)
 			}
-			ui.Column(c).Fill().Children(func() {
-				if onTop {
-					a.panelTabRowAt(c, a.bottomTabs(), &a.bottomTab, true, true)
-				}
-				ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(build(other))
-				if !onTop {
-					a.panelTabRowAt(c, a.bottomTabs(), &a.bottomTab, true, false)
-				}
-			})
-			return
+			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(build(other))
+			if !onTop {
+				a.panelTabRowAt(a.bottomTabs(), &a.bottomTab, true, false)
+			}
+		})
+	case c.hasTop && c.hasBottom:
+		d := splitDivider{
+			shown: func() float32 { return a.monitorPct },
+			set:   func(v float32) { a.monitorPct = v },
+			reset: defaultMonitorPct,
 		}
-		p := shown
-		split := ui.SplitVerticalPercent(c, &p, build(top), build(bottom)).SplitReset(reset).Fill()
-		a.splitMoved(c, split, &p, l)
-		if p != shown {
-			*pct = p
+		if right {
+			d.shown = func() float32 { return a.rightMonitorPct }
+			d.set = func(v float32) { a.rightMonitorPct = v }
+			d.reset = defaultRightMonitorPct
 		}
-	case hasTop:
-		build(top)()
-	case hasBottom:
-		build(bottom)()
+		l := splitLimits{first: blockMinHeight(c.top), second: blockMinHeight(c.bottom), vertical: true, percent: true}
+		d.limits = func() splitLimits { return l }
+		a.split(d, build(c.top), build(c.bottom))
+	case c.hasTop:
+		build(c.top)()
+	case c.hasBottom:
+		build(c.bottom)()
 	}
 }
 
 // blockView is the block b in a column; on the right, on the left
 // column's color, as it is there.
-func (a *App) blockView(c *ui.Context, b block, right bool) {
+func (a *App) blockView(b block, right bool) {
 	switch b {
 	case blockMonitor:
 		if right {
-			a.rightMonitor(c)
+			a.rightMonitor()
 			return
 		}
-		a.monitorPanel(c)
+		a.monitorPanel()
 	case blockSessions:
 		if right {
-			ui.Column(c).Fill().Background(colors.sidebar).Children(func() { a.sessionPanel(c) })
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(colors.sidebar)).Children(func() { a.sessionPanel() })
 			return
 		}
-		a.sessionPanel(c)
+		a.sessionPanel()
 	case blockPanel:
-		a.bottomPanel(c, &a.bottomTab)
+		a.bottomPanel(&a.bottomTab)
 	}
 }
 
@@ -340,13 +423,13 @@ func (a *App) setLayout(l arrangement) {
 // its window closed, moved there) and however the column got narrower
 // while it was away (dragged with the panel hidden, maximized, in its
 // own window or elsewhere, or a settings file). The one rule for every
-// way; the width is saved once the frame rests, as a drag's.
-func (a *App) widenRightColumn(c *ui.Context) {
+// way; the width is saved once the layout rests, as a drag's.
+func (a *App) widenRightColumn() {
 	m := a.layoutNow(0, 0)
 	if (m.hasRT || m.hasRB) && a.rightWidth < m.rightMin {
 		a.rightWidth = m.rightMin
-		a.layoutDirty, a.layoutAt = true, c.Now()
-		c.After(layoutSaveDelay)
+		a.layoutMoved()
+		a.changed()
 	}
 }
 

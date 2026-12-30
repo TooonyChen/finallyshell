@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,6 +25,7 @@ func newMoveFixture(t *testing.T) *editorFixture {
 	}
 	f.a.openDir(f.s, f.dir)
 	f.settled(t)
+	f.a.changed()
 	f.tt.Frame()
 	return f
 }
@@ -43,7 +45,7 @@ func (f *editorFixture) centerInTree(t *testing.T, p string) {
 	tree := &f.s.files.tree
 	for i := range tree.Rows() {
 		if tree.Item(i) == p {
-			tree.List.ScrollTo(i, ui.Center)
+			f.s.files.treeList.ScrollTo(i, style.Center)
 			f.tt.Frame()
 			f.tt.Frame()
 			return
@@ -67,10 +69,10 @@ func tableRowCenter(t *testing.T, tt *ui.Tester, name string) (x, y float32) {
 // dragOver presses at (x0, y0) and moves the pointer to (x1, y1) in
 // steps, without letting go.
 func dragOver(tt *ui.Tester, x0, y0, x1, y1 float32) {
-	tt.Press(x0, y0)
+	tt.Press(pt(x0, y0), 0)
 	for k := 1; k <= 4; k++ {
 		s := float32(k) / 4
-		tt.Move(x0+(x1-x0)*s, y0+(y1-y0)*s)
+		tt.MoveTo(pt(x0+(x1-x0)*s, y0+(y1-y0)*s))
 	}
 	tt.Frame()
 }
@@ -99,10 +101,10 @@ func TestFileMoveToFolderRow(t *testing.T) {
 	x0, y0 := tableRowCenter(t, tt, "deploy.sh")
 	x1, y1 := tableRowCenter(t, tt, "magpie")
 	dragOver(tt, x0, y0, x1, y1)
-	if !tt.HasText(locales.DropToMove(magpie)) || s.files.moveHint != magpie || s.files.moveRowShown != "magpie" {
+	if !tt.HasText(locales.DropToMove(magpie)) || s.files.moveHint != magpie || s.files.moveRow != "magpie" {
 		t.Fatalf("no hint over magpie: %q", tt.Texts())
 	}
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	f.moved(t)
 	if f.exists("deploy.sh") || !f.exists("magpie/deploy.sh") || f.listed("deploy.sh") {
 		t.Fatalf("deploy.sh: here %v, in magpie %v, listed %v", f.exists("deploy.sh"), f.exists("magpie/deploy.sh"), f.listed("deploy.sh"))
@@ -116,11 +118,11 @@ func TestFileMoveToFolderRow(t *testing.T) {
 
 	// Several chosen: a click, a Cmd-click and a Shift-click choose them,
 	// and dragging one of them moves them all, a folder with them.
-	tt.ClickAt(tableRowCenter(t, tt, "app.yaml"))
+	tt.ClickAt(pt(tableRowCenter(t, tt, "app.yaml")))
 	x, y := tableRowCenter(t, tt, "big.log")
-	tt.ClickAtWith(ui.Cmd, x, y)
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	x, y = tableRowCenter(t, tt, "magpie")
-	tt.ClickAtWith(ui.Cmd, x, y)
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	tt.Frame()
 	want := []string{"magpie", "app.yaml", "big.log"}
 	if got := s.files.chosenNames(); !slices.Equal(got, want) {
@@ -134,7 +136,7 @@ func TestFileMoveToFolderRow(t *testing.T) {
 		t.Fatalf("no hint over rebel: %q", tt.Texts())
 	}
 	saveShot(t, tt, "file-move-several-en.png")
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	f.moved(t)
 	for _, n := range want {
 		if f.exists(n) || !f.exists(filepath.Join("rebel", n)) || f.listed(n) {
@@ -157,7 +159,7 @@ func TestFileMoveToFolderRow(t *testing.T) {
 	local := filepath.Join(t.TempDir(), "report.txt")
 	os.WriteFile(local, []byte("numbers"), 0o644)
 	x, y = tableRowCenter(t, tt, "rebel")
-	if !tt.DropFiles(x, y, local) {
+	if !tt.DropFiles(pt(x, y), local) {
 		t.Fatal("the table took no files")
 	}
 	f.p.until(t, "the upload", func() bool { return f.a.transfers.active() == 0 && f.exists("report.txt") })
@@ -167,14 +169,13 @@ func TestFileMoveToFolderRow(t *testing.T) {
 
 	// A press and release without moving is a click, and a double click
 	// still opens a folder.
-	tt.ClickAt(tableRowCenter(t, tt, "legacy.ini"))
+	tt.ClickAt(pt(tableRowCenter(t, tt, "legacy.ini")))
 	tt.Frame()
 	if got := s.files.chosenNames(); !slices.Equal(got, []string{"legacy.ini"}) || !f.exists("legacy.ini") {
 		t.Fatalf("click: chosen %q", got)
 	}
 	x, y = tableRowCenter(t, tt, "rebel")
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	doubleClick(tt, pt(x, y))
 	f.settled(t)
 	if s.files.cwd != filepath.Join(f.dir, "rebel") {
 		t.Fatalf("double click: cwd %s", s.files.cwd)
@@ -195,6 +196,7 @@ func TestFileMoveToTree(t *testing.T) {
 	os.WriteFile(filepath.Join(f.dir, "srv", "upgrade-magpie.sh"), []byte("#!/bin/sh\n"), 0o755)
 	a.openDir(s, filepath.Join(f.dir, "srv"))
 	f.settled(t)
+	a.changed()
 	tt.Frame()
 	rebel := filepath.Join(f.dir, "rebel")
 	f.centerInTree(t, rebel)
@@ -205,7 +207,7 @@ func TestFileMoveToTree(t *testing.T) {
 		t.Fatalf("no hint over the tree's rebel: %q", tt.Texts())
 	}
 	saveShot(t, tt, "file-move-tree-en.png")
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	f.moved(t)
 	if !f.exists("rebel/upgrade-magpie.sh") || f.exists("srv/upgrade-magpie.sh") || f.listed("upgrade-magpie.sh") {
 		t.Fatalf("upgrade-magpie.sh: in rebel %v, in srv %v", f.exists("rebel/upgrade-magpie.sh"), f.exists("srv/upgrade-magpie.sh"))
@@ -231,6 +233,7 @@ func TestFileMoveToTree(t *testing.T) {
 	// The up button: into the folder above.
 	a.openDir(s, rebel)
 	f.settled(t)
+	a.changed()
 	tt.Frame()
 	up, ok := tt.AccessByRole(ui.RoleButton, locales.ParentFolder())
 	if !ok {
@@ -242,7 +245,7 @@ func TestFileMoveToTree(t *testing.T) {
 	if !tt.HasText(locales.DropToMove(f.dir)) {
 		t.Fatalf("no hint over the up button: %q", tt.Texts())
 	}
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	f.moved(t)
 	if !f.exists("upgrade-magpie.sh") || f.exists("rebel/upgrade-magpie.sh") {
 		t.Fatal("the up button did not take upgrade-magpie.sh up")
@@ -255,6 +258,7 @@ func TestFileMoveToTree(t *testing.T) {
 	os.WriteFile(filepath.Join(rebel, "www", "index.html"), nil, 0o644)
 	a.openDir(s, filepath.Join(rebel, "www"))
 	f.settled(t)
+	a.changed()
 	tt.Frame()
 	crumb, ok := tt.AccessByRole(ui.RoleButton, rebel)
 	if !ok {
@@ -287,7 +291,7 @@ func TestFileMoveRefused(t *testing.T) {
 	if s.files.moveHint != "" {
 		t.Errorf("magpie over itself shows %q", s.files.moveHint)
 	}
-	tt.Release(x0+30, y0+1)
+	tt.Release(pt(x0+30, y0+1))
 	same("magpie onto itself")
 	// A file onto a file.
 	f.dragRow(t, "deploy.sh", "app.yaml")
@@ -295,6 +299,7 @@ func TestFileMoveRefused(t *testing.T) {
 
 	// Into a folder inside it, in the tree; onto its own folder.
 	s.files.tree.Open.Add(magpie)
+	a.changed()
 	tt.Frame()
 	f.p.until(t, "magpie's folders", func() bool { return s.files.subdirs[magpie] != nil })
 	tt.Frame()
@@ -304,7 +309,7 @@ func TestFileMoveRefused(t *testing.T) {
 	if s.files.moveHint != "" || tt.HasText(locales.DropToMove(sub)) {
 		t.Errorf("magpie over magpie/sub shows %q", s.files.moveHint)
 	}
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	same("magpie into magpie/sub")
 	f.centerInTree(t, f.dir)
 	x0, y0 = tableRowCenter(t, tt, "deploy.sh")
@@ -313,7 +318,7 @@ func TestFileMoveRefused(t *testing.T) {
 	if s.files.moveHint != "" {
 		t.Errorf("deploy.sh over its own folder shows %q", s.files.moveHint)
 	}
-	tt.Release(x1, y1)
+	tt.Release(pt(x1, y1))
 	same("deploy.sh onto its own folder")
 
 	// A header drags no rows.
@@ -324,7 +329,7 @@ func TestFileMoveRefused(t *testing.T) {
 	same("a header dragged onto magpie")
 
 	// Without SFTP, or while a move runs, rows don't drag.
-	rows := a.fileMoveRows(s, s.files.rows())
+	rows := a.fileMoveRows(s)
 	if rows([]int{0}) == nil {
 		t.Fatal("rows don't drag")
 	}
@@ -336,7 +341,7 @@ func TestFileMoveRefused(t *testing.T) {
 	other := &Session{}
 	other.files.init()
 	other.files.cwd = f.dir
-	if a.fileMoveRows(other, s.files.rows())([]int{0}) != nil {
+	if a.fileMoveRows(other)([]int{0}) != nil {
 		t.Error("rows drag without SFTP")
 	}
 	d := &fileMoveDrag{s: s, dir: f.dir, names: []string{"deploy.sh"}}
@@ -381,9 +386,9 @@ func TestFileMoveConflict(t *testing.T) {
 	}
 
 	// Replace files, with another file beside it that moves at once.
-	tt.ClickAt(tableRowCenter(t, tt, "app.yaml"))
+	tt.ClickAt(pt(tableRowCenter(t, tt, "app.yaml")))
 	x, y := tableRowCenter(t, tt, "legacy.ini")
-	tt.ClickAtWith(ui.Cmd, x, y)
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	f.dragRow(t, "app.yaml", "rebel")
 	f.p.until(t, "the question", func() bool { return a.replace != nil && !s.files.moving })
 	if !f.exists("rebel/legacy.ini") || f.exists("legacy.ini") {
@@ -400,9 +405,9 @@ func TestFileMoveConflict(t *testing.T) {
 	// A folder onto a file of the same name, beside a file: the file
 	// moves, the folder stays, and the report says why; nothing asks.
 	os.WriteFile(filepath.Join(rebel, "magpie"), []byte("a file"), 0o644)
-	tt.ClickAt(tableRowCenter(t, tt, "magpie"))
+	tt.ClickAt(pt(tableRowCenter(t, tt, "magpie")))
 	x, y = tableRowCenter(t, tt, "big.log")
-	tt.ClickAtWith(ui.Cmd, x, y)
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	f.dragRow(t, "magpie", "rebel")
 	f.moved(t)
 	if a.replace != nil {
@@ -429,9 +434,9 @@ func TestFileMoveConflict(t *testing.T) {
 
 	// An item gone from the server since it was listed: the others move,
 	// the report says which one did not and why.
-	tt.ClickAt(tableRowCenter(t, tt, "deploy.sh"))
+	tt.ClickAt(pt(tableRowCenter(t, tt, "deploy.sh")))
 	x, y = tableRowCenter(t, tt, "a.out")
-	tt.ClickAtWith(ui.Cmd, x, y)
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	os.Remove(filepath.Join(f.dir, "a.out"))
 	f.dragRow(t, "deploy.sh", "magpie")
 	f.moved(t)
@@ -475,6 +480,7 @@ func mergeFixture(t *testing.T) *editorFixture {
 	delete(f.s.files.subdirs, f.dir) // read again, with the new folders
 	f.a.openDir(f.s, filepath.Join(f.dir, "release"))
 	f.settled(t)
+	f.a.changed()
 	f.tt.Frame()
 	return f
 }
@@ -485,10 +491,10 @@ func (f *editorFixture) dragAllTo(t *testing.T, to string) {
 	t.Helper()
 	tt := f.tt
 	names := shownNames(&f.s.files)
-	tt.ClickAt(tableRowCenter(t, tt, names[0]))
+	tt.ClickAt(pt(tableRowCenter(t, tt, names[0])))
 	for _, n := range names[1:] {
 		x, y := tableRowCenter(t, tt, n)
-		tt.ClickAtWith(ui.Cmd, x, y)
+		clickAtWith(tt, ui.Cmd, pt(x, y))
 	}
 	f.s.files.tree.Open.Add(f.dir)
 	tt.Frame()
@@ -658,10 +664,10 @@ func TestFileMoveMergeFailure(t *testing.T) {
 func TestFileMoveSearchSort(t *testing.T) {
 	f := newMoveFixture(t)
 	p, tt, s := f.p, f.tt, f.s
-	tt.ClickAt(tableRowCenter(t, tt, "app.yaml"))
+	tt.ClickAt(pt(tableRowCenter(t, tt, "app.yaml")))
 	for _, n := range []string{"legacy.ini", "deploy.sh"} {
 		x, y := tableRowCenter(t, tt, n)
-		tt.ClickAtWith(ui.Cmd, x, y)
+		clickAtWith(tt, ui.Cmd, pt(x, y))
 	}
 	openFileSearch(t, p, tt, &s.files, "a")
 	// Sorted by size, largest first.

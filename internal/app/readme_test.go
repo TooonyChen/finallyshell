@@ -49,6 +49,7 @@ func readmeApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, *Ses
 	t.Cleanup(func() { close(done) })
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = idleConn{done}
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)
@@ -57,7 +58,7 @@ func readmeApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, *Ses
 	s.setTerm(term)
 	term.Feed([]byte(readmeTerminal))
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	tt.SetScale(2)
 	tt.SetLocale(lang)
 	p.tt = tt
@@ -127,6 +128,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				// The command editor beside the buttons, two lines
 				// selected (cmdeditor_test.go).
 				a.quickUI.box.shown = true
+				a.changed()
 				tt.Frame()
 				setCmdText(a, tt, cmdDemo[lang])
 				selectLines(a, tt, 2, 3)
@@ -168,6 +170,7 @@ func TestReadmeScreenshots(t *testing.T) {
 					a.connTree.tree.Open.Add(managerItem{folder: f})
 				}
 				a.setLeftPage(leftConnections)
+				a.changed()
 				tt.Frame()
 				if !tt.HasText("Databases") || !tt.HasText("db-2") {
 					t.Errorf("no tree; texts %q", tt.Texts())
@@ -187,7 +190,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				a.NewTab()
 				a.sessions[1], a.sessions[2] = a.sessions[2], a.sessions[1] // the new tab second
 				a.active = 1
-				tt := ui.NewTester(a.View, 1280, 820)
+				tt := newTester(t, a.View, 1280, 820)
 				tt.SetScale(2)
 				tt.SetLocale(lang)
 				p.tt = tt

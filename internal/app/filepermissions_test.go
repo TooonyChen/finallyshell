@@ -62,7 +62,7 @@ func TestFilePermissionsInTable(t *testing.T) {
 	if !found || !grouped {
 		t.Fatal("cannot locate the group read checkbox")
 	}
-	tt.ClickAt(read.Bounds.X+read.Bounds.W/2, group.Bounds.Y+group.Bounds.H/2)
+	tt.ClickAt(pt(read.Bounds.X+read.Bounds.W/2, group.Bounds.Y+group.Bounds.H/2))
 	if got := f.a.fileDlg.perms.mode; got != 0 {
 		t.Fatalf("unchecked mode %03o, want 000", got)
 	}
@@ -112,8 +112,9 @@ func TestFilePermissionsInTree(t *testing.T) {
 	f.a.openDir(f.s, f.dir)
 	f.settled(t)
 
-	f.tt.RightClickAt(rowCenter(t, f.tt, "alias"))
-	if err := f.tt.ChooseMenuItem(locales.ChangePermissions()); err == nil {
+	f.a.changed()
+	f.tt.RightClickAt(pt(rowCenter(t, f.tt, "alias")))
+	if err := chooseItem(f.tt, locales.ChangePermissions()); err == nil {
 		t.Fatal("permissions menu was enabled for a symbolic link")
 	}
 	f.tt.Key(0, ui.KeyEscape)
@@ -123,6 +124,7 @@ func TestFilePermissionsInTree(t *testing.T) {
 	f.p.SetLocale("zh-Hans")
 	f.treeMenu(t, link, locales.ChangePermissions())
 	f.settled(t)
+	f.a.changed()
 	if !f.tt.HasText(locales.SymlinkPermissions()) {
 		t.Fatalf("missing symbolic link message: %q", f.tt.Texts())
 	}

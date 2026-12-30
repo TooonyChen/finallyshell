@@ -19,6 +19,7 @@ func TestTerminalCursorStyleSettings(t *testing.T) {
 	tt := p.show(t, WindowOptions)
 	click := func(label string) {
 		t.Helper()
+		a.changed()
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}

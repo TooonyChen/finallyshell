@@ -7,7 +7,9 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // fakeAppearance keeps what the app made the windows' appearance.
@@ -24,7 +26,7 @@ func pixel(tt *ui.Tester, x, y, scale int) color.NRGBA {
 	return color.NRGBAModel.Convert(tt.Image().At(x*scale, y*scale)).(color.NRGBA)
 }
 
-func sameColor(got color.NRGBA, want ui.Color) bool {
+func sameColor(got color.NRGBA, want style.Color) bool {
 	return got.R == want.R && got.G == want.G && got.B == want.B
 }
 
@@ -34,6 +36,7 @@ func TestAppearanceOption(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	for _, s := range []string{locales.OptionsAppearance(), locales.AppearanceSystem(), locales.AppearanceLight(), locales.AppearanceDark(), locales.AppearanceNote()} {
 		if !tt.HasText(s) {
 			t.Errorf("the General page has no %q", s)
@@ -100,19 +103,23 @@ func TestDarkAppearance(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	var code *editor.Theme // the code editors'
+	tt := newTester(t, func() {
+		a.View()
+		ui.Watch(codeTheme, func(t, _ *editor.Theme) { code = t })
+	}, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	// The side panel's background, beside its text.
 	const x, y = 3, 300
-	if theme != lightTheme || colors != &lightColors || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
+	if theme != lightTheme || shownDark.Peek() || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
 		t.Fatalf("light: theme dark %v, side panel %v", theme.Dark, pixel(tt, x, y, 1))
 	}
 	saveShot(t, tt, "light-main-en.png")
 
 	tt.SetDark(true)
 	tt.Frame()
-	if theme != darkTheme || colors != &darkColors || codeTheme() != codeThemes[1] {
+	if theme != darkTheme || !shownDark.Peek() || code != codeThemes[1] {
 		t.Fatalf("dark: theme dark %v", theme.Dark)
 	}
 	if got := pixel(tt, x, y, 1); !sameColor(got, darkColors.sidebar) {
@@ -129,6 +136,7 @@ func TestDarkAppearance(t *testing.T) {
 	// A child window builds dark too.
 	a.openOptions()
 	opts := p.show(t, WindowOptions)
+	a.changed()
 	opts.SetDark(true)
 	opts.Frame()
 	if got := pixel(opts, 400, 300, 2); !sameColor(got, darkTheme.Background) {
@@ -151,7 +159,7 @@ func TestDarkAppearance(t *testing.T) {
 func TestFileIconsFollowAppearance(t *testing.T) {
 	a, p := testApp(t)
 	iconsSession(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
 	waitIconTheme(t, a, p, tt)

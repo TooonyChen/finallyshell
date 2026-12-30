@@ -38,7 +38,7 @@ func TestMoveSessionToWindows(t *testing.T) {
 	srv := sshtest.Start(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	p.tt = tt
 	h := &config.Host{ID: "srv", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
@@ -51,26 +51,29 @@ func TestMoveSessionToWindows(t *testing.T) {
 	panel, _ := panelWin(t, a, p, web, tabFiles)
 	a.active = 0
 	first := a.wins[0]
+	a.changed()
 	tt.Frame()
 
 	// A new tab has no such items; a session's menu has no "Move to
 	// window" while there is no other window.
 	a.NewTab()
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected()))
-	if menu := tt.Menu(); slices.Contains(menu, locales.MoveToNewWindow()) {
+	tt.RightClickAt(pt(rowCenter(t, tt, locales.NotConnected())))
+	if menu := menuOf(tt); slices.Contains(menu, locales.MoveToNewWindow()) {
 		t.Errorf("a new tab's menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	a.closeSession(a.current())
 	a.active = 0
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, "db-1"))
-	menu := tt.Menu()
+	tt.RightClickAt(pt(rowCenter(t, tt, "db-1")))
+	menu := menuOf(tt)
 	if i := slices.Index(menu, locales.MoveToNewWindow()); i != 2 || slices.Contains(menu, locales.MoveToWindow()) {
 		t.Errorf("menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	rowMenu(t, tt, "web-1", locales.MoveToNewWindow())
 	if len(a.wins) != 2 {
@@ -128,10 +131,10 @@ func TestMoveSessionToWindows(t *testing.T) {
 
 	// Back, from the second window's own menu, which lists the first.
 	two.Frame()
-	two.RightClickAt(rowCenter(t, two, "web-1"))
+	two.RightClickAt(pt(rowCenter(t, two, "web-1")))
 	two.Frame()
-	if err := two.ChooseMenuItem(locales.MoveToWindow(), locales.WindowInList(1, "")); err != nil {
-		t.Fatalf("%v; menu %q", err, two.Menu())
+	if err := chooseItem(two, locales.MoveToWindow(), locales.WindowInList(1, "")); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(two))
 	}
 	two.Frame()
 	if got := rowsOf(first); !slices.Equal(got, []string{"web-1", "web-1 | Files"}) {
@@ -149,6 +152,7 @@ func TestMoveSessionToWindows(t *testing.T) {
 	if web.status != statusConnected || web.client != client || web.term() != term {
 		t.Error("the session did not stay connected")
 	}
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.SessionsTitle(2)) {
 		t.Errorf("texts %q", tt.Texts())
@@ -182,6 +186,7 @@ func TestCloseSessionWindow(t *testing.T) {
 	if p.userClose(second.kind) {
 		t.Fatal("closed without asking")
 	}
+	a.changed()
 	p.until(t, "the canceled close", func() bool {
 		return len(p.questions()) == 1 && !second.askingCloseSession
 	})
@@ -215,7 +220,7 @@ func TestCloseSessionWindow(t *testing.T) {
 // window but the first, closing its last row closes the window too.
 func TestCloseLastSessionClosesWindow(t *testing.T) {
 	a, p, web, db, second := twoWindows(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := newTester(t, a.View, 1280, 820)
 	tt.Frame()
 	two := p.show(t, second.kind)
 	two.Frame()
@@ -306,6 +311,7 @@ func TestWindowsOwnTheirDialogs(t *testing.T) {
 	if p.focused[len(p.focused)-1] != second.kind {
 		t.Errorf("focused %v", p.focused)
 	}
+	a.changed()
 	p.until(t, "the session to fail", func() bool { return selectedIn(second).status != statusConnecting })
 
 	p.userClose(second.kind)
@@ -315,6 +321,7 @@ func TestWindowsOwnTheirDialogs(t *testing.T) {
 		t.Errorf("first rows %q", got)
 	}
 	_ = db
+	a.changed()
 	p.until(t, "the sessions to fail", func() bool {
 		return !slices.ContainsFunc(a.sessions, func(s *Session) bool { return s.status == statusConnecting })
 	})
@@ -330,6 +337,7 @@ func TestOpenInNewWindow(t *testing.T) {
 			t.Cleanup(a.CloseAll)
 			unreachable(a)
 			a.NewTab()
+			a.changed()
 			tt.Frame()
 			connMenu(t, tt, "raspberry", locales.OpenInNewWindow())
 			if len(a.wins) != 2 {
@@ -355,18 +363,19 @@ func TestOpenInNewWindow(t *testing.T) {
 			// with the connections chosen.
 			a.in(second, a.openManager)
 			mt := p.show(t, WindowManager)
+			a.changed()
 			mt.Frame()
 			mt.Advance(time.Second)
 			x, y := rowCenter(t, mt, "web-1")
-			mt.ClickAt(x, y)
+			mt.ClickAt(pt(x, y))
 			mt.Frame()
 			x, y = rowCenter(t, mt, "vps")
-			mt.ClickAtWith(ui.Cmd, x, y)
+			clickAtWith(mt, ui.Cmd, pt(x, y))
 			mt.Frame()
-			mt.RightClickAt(rowCenter(t, mt, "vps"))
+			mt.RightClickAt(pt(rowCenter(t, mt, "vps")))
 			mt.Frame()
-			if err := mt.ChooseMenuItem(locales.OpenInNewWindow()); err != nil {
-				t.Fatalf("%v; menu %q", err, mt.Menu())
+			if err := chooseItem(mt, locales.OpenInNewWindow()); err != nil {
+				t.Fatalf("%v; menu %q", err, menuOf(mt))
 			}
 			if len(a.wins) != 3 {
 				t.Fatalf("%d windows", len(a.wins))
@@ -396,10 +405,12 @@ func TestSessionWindowScreenshots(t *testing.T) {
 					a.closeSession(s)
 				}
 			}
+			a.changed()
 			tt.Frame()
 			a.moveToWindow(web, nil)
 			second := a.wins[1]
 			two := p.show(t, second.kind)
+			a.changed()
 			two.Frame()
 			tt.Frame()
 			for _, want := range []string{"db-1", "staging", locales.SessionsTitle(2)} {
@@ -416,16 +427,18 @@ func TestSessionWindowScreenshots(t *testing.T) {
 			saveShot(t, two, "session-window-second-"+lang+".png")
 
 			// The menu, drawn in the window as a popover.
-			mt := ui.NewTester(func(c *ui.Context) {
+			mt := newTester(t, func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				a.View(c)
+				a.View()
 			}, 1280, 820)
 			mt.SetScale(2)
+			a.changed()
 			mt.SetLocale(lang)
 			mt.Frame()
-			mt.RightClickAt(rowCenter(t, mt, "db-1"))
+			mt.RightClickAt(pt(rowCenter(t, mt, "db-1")))
 			mt.Frame()
-			menu := mt.Menu()
+			menu := menuOf(mt)
 			if !slices.Contains(menu, locales.MoveToNewWindow()) || !slices.Contains(menu, locales.MoveToWindow()) {
 				t.Errorf("menu %q", menu)
 			}
@@ -433,7 +446,7 @@ func TestSessionWindowScreenshots(t *testing.T) {
 				t.Errorf("label %q", a.windowLabel(second))
 			}
 			saveShot(t, mt, "session-window-menu-"+lang+".png")
-			mt.CloseMenu()
+			closeMenu(mt)
 		})
 	}
 }

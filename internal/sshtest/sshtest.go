@@ -366,14 +366,18 @@ func (s *Server) session(nc ssh.NewChannel, closed func()) {
 			case "pty-req", "window-change":
 				r.Reply(true, nil)
 			case "shell":
-				r.Reply(!started, nil)
-				if !started {
-					sh := &shell{ch: ch}
-					s.mu.Lock()
-					s.shells = append(s.shells, sh)
-					s.mu.Unlock()
-					start(func() { io.Copy(sh, ch) })
+				if started {
+					r.Reply(false, nil)
+					break
 				}
+				// Counted before the client hears it has a shell, so
+				// that a test that waits for the client finds it.
+				sh := &shell{ch: ch}
+				s.mu.Lock()
+				s.shells = append(s.shells, sh)
+				s.mu.Unlock()
+				r.Reply(true, nil)
+				start(func() { io.Copy(sh, ch) })
 			case "subsystem":
 				var name struct{ Name string }
 				ok := s.sftpDir != "" && !started && ssh.Unmarshal(r.Payload, &name) == nil && name.Name == "sftp"

@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -45,17 +46,25 @@ func (a *App) setMonitorIfaces(h *config.Host, names []string) {
 }
 
 // netGraph is the network row of the side panel, its speeds and the
-// interfaces' menu, and its graph: of the interfaces p chose, summed, or
-// of the busiest.
-func netGraph(c *ui.Context, st *monitor.Stats, p netPicker) {
-	v := st.Net(p.chosen)
-	label, tip := netLabel(v)
-	var menu func(m *ui.Menu)
-	if p.choose != nil {
-		menu = func(m *ui.Menu) { netMenu(m, st, v, p) }
-	}
-	netRow(c, v.TxRate, v.RxRate, label, tip, menu)
-	widgets.Sparkline(c, monitor.HistoryLen, [][]float64{v.TxHist, v.RxHist}, []ui.Color{txChart, rxChart}, formatBytes)
+// interfaces' menu, and its graph: of the interfaces chosen for the host
+// of s, summed, or of the busiest.
+func (a *App) netGraph(st *monitor.Stats, s *Session) {
+	view := func() monitor.NetView { return st.Net(a.netPicker(s).chosen) }
+	a.netRow(view, func() {
+		label := a.live(func() string { l, _ := netLabel(view()); return l })
+		tip := a.live(func() string {
+			l, tip := netLabel(view())
+			if tip == "" {
+				return l
+			}
+			return tip
+		})
+		a.netLabelButton(label, tip, func(m *ui.Menu) { a.netIfaceMenu(m, st, view(), a.netPicker(s)) })
+	})
+	widgets.Sparkline(monitor.HistoryLen, a.live(func() [][]float64 {
+		v := view()
+		return [][]float64{v.TxHist, v.RxHist}
+	}), []style.Color{txChart, rxChart}, formatBytes)
 }
 
 // netLabel is what the graph's top right says it shows, and its tooltip:
@@ -78,30 +87,25 @@ func netLabel(v monitor.NetView) (label, tip string) {
 	return label, tip
 }
 
-// netMenu is the interfaces' menu: Automatic, every interface with its
+// netIfaceMenu is the interfaces' menu: Automatic, every interface with its
 // speeds, then those chosen that the server does not have, so that they
 // can be unchecked.
-func netMenu(m *ui.Menu, st *monitor.Stats, v monitor.NetView, p netPicker) {
+func (a *App) netIfaceMenu(m *ui.Menu, st *monitor.Stats, v monitor.NetView, p netPicker) {
+	choose := func(names []string) func() { return a.on(func() { p.choose(names) }) }
 	m.MaxWidth(320)
-	auto := m.Item(locales.NetIfaceAutomatic()).ID("auto").Checked(len(p.chosen) == 0)
+	auto := m.Item(locales.NetIfaceAutomatic()).ID("auto").Checked(len(p.chosen) == 0).OnClick(choose(nil))
 	if st.Iface != "" {
 		auto.Trailing(st.Iface)
 	}
-	if auto.Chosen() {
-		p.choose(nil)
-	}
 	m.Separator()
 	for _, it := range st.Ifaces {
-		item := m.Item(it.Name).ID("if:" + it.Name).Checked(slices.Contains(p.chosen, it.Name)).
-			Trailing("↑" + formatBytes(it.TxRate) + "  ↓" + formatBytes(it.RxRate))
-		if item.Chosen() {
-			p.choose(toggleIface(p.chosen, it.Name))
-		}
+		m.Item(it.Name).ID("if:" + it.Name).Checked(slices.Contains(p.chosen, it.Name)).
+			Trailing("↑" + formatBytes(it.TxRate) + "  ↓" + formatBytes(it.RxRate)).
+			OnClick(choose(toggleIface(p.chosen, it.Name)))
 	}
 	for _, name := range v.Missing {
-		if m.Item(name).ID("if:" + name).Checked(true).Trailing(locales.NetIfaceNotFound()).Chosen() {
-			p.choose(toggleIface(p.chosen, name))
-		}
+		m.Item(name).ID("if:" + name).Checked(true).Trailing(locales.NetIfaceNotFound()).
+			OnClick(choose(toggleIface(p.chosen, name)))
 	}
 }
 
@@ -115,19 +119,12 @@ func toggleIface(chosen []string, name string) []string {
 
 // netLabelButton is the label at the graph's top right as the button
 // that opens the interfaces' menu.
-func netLabelButton(c *ui.Context, label, tip string, menu func(m *ui.Menu)) ui.Element {
-	b := ui.ButtonBase(c).Label(locales.NetIfaces()).Gap(2).PaddingX(4).Radius(4).Shrink(1).MinWidth(0)
-	if b.Hovered() {
-		b.Background(colors.line)
-	}
-	if tip == "" {
-		tip = label
-	}
-	b.Tooltip(tip)
-	b.Children(func() {
-		widgets.Muted(c, label).SingleLine().Shrink(1).MinWidth(0)
-		ui.Icon(c, icons.Get("chevron-down")).FontSize(12).Shrink(0).TextColor(c.Theme().TextMuted)
-	})
-	b.PopoverMenuButton(menu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
-	return b
+func (a *App) netLabelButton(label, tip func() string, menu func(m *ui.Menu)) {
+	ui.ButtonBase().Label(locales.NetIfaces()).Tooltip(tip).
+		Style(style.Gap(2), style.Padding(0, 4, 0, 4), style.Radius(4), style.Shrink(1), style.MinWidth(0), style.Hover(style.Background(colors.line))).
+		Children(func() {
+			widgets.Muted(label).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Icon(icons.Get("chevron-down")).Style(style.FontSize(12), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+		}).
+		PopoverMenuButton(menu, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: style.End}})
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,9 +20,8 @@ import (
 // tunnels as edited, saved with the host on OK, and the dialog that adds
 // or changes one.
 type tunnelEditor struct {
-	list  []config.Tunnel
-	table ui.ListState
-	row   int // the row chosen, -1 for none
+	list []config.Tunnel
+	row  int // the row chosen, -1 for none
 
 	dialog  bool
 	editing int // the row the dialog changes, -1 for a new tunnel
@@ -95,72 +96,68 @@ func tunnelColumns() []ui.TableColumn {
 		{ID: "type", Title: locales.ColTunnelType(), Width: 110},
 		{ID: "listen", Title: locales.ColTunnelListen(), MinWidth: 120},
 		{ID: "target", Title: locales.ColTunnelTarget(), MinWidth: 120},
-		{ID: "enabled", Title: locales.ColTunnelEnabled(), Width: 64, Align: ui.Center},
+		{ID: "enabled", Title: locales.ColTunnelEnabled(), Width: 64, Align: style.Center},
 	}
 }
 
 // tunnelsPage is the editor's Tunnels page: a table of the host's
 // tunnels, with buttons to add, change and remove them.
-func (a *App) tunnelsPage(c *ui.Context, ed *connEditor) {
+func (a *App) tunnelsPage(ed *connEditor) {
 	te := &ed.tunnels
-	widgets.Muted(c, locales.TunnelsIntro()).FontSize(12)
-	list := te.list
-	if te.row >= len(list) {
-		te.row = -1
-	}
-	te.table.Selected = &te.row
-	te.table.Label = func(i int) string { return tunnelKindLabel(list[i].Kind) + " " + list[i].ListenAddr() }
-	table := ui.Table(c, &te.table, tunnelColumns(), len(list), func(row, col int) {
-		t := &list[row]
-		muted := theme.TextMuted
-		if row == te.row {
-			muted = theme.AccentText.Alpha(0.8)
-		}
+	widgets.Muted(locales.TunnelsIntro()).Style(style.FontSize(12))
+	count := func() int { return len(te.list) }
+	tunnel := func(row int) *config.Tunnel { t := at(te.list, row); return &t }
+	chosen := a.bound(&te.row)
+	ui.Table(a.live(func() []int { return places(count()) }), func(row int) int { return row }, tunnelColumns(), func(row, col int) {
 		switch col {
 		case 0:
-			ui.Text(c, tunnelKindLabel(t.Kind)).SingleLine()
+			ui.Text(a.live(func() string { return tunnelKindLabel(tunnel(row).Kind) })).Style(style.SingleLine(true))
 		case 1:
-			ui.Row(c).Gap(6).Children(func() {
-				ui.Text(c, t.ListenAddr()).SingleLine()
-				if !config.IsLoopback(t.ListenHost) {
-					ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).TextColor(theme.Warning).Tooltip(publicWarning(t.Kind))
-				}
+			ui.Row().Style(style.Gap(6)).Children(func() {
+				ui.Text(a.live(func() string { return tunnel(row).ListenAddr() })).Style(style.SingleLine(true))
+				ui.Show(a.live(func() bool { return !config.IsLoopback(tunnel(row).ListenHost) }), func() {
+					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(style.Palette.Warning)).
+						Tooltip(a.live(func() string { return publicWarning(tunnel(row).Kind) }))
+				})
 			})
 		case 2:
-			text := ui.Text(c, tunnelTarget(t)).SingleLine()
-			if t.Kind == config.TunnelDynamic {
-				text.TextColor(muted)
-			}
+			ui.Text(a.live(func() string { return tunnelTarget(tunnel(row)) })).Style(style.SingleLine(true), style.TextColor(a.live(func() style.Color {
+				switch {
+				case tunnel(row).Kind != config.TunnelDynamic:
+					return style.Color{} // the row's
+				case chosen.Get() == row:
+					return style.Palette.AccentText.Alpha(0.8)
+				}
+				return style.Palette.TextMuted
+			})))
 		case 3:
-			on := t.Enabled()
-			if ui.Checkbox(c, &on, "").Label(locales.TunnelStartWithSession()).Changed() {
-				te.list[row].Disabled = !on
-			}
+			a.check("", func() bool { return tunnel(row).Enabled() }, func(on bool) {
+				if row < count() {
+					te.list[row].Disabled = !on
+				}
+			}).Label(locales.TunnelStartWithSession())
 		}
-	}).Height(220).Border(1, theme.Border).Radius(6)
-	table.Children(func() {
-		if len(list) == 0 {
-			widgets.Muted(c, locales.TunnelsEmpty()).Padding(36, 12)
-		}
+	}).RowHeight(0).Select(chosen).RowLabel(func(row int) string { return tunnelKindLabel(tunnel(row).Kind) + " " + tunnel(row).ListenAddr() }).
+		OnActivate(a.onWith(te.open)).
+		Style(style.Height(220), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6)).Children(func() {
+		ui.Show(a.live(func() bool { return count() == 0 }), func() {
+			widgets.Muted(locales.TunnelsEmpty()).Style(style.Padding(36, 12))
+		})
 	})
-	if table.Submitted() && te.row >= 0 {
-		te.open(te.row)
-	}
-	chosen := te.row >= 0 && te.row < len(list)
-	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, locales.TunnelAdd()).Clicked() {
-			te.open(-1)
-		}
-		if ui.Button(c, locales.TunnelEdit()).Disabled(!chosen).Clicked() && chosen {
-			te.open(te.row)
-		}
-		if ui.Button(c, locales.TunnelRemove()).Disabled(!chosen).Clicked() && chosen {
+	none := a.live(func() bool { return te.row < 0 || te.row >= count() })
+	ui.Row().Style(style.Gap(8)).Children(func() {
+		ui.Button(locales.TunnelAdd()).OnClick(a.on(func() { te.open(-1) }))
+		ui.Button(locales.TunnelEdit()).Disabled(none).OnClick(a.on(func() { te.open(te.row) }))
+		ui.Button(locales.TunnelRemove()).Disabled(none).OnClick(a.on(func() {
 			te.list = slices.Delete(te.list, te.row, te.row+1)
 			te.row = min(te.row, len(te.list)-1)
-		}
+		}))
 	})
-	widgets.Muted(c, locales.TerminalNextConnect()).FontSize(12)
-	ui.Modal(c, &te.dialog, func() { te.dialogView(c) })
+	widgets.Muted(locales.TerminalNextConnect()).Style(style.FontSize(12))
+	ui.Dialog(a.bound(&te.dialog), func(panel ui.Element) {
+		dialogWidth(panel)
+		a.tunnelDialog(te)
+	})
 }
 
 // open shows the dialog for the tunnel in row, or a new one for -1.
@@ -303,91 +300,84 @@ func publicWarning(k config.TunnelKind) string {
 	return locales.TunnelPublicWarnLocal()
 }
 
-// dialogView is the dialog that adds or changes a tunnel. Enter is OK,
+// tunnelDialog is the dialog that adds or changes a tunnel. Enter is OK,
 // and Escape, as a click outside, Cancel.
-func (te *tunnelEditor) dialogView(c *ui.Context) {
+func (a *App) tunnelDialog(te *tunnelEditor) {
 	f := &te.form
-	var errs map[tunnelField]string
-	if f.checked {
-		errs = te.problems()
+	save := a.on(te.saveDialog)
+	// Enter where no field takes it.
+	ui.Shortcut(0, ui.KeyEnter, save)
+	input := func(p *string) *ui.TextInputElement { return ui.TextInput(a.bound(p)).OnSubmit(save) }
+	errs := ui.NewMemoFunc(a.live(func() map[tunnelField]string {
+		if !f.checked {
+			return nil
+		}
+		return te.problems()
+	}), maps.Equal)
+	err := func(field tunnelField) func() string {
+		return func() string { return errs.Get()[field] }
 	}
-	// Enter where no field takes it, and in a text input, which takes it as
-	// submitting: the editor's Enter waits while the dialog shows.
-	submit := c.Shortcut(0, ui.KeyEnter)
-	input := func(e ui.Element) ui.Element {
-		submit = e.Submitted() || submit
-		return e
-	}
-	title := locales.TunnelNew()
+	kind := a.live(func() config.TunnelKind { return f.kind })
+	title := locales.TunnelNew
 	if te.editing >= 0 {
-		title = locales.TunnelChange()
+		title = locales.TunnelChange
 	}
-	ui.Column(c).Width(460).Gap(10).Children(func() {
-		ui.Text(c, title).FontSize(15).Bold()
-		ui.Form(c, func() {
-			ui.Field(c, locales.FieldTunnelType(), func() {
-				kinds := []config.TunnelKind{config.TunnelLocal, config.TunnelRemote, config.TunnelDynamic}
-				labels := make([]string, len(kinds))
-				for i, k := range kinds {
-					labels[i] = tunnelKindLabel(k)
-				}
-				chosen := tunnelKindLabel(f.kind)
-				if ui.Select(c, &chosen, labels).Width(200).Changed() {
-					f.kind = kinds[max(0, slices.Index(labels, chosen))]
-				}
-			}).Description(kindHint(f.kind))
-			ui.Field(c, locales.FieldListenPort(), func() {
-				input(ui.TextInput(c, &f.listenPort).Width(90).AutoFocus())
-			}).Error(errs[fieldListenPort])
-			loopback := locales.TunnelLoopbackNote()
-			if remoteSide(f.kind) {
-				loopback = locales.TunnelLoopbackNoteRemote()
-			}
-			if f.public {
-				loopback = ""
-			}
-			ui.Field(c, "", func() {
-				if ui.Checkbox(c, &f.public, locales.TunnelOtherHosts()).Changed() && f.public && strings.TrimSpace(f.listenHost) == "" {
-					f.listenHost = "0.0.0.0"
-				}
-			}).Description(loopback)
-			if f.public {
-				ui.Field(c, locales.FieldListenAddr(), func() {
-					input(ui.TextInput(c, &f.listenHost).Width(200))
-				}).Error(errs[fieldListenHost])
-				ui.Row(c).Gap(8).Padding(8, 10).Radius(6).Background(theme.Warning.Alpha(0.12)).Children(func() {
-					ui.Icon(c, icons.Get("triangle-alert")).FontSize(15).TextColor(theme.Warning)
-					ui.Text(c, publicWarning(f.kind)).FontSize(12).Grow(1).MinWidth(0)
+	ui.Column().Style(style.Width(460), style.Gap(10)).Children(func() {
+		ui.Text(title).Style(style.FontSize(15), style.FontWeight(style.Bold))
+		ui.Form(func() {
+			ui.Field(locales.FieldTunnelType(), func() {
+				a.pick([]config.TunnelKind{config.TunnelLocal, config.TunnelRemote, config.TunnelDynamic}, tunnelKindLabel, kind,
+					func(k config.TunnelKind) { f.kind = k }).Style(style.Width(200))
+			}).Description(func() string { return kindHint(kind()) })
+			ui.Field(locales.FieldListenPort(), func() {
+				input(&f.listenPort).Style(style.Width(90)).AutoFocus()
+			}).Error(err(fieldListenPort))
+			ui.Field("", func() {
+				a.check(locales.TunnelOtherHosts(), func() bool { return f.public }, func(on bool) {
+					if f.public = on; on && strings.TrimSpace(f.listenHost) == "" {
+						f.listenHost = "0.0.0.0"
+					}
 				})
-			}
-			if f.kind != config.TunnelDynamic {
-				placeholder := locales.TargetHostPlaceholderLocal()
-				if remoteSide(f.kind) {
-					placeholder = locales.TargetHostPlaceholderRemote()
+			}).Description(a.live(func() string {
+				switch {
+				case f.public:
+					return ""
+				case remoteSide(f.kind):
+					return locales.TunnelLoopbackNoteRemote()
 				}
-				ui.Field(c, locales.FieldTargetHost(), func() {
-					input(ui.TextInput(c, &f.targetHost).Placeholder(placeholder))
-				}).Error(errs[fieldTargetHost])
-				ui.Field(c, locales.FieldTargetPort(), func() {
-					input(ui.TextInput(c, &f.targetPort).Width(90))
-				}).Error(errs[fieldTargetPort])
-			}
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &f.enabled, locales.TunnelStartWithSession())
+				return locales.TunnelLoopbackNote()
+			}))
+			ui.Show(a.live(func() bool { return f.public }), func() {
+				ui.Field(locales.FieldListenAddr(), func() {
+					input(&f.listenHost).Style(style.Width(200))
+				}).Error(err(fieldListenHost))
+				ui.Row().Style(style.Gap(8), style.Padding(8, 10), style.Radius(6), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
+					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(15), style.TextColor(style.Palette.Warning))
+					ui.Text(func() string { return publicWarning(kind()) }).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
+				})
+			})
+			ui.Show(func() bool { return kind() != config.TunnelDynamic }, func() {
+				ui.Field(locales.FieldTargetHost(), func() {
+					input(&f.targetHost).Placeholder(func() string {
+						if remoteSide(kind()) {
+							return locales.TargetHostPlaceholderRemote()
+						}
+						return locales.TargetHostPlaceholderLocal()
+					})
+				}).Error(err(fieldTargetHost))
+				ui.Field(locales.FieldTargetPort(), func() {
+					input(&f.targetPort).Style(style.Width(90))
+				}).Error(err(fieldTargetPort))
+			})
+			ui.Field("", func() {
+				ui.Checkbox(a.bound(&f.enabled), locales.TunnelStartWithSession())
 			})
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				te.dialog = false
-			}
-			if ui.PrimaryButton(c, locales.Ok()).Clicked() {
-				submit = true
-			}
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { te.dialog = false }))
+			ui.PrimaryButton(locales.Ok()).OnClick(save)
 		})
 	})
-	if submit {
-		te.saveDialog()
-	}
 }
 
 // kindHint says what a tunnel of kind does.

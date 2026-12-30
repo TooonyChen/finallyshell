@@ -15,6 +15,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
@@ -100,9 +101,7 @@ type procState struct {
 	err    error // why the last read failed
 
 	filter string
-	table  ui.ListState
 	sort   ui.SortOrder
-	row    int
 	pid    int // the process chosen, which a refresh keeps; 0 for none
 
 	// The rows shown, the list filtered and sorted, and what they were
@@ -114,6 +113,8 @@ type procState struct {
 
 	tabs []*procTab
 	tab  int
+
+	place listPlace
 }
 
 // procTab is a process opened below the list.
@@ -128,8 +129,7 @@ type procTab struct {
 	gen     int
 	cancel  context.CancelFunc
 
-	env    ui.ListState
-	envRow int
+	envPlace listPlace
 }
 
 func (t *procTab) title() string { return strconv.Itoa(t.pid) + "-" + t.name }
@@ -142,7 +142,7 @@ func (a *App) openProcesses() { a.openBottomTab(tabProcesses) }
 func (a *App) pollProcesses(s *Session) {
 	ps := &s.procs
 	api := a.procAPI()
-	polling := a.keepPolling(&ps.poll, s, procRefresh, func() pollRead {
+	a.keepPolling(&ps.poll, s, procRefresh, func() pollRead {
 		var lister monitor.ProcessLister
 		return func(ctx context.Context, client *ssh.Client) func() {
 			list, err := api.list(ctx, client, &lister)
@@ -153,19 +153,21 @@ func (a *App) pollProcesses(s *Session) {
 				}
 			}
 		}
+	}, nil)
+	a.follow(func() {
+		if ps.loaded && s.status == statusConnecting {
+			ps.loaded = false
+			a.changed()
+		}
 	})
-	if !polling && s.status == statusConnecting {
-		ps.loaded = false
-	}
 }
 
-// procColumns are the list's columns; their IDs are the sort's.
 func procColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "pid", Title: locales.ColPID(), Width: 72, Align: ui.End, Sortable: true},
+		{ID: "pid", Title: locales.ColPID(), Width: 72, Align: style.End, Sortable: true},
 		{ID: "user", Title: locales.ColProcUser(), Width: 96, Sortable: true},
-		{ID: "mem", Title: locales.ColProcMemory(), Width: 84, Align: ui.End, Sortable: true},
-		{ID: "cpu", Title: locales.ColProcCPU(), Width: 70, Align: ui.End, Sortable: true},
+		{ID: "mem", Title: locales.ColProcMemory(), Width: 84, Align: style.End, Sortable: true},
+		{ID: "cpu", Title: locales.ColProcCPU(), Width: 70, Align: style.End, Sortable: true},
 		{ID: "name", Title: locales.ColProcName(), Width: 140, Sortable: true},
 		{ID: "args", Title: locales.ColProcCommand(), MinWidth: 220, Sortable: true},
 		{ID: "path", Title: locales.ColProcPath(), Width: 200, Sortable: true},
@@ -229,111 +231,126 @@ func (ps *procState) shown() []monitor.Process {
 
 // processPanel is the "Processes" tab: the active session's processes,
 // and the details of those opened, below them.
-func (a *App) processPanel(c *ui.Context) {
+func (a *App) processPanel() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return
 	}
 	if s.isLocal() {
-		localUnavailable(c)
+		localUnavailable()
 		return
 	}
 	ps := &s.procs
 	a.pollProcesses(s)
-	ui.Column(c.Key(s.ID)).Grow(1).MinHeight(0).Children(func() {
-		if s.status != statusConnected {
-			a.statusBanner(c, s)
-		}
-		a.procToolbar(c, s)
-		if len(ps.tabs) == 0 {
-			a.procList(c, s)
-			return
-		}
-		split := ui.SplitVerticalPercent(c, &a.processes.listPct, func() { a.procList(c, s) }, func() { a.procDetails(c, s) }).
-			SplitReset(defaultProcListPct).Grow(1)
-		a.splitMoved(c, split, &a.processes.listPct, procListLimits)
+	ps.shown() // for the order it sorts in at first
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.Show(a.live(func() bool { return s.status != statusConnected }), func() { a.statusBanner(s) })
+		a.procToolbar(s)
+		// The list has all the room while no process is open: the pane
+		// that goes is the details', which the size is of here.
+		details := a.live(func() bool { return len(ps.tabs) > 0 })
+		a.split(splitDivider{
+			shown:  func() float32 { return 100 - a.processes.listPct },
+			set:    func(v float32) { a.processes.listPct = 100 - v },
+			reset:  100 - defaultProcListPct,
+			limits: func() splitLimits { return procListLimits },
+			end:    true,
+		}, func() { a.procList(s) }, func() {
+			ui.Show(details, func() { a.procDetails(s) })
+		}).Collapsed(func() bool { return !details() }).Style(style.Grow(1))
 	})
 }
 
-func (a *App) procToolbar(c *ui.Context, s *Session) {
+func (a *App) procToolbar(s *Session) {
 	ps := &s.procs
-	ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.SearchField(c, &ps.filter).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Width(320).Shrink(1).MinWidth(120)
-		switch {
-		case !execAllowed(s.Host):
-			widgets.Muted(c, locales.MonitorOff())
-		case errors.Is(ps.err, monitor.ErrNotLinux):
-			widgets.Muted(c, locales.ProcOnlyLinux())
-		case ps.err != nil:
-			msg := locales.ProcListFailed(describeProcError(ps.err))
-			ui.Text(c, msg).TextColor(theme.Danger).SingleLine().Shrink(1).MinWidth(0).Tooltip(msg)
-		case s.status == statusConnected && !ps.loaded:
-			ui.Spinner(c).Label(locales.ProcReading())
-			// One line, cut short in a narrow column.
-			widgets.Muted(c, locales.ProcReading()).SingleLine().Shrink(1).MinWidth(0)
-		case ps.loaded:
-			n, shown := len(ps.list), len(ps.shown())
-			text := locales.ProcCount(n)
-			if shown != n {
-				text = locales.ProcCountFiltered(shown, n)
+	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.SearchField(a.bound(&ps.filter)).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
+		type note struct {
+			text            string
+			failed, reading bool
+			count           bool
+		}
+		ui.DynamicOn(a.live(func() note {
+			switch {
+			case !execAllowed(s.Host):
+				return note{text: locales.MonitorOff()}
+			case errors.Is(ps.err, monitor.ErrNotLinux):
+				return note{text: locales.ProcOnlyLinux()}
+			case ps.err != nil:
+				return note{text: locales.ProcListFailed(describeProcError(ps.err)), failed: true}
+			case s.status == statusConnected && !ps.loaded:
+				return note{text: locales.ProcReading(), reading: true}
+			case ps.loaded:
+				n, shown := len(ps.list), len(ps.shown())
+				if shown != n {
+					return note{text: locales.ProcCountFiltered(shown, n), count: true}
+				}
+				return note{text: locales.ProcCount(n), count: true}
 			}
-			widgets.Muted(c, text).SingleLine().Shrink(0)
-		}
-		ui.Spacer(c)
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+			return note{}
+		}), func(n note) {
+			switch {
+			case n.text == "":
+			case n.failed:
+				ui.Text(n.text).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(n.text)
+			case n.reading:
+				ui.Spinner().Label(n.text)
+				// One line, cut short in a narrow column.
+				widgets.Muted(n.text).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			case n.count:
+				widgets.Muted(n.text).Style(style.SingleLine(true), style.NoShrink(true))
+			default:
+				widgets.Muted(n.text)
+			}
+		})
+		ui.Spacer()
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			ps.poll.pollNow()
-		}
+		})
 	})
 }
 
-func (a *App) procList(c *ui.Context, s *Session) {
+func (a *App) procList(s *Session) {
 	ps := &s.procs
-	view := ps.shown()
-	if errors.Is(ps.err, monitor.ErrNotLinux) {
-		view = nil
-	}
-	// The choice follows its process as the rows move.
-	ps.row = slices.IndexFunc(view, func(p monitor.Process) bool { return p.PID == ps.pid })
-	ps.table.Selected = &ps.row
-	ps.table.Sort = &ps.sort
-	ps.table.KeepOffset = true
-	ps.table.Key = func(i int) any { return view[i].PID }
-	ps.table.Label = func(i int) string { return strconv.Itoa(view[i].PID) + " " + view[i].Name }
-	ps.table.CellMenu = func(m *ui.Menu, row, col int) {
-		if row >= 0 && row < len(view) {
-			ps.pid = view[row].PID
-			a.procMenu(c, m, s, view[row])
+	view := a.live(func() []monitor.Process {
+		if errors.Is(ps.err, monitor.ErrNotLinux) {
+			return nil
 		}
-	}
-	connected := s.status == statusConnected
-	t := ui.Table(c, &ps.table, procColumns(), len(view), func(row, col int) {
-		p := view[row]
+		return ps.shown()
+	})
+	t := ui.Table(view, func(p monitor.Process) int { return p.PID }, procColumns(), func(p monitor.Process, col int) {
 		switch col {
 		case 0:
-			ui.Text(c, strconv.Itoa(p.PID)).SingleLine()
+			ui.Text(strconv.Itoa(p.PID)).Style(style.SingleLine(true))
 		case 1:
-			ui.Text(c, p.User).SingleLine()
+			ui.Text(p.User).Style(style.SingleLine(true))
 		case 2:
-			ui.Text(c, formatSize(int64(p.RSS))).SingleLine()
+			ui.Text(formatSize(int64(p.RSS))).Style(style.SingleLine(true))
 		case 3:
-			ui.Text(c, fmt.Sprintf("%.1f", p.CPU)).SingleLine()
+			ui.Text(fmt.Sprintf("%.1f", p.CPU)).Style(style.SingleLine(true))
 		case 4:
-			ui.Text(c, p.Name).SingleLine()
+			ui.Text(p.Name).Style(style.SingleLine(true))
 		case 5:
-			ui.Text(c, p.Args).SingleLine().Tooltip(p.Args)
+			ui.Text(p.Args).Style(style.SingleLine(true)).Tooltip(p.Args)
 		case 6:
-			ui.Text(c, orDash(p.Path)).SingleLine()
+			ui.Text(orDash(p.Path)).Style(style.SingleLine(true))
 		}
-	}).Grow(1).Label(locales.TabProcesses())
-	if !connected {
-		t.Opacity(0.5) // the last list, from before the connection ended
-	}
-	if ps.row >= 0 && ps.row < len(view) {
-		ps.pid = view[ps.row].PID
-	}
-	if t.Submitted() && ps.row >= 0 && ps.row < len(view) {
-		a.openProcTab(s, view[ps.row])
-	}
+	}).RowHeight(0).Select(a.bound(&ps.pid)).Sort(a.bound(&ps.sort)).
+		RowLabel(func(p monitor.Process) string { return strconv.Itoa(p.PID) + " " + p.Name }).
+		CellMenu(func(m *ui.Menu, p monitor.Process, _ int) {
+			ps.pid = p.PID
+			a.changed()
+			a.procMenu(m, s, p)
+		}).
+		OnActivate(a.onWith(func(p monitor.Process) { a.openProcTab(s, p) })).
+		Label(locales.TabProcesses()).Style(style.Grow(1), style.Opacity(a.live(func() float32 {
+		if s.status != statusConnected {
+			return 0.5 // the last list, from before the connection ended
+		}
+		return 1
+	})))
+	t.Rows.KeepOffset(true)
+	keepTable(&ps.place, t)
 }
 
 func orDash(s string) string {
@@ -344,33 +361,28 @@ func orDash(s string) string {
 }
 
 // procMenu is the context menu of p's row.
-func (a *App) procMenu(c *ui.Context, m *ui.Menu, s *Session, p monitor.Process) {
+func (a *App) procMenu(m *ui.Menu, s *Session, p monitor.Process) {
+	c := ui.Current()
 	connected := s.status == statusConnected
-	if m.Item(locales.ProcCopyPID()).Chosen() {
+	m.Item(locales.ProcCopyPID()).OnClick(func() {
 		c.WriteClipboard(strconv.Itoa(p.PID))
-	}
-	if m.Item(locales.ProcCopyCommand()).Chosen() {
+	})
+	m.Item(locales.ProcCopyCommand()).OnClick(func() {
 		c.WriteClipboard(p.Args)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.ProcOpenDetails()).Disabled(!connected).Chosen() && connected {
-		a.openProcTab(s, p)
-	}
+	m.Item(locales.ProcOpenDetails()).Disabled(!connected).OnClick(a.on(func() { a.openProcTab(s, p) }))
 	m.Separator()
 	m.Submenu(locales.ProcSendSignal(), func(m *ui.Menu) {
 		for _, sig := range monitor.Signals {
-			if m.Item("SIG"+sig).ID(sig).Subtitle(signalText(sig)).Disabled(!connected).Chosen() && connected {
-				a.askSignal(s, p, sig, false)
-			}
+			m.Item("SIG" + sig).ID(sig).Subtitle(signalText(sig)).Disabled(!connected).OnClick(a.on(func() { a.askSignal(s, p, sig, false) }))
 		}
 	})
-	if m.Item(locales.ProcKill()).Danger().Disabled(!connected).Chosen() && connected {
-		a.askSignal(s, p, "TERM", true)
-	}
+	m.Item(locales.ProcKill()).Danger().Disabled(!connected).OnClick(a.on(func() { a.askSignal(s, p, "TERM", true) }))
 	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
+	m.Item(locales.Refresh()).OnClick(func() {
 		s.procs.poll.pollNow()
-	}
+	})
 }
 
 // signalText says what sig does, for the menu and the dialog.
@@ -415,7 +427,7 @@ func (a *App) openProcTab(s *Session, p monitor.Process) {
 		ps.tab = i
 		return
 	}
-	t := &procTab{pid: p.PID, name: p.Name, start: p.Start, envRow: -1}
+	t := &procTab{pid: p.PID, name: p.Name, start: p.Start}
 	ps.tabs = append(ps.tabs, t)
 	ps.tab = len(ps.tabs) - 1
 	a.readProcTab(s, t)
@@ -477,88 +489,101 @@ func (a *App) closeProcTab(s *Session, i int) {
 
 // procDetails is the tabs of the processes opened, and the details of
 // the one chosen.
-func (a *App) procDetails(c *ui.Context, s *Session) {
+func (a *App) procDetails(s *Session) {
 	ps := &s.procs
-	ps.tab = min(max(ps.tab, 0), len(ps.tabs)-1)
-	closed := -1
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Background(colors.sidebar).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).PaddingX(4).Shrink(0).Children(func() {
-			tabs := ui.TabsBase(c, &ps.tab, len(ps.tabs))
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
-				for i, t := range ps.tabs {
-					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
-					selected := i == ps.tab
-					if selected {
-						tab.Background(theme.Background)
-					}
-					hovered := tab.Hovered()
-					tab.Children(func() {
-						if selected {
-							ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(2).Background(theme.Accent)
-						}
-						name := ui.Text(c, t.title()).SingleLine().Shrink(1).MinWidth(0).FontSize(12.5)
-						if !selected {
-							name.TextColor(theme.TextMuted)
-						}
-						if procTabClose(c, hovered || selected) {
-							closed = i
-						}
-					})
-				}
-			})
-			if t := ps.tabs[ps.tab]; t != nil {
-				a.procTabTools(c, s, t)
+	a.detailTabs(&ps.tab, func() []*procTab { return ps.tabs }, (*procTab).title,
+		func(t *procTab) { a.closeProcTab(s, slices.Index(ps.tabs, t)) },
+		func(t *procTab) { a.procTabTools(s, t) },
+		func(t *procTab) { a.procTabView(s, t) })
+}
+
+// detailTabs is the strip of the tabs opened below a panel's list, each
+// named by title and closed with close, sel the place of the one chosen:
+// its tools at the end of the strip, and its view below.
+func (a *App) detailTabs[T comparable](sel *int, tabs func() []T, title func(T) string, close, tools, view func(T)) {
+	var none T
+	chosen := a.live(func() T { return at(tabs(), min(max(*sel, 0), len(tabs())-1)) })
+	ofChosen := func(show func(T)) {
+		ui.DynamicOn(chosen, func(t T) {
+			if t != none {
+				show(t)
 			}
 		})
-		if t := ps.tabs[ps.tab]; t != nil {
-			a.procTabView(c, s, t)
-		}
-	})
-	if closed >= 0 {
-		a.closeProcTab(s, closed)
 	}
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			strip := ui.TabsBase(a.bound(sel))
+			strip.List.Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
+				ui.For(a.live(func() []T { return slices.Clone(tabs()) }), func(t T) T { return t }, func(t T) {
+					title := a.live(func() string { return title(t) })
+					tab := strip.Tab().Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(5, 6, 4, 10),
+						style.MinWidth(0), style.Shrink(1), style.BorderWidth(0, 1, 0, 0), style.BorderColor(colors.line), style.Checked(style.Background(style.Palette.Background))).Tooltip(title).Group()
+					selected := func() bool { return chosen() == t }
+					tab.Children(func() {
+						ui.Show(selected, func() {
+							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(style.Palette.Accent))
+						})
+						ui.Text(title).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5), style.TextColor(func() style.Color {
+							if selected() {
+								return style.Palette.Text
+							}
+							return style.Palette.TextMuted
+						}))
+						procTabClose(selected).OnClick(a.on(func() { close(t) }))
+					})
+				})
+			})
+			ofChosen(tools)
+		})
+		ofChosen(view)
+	})
 }
 
 // procTabClose is the × of a process's tab, shown while the pointer is
-// over the tab or it is chosen; it tells whether it was clicked.
-func procTabClose(c *ui.Context, show bool) bool {
+// over the tab, or the tab is chosen.
+func procTabClose(chosen func() bool) ui.Element {
 	label := locales.Close()
-	b := ui.Box(c.Key("close")).Size(16, 16).Center().Radius(4).Role(ui.RoleButton).Label(label).Tooltip(label).Shrink(0)
-	over := b.Hovered()
-	if over {
-		b.Background(theme.Text.Alpha(0.08))
-	}
-	b.Children(func() {
-		if show || over {
-			ui.Icon(c, icons.Get("x")).FontSize(12).TextColor(theme.TextMuted)
-		}
+	return ui.Box().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Hover(style.Background(style.Palette.Text.Alpha(0.08)))).
+		Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+		ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Opacity(func() float32 {
+			if chosen() {
+				return 1
+			}
+			return 0
+		}), style.GroupHover(style.Opacity(1)))
 	})
-	return b.Clicked()
 }
 
-func (a *App) procTabView(c *ui.Context, s *Session, t *procTab) {
-	connected := s.status == statusConnected
-	ui.Column(c.Key(t)).Grow(1).MinHeight(0).Children(func() {
-		switch {
-		case t.loading && t.d.PID == 0:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(10).Children(func() {
-				ui.Spinner(c).Label(locales.ReadingServerInfo())
-				widgets.Muted(c, locales.ReadingServerInfo())
-			})
-			return
-		case t.err != nil && t.d.PID == 0:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(8, 10).Children(func() {
-				ui.Text(c, procDetailsError(t)).TextColor(theme.Danger).Shrink(1).MinWidth(0)
-				if connected && ui.Button(c, locales.Retry()).Clicked() {
-					a.readProcTab(s, t)
-				}
-			})
-			return
-		}
-		split := ui.SplitPercent(c, &a.processes.fieldsPct, func() { a.procFields(c, t) }, func() { a.procEnv(c, t) }).
-			SplitReset(defaultProcFieldsPct).Grow(1)
-		a.splitMoved(c, split, &a.processes.fieldsPct, procFieldsLimits)
+func (a *App) procTabView(s *Session, t *procTab) {
+	type look struct{ loading, failed bool }
+	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.DynamicOn(a.live(func() look {
+			none := t.d.PID == 0
+			return look{none && t.loading, none && t.err != nil}
+		}), func(l look) {
+			switch {
+			case l.loading:
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10)).Children(func() {
+					ui.Spinner().Label(locales.ReadingServerInfo())
+					widgets.Muted(locales.ReadingServerInfo())
+				})
+				return
+			case l.failed:
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
+					ui.Text(a.live(func() string { return procDetailsError(t) })).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0))
+					ui.Show(a.live(func() bool { return s.status == statusConnected }), func() {
+						ui.Button(locales.Retry()).OnClick(a.on(func() { a.readProcTab(s, t) }))
+					})
+				})
+				return
+			}
+			a.split(splitDivider{
+				shown:  func() float32 { return a.processes.fieldsPct },
+				set:    func(v float32) { a.processes.fieldsPct = v },
+				reset:  defaultProcFieldsPct,
+				limits: func() splitLimits { return procFieldsLimits },
+			}, func() { a.procFields(t) }, func() { a.procEnv(t) }).Style(style.Grow(1))
+		})
 	})
 }
 
@@ -589,38 +614,59 @@ func procFields(t *procTab) []procField {
 
 // procTabTools are the buttons of the chosen process's tab, at the end
 // of the tab strip: copying its details, and reading them again.
-func (a *App) procTabTools(c *ui.Context, s *Session, t *procTab) {
-	ui.Row(c.Key(t)).Gap(4).AlignItems(ui.Center).PaddingX(4).Shrink(0).Children(func() {
-		if t.loading {
-			ui.Spinner(c).Label(locales.ReadingServerInfo())
-		} else if t.err != nil && t.d.PID != 0 {
-			// Read before: the details stay, with why they are not new.
-			msg := procDetailsError(t)
-			ui.Text(c, msg).TextColor(theme.Danger).FontSize(12).SingleLine().MaxWidth(320).Tooltip(msg)
+func (a *App) procTabTools(s *Session, t *procTab) {
+	c := ui.Current()
+	ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 4, 0, 4), style.NoShrink(true)).Children(func() {
+		type look struct {
+			loading bool
+			err     string
 		}
-		if widgets.IconButton(c, "copy", locales.Copy()).Clicked() && t.d.PID != 0 {
-			c.WriteClipboard(procDetailsSummary(t))
-		}
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() && s.status == statusConnected {
-			a.readProcTab(s, t)
-		}
+		ui.DynamicOn(a.live(func() look {
+			switch {
+			case t.loading:
+				return look{loading: true}
+			case t.err != nil && t.d.PID != 0:
+				// Read before: the details stay, with why they are not new.
+				return look{err: procDetailsError(t)}
+			}
+			return look{}
+		}), func(l look) {
+			switch {
+			case l.loading:
+				ui.Spinner().Label(locales.ReadingServerInfo())
+			case l.err != "":
+				ui.Text(l.err).Style(style.TextColor(style.Palette.Danger), style.FontSize(12), style.SingleLine(true), style.MaxWidth(320)).Tooltip(l.err)
+			}
+		})
+		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
+			if t.d.PID != 0 {
+				c.WriteClipboard(procDetailsSummary(t))
+			}
+		})
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(a.on(func() {
+			if s.status == statusConnected {
+				a.readProcTab(s, t)
+			}
+		}))
 	})
 }
 
-func (a *App) procFields(c *ui.Context, t *procTab) {
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 10, 8, 10).Gap(6).Children(func() {
-			for i, f := range procFields(t) {
-				ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Start).Children(func() {
-					widgets.Muted(c, f.label).Width(120).Shrink(0)
-					ui.Row(c).Gap(8).Grow(1).MinWidth(0).Wrap().Children(func() {
-						ui.Text(c, f.value).Selectable()
-						if f.denied {
-							widgets.Muted(c, locales.ProcNeedsRoot()).FontSize(11.5)
-						}
+func (a *App) procFields(t *procTab) {
+	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Padding(8, 10, 8, 10), style.Gap(6)).Children(func() {
+			fields := func() []procField { return procFields(t) }
+			a.rows(func() int { return len(fields()) }, func(i int) {
+				f := a.live(func() procField { return at(fields(), i) })
+				ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
+					widgets.Muted(func() string { return f().label }).Style(style.Width(120), style.NoShrink(true))
+					ui.Row().Style(style.Gap(8), style.Grow(1), style.MinWidth(0), style.Wrap(true)).Children(func() {
+						ui.Text(func() string { return f().value }).Selectable()
+						ui.Show(func() bool { return f().denied }, func() {
+							widgets.Muted(locales.ProcNeedsRoot()).Style(style.FontSize(11.5))
+						})
 					})
 				})
-			}
+			})
 		})
 	})
 }
@@ -648,48 +694,43 @@ func envColumns() []ui.TableColumn {
 	}
 }
 
-func (a *App) procEnv(c *ui.Context, t *procTab) {
-	env := t.d.Env
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Padding(4, 8, 4, 10).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProcEnvironment()).Bold()
-			if t.d.EnvDenied {
-				widgets.Muted(c, "- "+locales.ProcNeedsRoot())
-			} else {
-				widgets.Muted(c, strconv.Itoa(len(env)))
-			}
-			ui.Spacer(c)
-			cp := widgets.IconButton(c, "copy", locales.EnvCopyAll())
-			if cp.Clicked() && len(env) > 0 {
-				c.WriteClipboard(envText(env))
-			}
+func (a *App) procEnv(t *procTab) {
+	c := ui.Current()
+	env := func() []monitor.EnvVar { return t.d.Env }
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Row().Style(style.Padding(4, 8, 4, 10), style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.ProcEnvironment()).Style(style.FontWeight(style.Bold))
+			widgets.Muted(a.live(func() string {
+				if t.d.EnvDenied {
+					return "- " + locales.ProcNeedsRoot()
+				}
+				return strconv.Itoa(len(env()))
+			}))
+			ui.Spacer()
+			widgets.IconButton("copy", locales.EnvCopyAll()).OnClick(func() {
+				if len(env()) > 0 {
+					c.WriteClipboard(envText(env()))
+				}
+			})
 		})
-		t.env.Selected = &t.envRow
-		t.env.Label = func(i int) string { return env[i].Name }
-		t.env.CellMenu = func(m *ui.Menu, row, col int) {
-			if row < 0 || row >= len(env) {
-				return
-			}
-			v := env[row]
-			if m.Item(locales.EnvCopyValue()).Chosen() {
-				c.WriteClipboard(v.Value)
-			}
-			if m.Item(locales.EnvCopyPair()).Chosen() {
-				c.WriteClipboard(v.Name + "=" + v.Value)
-			}
-			m.Separator()
-			if m.Item(locales.EnvCopyAll()).Chosen() {
-				c.WriteClipboard(envText(env))
-			}
-		}
-		ui.Table(c, &t.env, envColumns(), len(env), func(row, col int) {
-			v := env[row]
+		// By place: a name may be there twice.
+		tbl := ui.Table(a.live(func() []int { return places(len(env())) }), func(i int) int { return i }, envColumns(), func(i, col int) {
+			v := a.live(func() monitor.EnvVar { return at(env(), i) })
 			if col == 0 {
-				ui.Text(c, v.Name).SingleLine()
+				ui.Text(func() string { return v().Name }).Style(style.SingleLine(true))
 			} else {
-				ui.Text(c, v.Value).SingleLine().Tooltip(v.Value)
+				value := func() string { return v().Value }
+				ui.Text(value).Style(style.SingleLine(true)).Tooltip(value)
 			}
-		}).Grow(1).Label(locales.ProcEnvironment())
+		}).RowHeight(0).Select(ui.NewSignal(-1)).RowLabel(func(i int) string { return at(env(), i).Name }).
+			CellMenu(func(m *ui.Menu, i, _ int) {
+				v := at(env(), i)
+				m.Item(locales.EnvCopyValue()).OnClick(func() { c.WriteClipboard(v.Value) })
+				m.Item(locales.EnvCopyPair()).OnClick(func() { c.WriteClipboard(v.Name + "=" + v.Value) })
+				m.Separator()
+				m.Item(locales.EnvCopyAll()).OnClick(func() { c.WriteClipboard(envText(env())) })
+			}).Label(locales.ProcEnvironment()).Style(style.Grow(1))
+		keepTable(&t.envPlace, tbl)
 	})
 }
 
@@ -811,59 +852,67 @@ func signalErrorText(err error) string {
 
 // signalDialogs draws the signal dialog while it is open, as a modal of
 // the main window: dialogs calls it.
-func (a *App) signalDialogs(c *ui.Context) {
-	d := a.processes.dlg
-	if d == nil || !a.dialogHere(d.s) && a.isOpen(d.s) {
-		return
-	}
-	open := true
-	ui.Modal(c, &open, func() { a.signalDialogView(c, d) })
-	// Closed, or its session is gone.
-	if !open || d.s.status != statusConnected || !a.isOpen(d.s) {
-		if a.processes.dlg == d {
+func (a *App) signalDialogs() {
+	// Its session is gone.
+	a.follow(func() {
+		if d := a.processes.dlg; d != nil && (d.s.status != statusConnected || !a.isOpen(d.s)) {
 			a.closeSignalDialog()
+			a.changed()
 		}
-	}
+	})
+	a.dialog(func() *signalDialog {
+		if d := a.processes.dlg; d != nil && a.dialogHere(d.s) {
+			return d
+		}
+		return nil
+	}, func(*signalDialog) { a.closeSignalDialog() }, a.signalDialogView)
 }
 
-func (a *App) signalDialogView(c *ui.Context, d *signalDialog) {
-	ui.Column(c).Width(420).Gap(12).Children(func() {
-		var title, body, ok string
-		switch {
-		case d.gone:
-			title, body = d.name+" ("+strconv.Itoa(d.pid)+")", locales.ProcAlreadyEnded()
-		case d.still:
-			title, body, ok = locales.KillStillTitle(d.name, strconv.Itoa(d.pid)), locales.KillStillBody(), locales.ForceKill()
-		case d.kill:
-			title, body, ok = locales.KillTitle(d.name, strconv.Itoa(d.pid)), locales.KillBody(int(killWait/time.Second)), locales.ProcKillButton()
-		default:
-			title, body, ok = locales.SignalTitle("SIG"+d.sig, d.name, strconv.Itoa(d.pid)), signalText(d.sig), locales.SignalSend()
-		}
-		ui.Text(c, title).FontSize(16).Bold()
-		ui.Text(c, body)
-		if d.err != nil && !d.gone {
-			ui.Text(c, signalErrorText(d.err)).TextColor(theme.Danger).MaxLines(3)
-		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if d.busy {
-				ui.Spinner(c)
-				if d.waiting {
-					widgets.Muted(c, locales.KillWaiting())
+func (a *App) signalDialogView(d *signalDialog, _ ui.Element) {
+	type look struct {
+		title, body, ok, err string
+		gone                 bool
+	}
+	ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
+		ui.DynamicOn(a.live(func() look {
+			var l look
+			pid := strconv.Itoa(d.pid)
+			switch {
+			case d.gone:
+				return look{title: d.name + " (" + pid + ")", body: locales.ProcAlreadyEnded(), gone: true}
+			case d.still:
+				l = look{title: locales.KillStillTitle(d.name, pid), body: locales.KillStillBody(), ok: locales.ForceKill()}
+			case d.kill:
+				l = look{title: locales.KillTitle(d.name, pid), body: locales.KillBody(int(killWait / time.Second)), ok: locales.ProcKillButton()}
+			default:
+				l = look{title: locales.SignalTitle("SIG"+d.sig, d.name, pid), body: signalText(d.sig), ok: locales.SignalSend()}
+			}
+			if d.err != nil {
+				l.err = signalErrorText(d.err)
+			}
+			return l
+		}), func(l look) {
+			ui.Text(l.title).Style(style.FontSize(16), style.FontWeight(style.Bold))
+			ui.Text(l.body)
+			if l.err != "" {
+				ui.Text(l.err).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
+			}
+			busy := a.live(func() bool { return d.busy })
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Show(busy, func() { ui.Spinner() })
+				ui.Show(a.live(func() bool { return d.busy && d.waiting }), func() { widgets.Muted(locales.KillWaiting()) })
+				ui.Spacer()
+				if l.gone {
+					ui.PrimaryButton(locales.Close()).OnClick(a.on(a.closeSignalDialog))
+					return
 				}
-			}
-			ui.Spacer(c)
-			if d.gone {
-				if ui.PrimaryButton(c, locales.Close()).Clicked() {
-					a.closeSignalDialog()
-				}
-				return
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				a.closeSignalDialog()
-			}
-			if ui.PrimaryButton(c, ok).Disabled(d.busy).Clicked() && a.processes.dlg == d {
-				a.sendSignal(d)
-			}
+				ui.Button(locales.Cancel()).OnClick(a.on(a.closeSignalDialog))
+				ui.PrimaryButton(l.ok).Disabled(busy).OnClick(a.on(func() {
+					if a.processes.dlg == d {
+						a.sendSignal(d)
+					}
+				}))
+			})
 		})
 	})
 }

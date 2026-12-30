@@ -53,7 +53,7 @@ func TestFileSortOrder(t *testing.T) {
 	for _, tc := range fileSortCases {
 		for _, descending := range []bool{false, true} {
 			t.Run(tc.column+map[bool]string{false: "/ascending", true: "/descending"}[descending], func(t *testing.T) {
-				f := fileState{entries: fileSortSample(), row: 2}
+				f := fileState{chosen: ui.NewSet[string](), entries: fileSortSample(), row: 2}
 				f.sort.Column, f.sort.Descending = tc.column, descending
 				f.chosen.Add("middle.sh")
 				f.chosen.Add("alpha.log")
@@ -73,7 +73,7 @@ func TestFileSortOrder(t *testing.T) {
 	}
 	// Compare bytes without subtraction overflow, and keep name ties
 	// deterministic even when the initial listing uses another order.
-	f := fileState{row: -1, entries: []remotefs.Entry{
+	f := fileState{chosen: ui.NewSet[string](), row: -1, entries: []remotefs.Entry{
 		{Name: "huge", Size: math.MaxInt64}, {Name: "a", Size: 9}, {Name: "A", Size: 9},
 		{Name: "small", Size: 2}, {Name: "missing", Link: true, Broken: true, Size: 1},
 		{Name: "linked-dir", Link: true, Mode: fs.ModeDir},
@@ -104,14 +104,15 @@ func TestFileTableSortHeaders(t *testing.T) {
 	a, p := testApp(t)
 	s := fileSortSession(a)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	for _, language := range []string{"en", "zh-Hans"} {
 		p.SetLocale(language)
 		s.files.sort.Column, s.files.sort.Descending = "name", false
+		a.changed()
 		tt.Frame()
-		tt.ClickAt(rowCenter(t, tt, "alpha.log"))
-		if err := tt.ClickWith(ui.Cmd, "middle.sh"); err != nil {
+		tt.ClickAt(pt(rowCenter(t, tt, "alpha.log")))
+		if err := clickWith(tt, ui.Cmd, "middle.sh"); err != nil {
 			t.Fatal(err)
 		}
 		if !s.files.chosen.Has("alpha.log") || !s.files.chosen.Has("middle.sh") {
@@ -121,6 +122,7 @@ func TestFileTableSortHeaders(t *testing.T) {
 		for _, tc := range fileSortCases {
 			header := map[string]string{"name": locales.ColName(), "size": locales.ColSize(), "type": locales.ColType(), "modified": locales.ColModified(), "perms": locales.ColPermissions()}[tc.column]
 			// Name is already active; its first click reverses the default.
+			a.changed()
 			for _, descending := range []bool{tc.column == "name", tc.column != "name"} {
 				if err := tt.Click(header); err != nil {
 					t.Fatal(err)
@@ -160,7 +162,7 @@ func TestFileTableSortHeaders(t *testing.T) {
 		if s.files.sort != before {
 			t.Fatal("the owner column unexpectedly sorts")
 		}
-		if err := tt.ClickWith(ui.Shift, "alpha.log"); err != nil {
+		if err := clickWith(tt, ui.Shift, "alpha.log"); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(s.files.chosenNames(), []string{"middle.sh", "zeta.bin", "alpha.log"}) {
@@ -178,7 +180,7 @@ func TestFileSortTypeLanguageChange(t *testing.T) {
 	s.files.chosen.Add("plain")
 	a.active = 0
 	p.SetLocale("en")
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
 	if got := fileSortNames(&s.files); !slices.Equal(got, []string{"missing", "plain", "linked", "archive.zip"}) {
@@ -199,7 +201,7 @@ func TestFileSortRefreshRevealAndKeyboard(t *testing.T) {
 	if err := f.tt.Click(locales.ColSize()); err != nil {
 		t.Fatal(err)
 	}
-	f.tt.ClickAt(rowCenter(t, f.tt, "app.yaml"))
+	f.tt.ClickAt(pt(rowCenter(t, f.tt, "app.yaml")))
 	row := f.s.files.row
 	if err := os.WriteFile(filepath.Join(f.dir, "app.yaml"), bytes.Repeat([]byte("a"), 30_000), 0o640); err != nil {
 		t.Fatal(err)
@@ -209,6 +211,7 @@ func TestFileSortRefreshRevealAndKeyboard(t *testing.T) {
 	if f.s.files.cursorName() != "app.yaml" || f.s.files.row == row || !f.s.files.chosen.Has("app.yaml") || f.s.files.sort.Column != "size" {
 		t.Fatal("refresh did not preserve the sorted file cursor")
 	}
+	f.a.changed()
 	f.tt.Key(0, ui.KeyF2)
 	f.tt.Frame()
 	if f.a.fileDlg == nil || f.a.fileDlg.old != "app.yaml" {
@@ -226,7 +229,8 @@ func TestFileSortRefreshRevealAndKeyboard(t *testing.T) {
 		t.Fatal("reveal used the row from before sorting")
 	}
 	// Re-enter the table after closing the rename dialog's text input.
-	f.tt.ClickAt(rowCenter(t, f.tt, "notes.txt"))
+	f.a.changed()
+	f.tt.ClickAt(pt(rowCenter(t, f.tt, "notes.txt")))
 	f.tt.Key(0, ui.KeyEnter)
 	f.tt.Frame()
 	if !f.a.windowOpen(WindowFileEditor) {
@@ -256,18 +260,20 @@ func TestFileSortSessionIsolation(t *testing.T) {
 	a, p := testApp(t)
 	first, second := fileSortSession(a), fileSortSession(a)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 900)
+	tt := newTester(t, a.View, 1280, 900)
 	p.tt = tt
 	tt.Frame()
 	if err := tt.Click(locales.ColName()); err != nil {
 		t.Fatal(err)
 	}
 	a.active = 1
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.ColPermissions()); err != nil {
 		t.Fatal(err)
 	}
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	if first.files.sort.Column != "name" || !first.files.sort.Descending || second.files.sort.Column != "perms" || second.files.sort.Descending {
 		t.Fatal("sessions shared their file sort")

@@ -9,7 +9,9 @@ import (
 	"os"
 
 	"github.com/egoist/mygo/ui"
+	_ "golang.org/x/image/bmp" // for ui.DecodeBitmap, as webp
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 )
 
 // Reading the background image: the file whole, then its pixels, at most

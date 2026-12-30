@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -93,85 +94,105 @@ func (a *App) saveKeyChoice(h *config.Host, ed *connEditor) {
 // this computer does not have is a warning, not an error that keeps OK
 // from saving: on a device the host was synced to, the rest of the host
 // can still be edited, and saving keeps its reference (saveKeyChoice).
-func (a *App) keySelectField(c *ui.Context, ed *connEditor) {
-	a.refreshKeyChoice(ed)
-	f := ui.Field(c, locales.FieldKey(), func() { a.keySelect(c, ed) })
-	switch {
-	case ed.key.missing:
-		f.Error(locales.ErrKeyNotHereEditor(shortFingerprint(ed.key.fingerprint)))
-	case !ed.key.file():
-		f.Description(locales.KeyPassphraseSaved())
-	}
+func (a *App) keySelectField(ed *connEditor) {
+	a.follow(func() {
+		was := ed.key
+		if a.refreshKeyChoice(ed); ed.key != was {
+			a.changed()
+		}
+	})
+	ui.Field(locales.FieldKey(), func() { a.keySelect(ed) }).Error(a.live(func() string {
+		if ed.key.missing {
+			return locales.ErrKeyNotHereEditor(shortFingerprint(ed.key.fingerprint))
+		}
+		return ""
+	})).Description(a.live(func() string {
+		if ed.key.missing || ed.key.file() {
+			return ""
+		}
+		return locales.KeyPassphraseSaved()
+	}))
 }
 
 // keySelect is the select of the keys by name, then "Key file".
-func (a *App) keySelect(c *ui.Context, ed *connEditor) {
-	keys := a.keyChoices()
-	cur := ed.key.id
-	switch {
-	case ed.key.missing:
-		cur = keyValueMissing
-	case cur == "":
-		cur = keyValueFile
-	}
-	sel := ui.SelectBase(c, &cur)
-	border := theme.Border
-	if ed.key.missing {
-		border = theme.Danger
-	}
-	trig := sel.Trigger.Label(locales.FieldKey()).Width(300).Padding(theme.Space(1.5), theme.Space(2.5)).Gap(theme.Space(1.5)).
-		Radius(theme.Radius).Background(theme.Surface).Border(1, border).AlignItems(ui.Center)
-	chosen := a.keys.Key(ed.key.id)
-	trig.Children(func() {
+func (a *App) keySelect(ed *connEditor) {
+	missing := a.live(func() bool { return ed.key.missing })
+	sel := ui.SelectBase(a.bind(func() string {
 		switch {
 		case ed.key.missing:
-			ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).TextColor(theme.Danger)
-			ui.Text(c, locales.KeyNotFound()).TextColor(theme.Danger).SingleLine().MinWidth(0)
-		case chosen != nil:
-			ui.Text(c, chosen.Name).SingleLine().MinWidth(0).Shrink(1)
-			ui.Text(c, chosen.Type).FontSize(12).TextColor(theme.TextMuted).SingleLine().Shrink(0)
-		default:
-			ui.Text(c, locales.KeyFileChoice()).SingleLine().MinWidth(0)
+			return keyValueMissing
+		case ed.key.id == "":
+			return keyValueFile
 		}
-		ui.Spacer(c)
-		ui.Icon(c, icons.Get("chevron-down")).FontSize(13).TextColor(theme.TextMuted)
+		return ed.key.id
+	}, func(value string) {
+		if value == keyValueFile {
+			ed.key.id, ed.key.missing = "", false
+		} else if k := a.keys.Key(value); k != nil {
+			ed.key.id, ed.key.missing, ed.key.fingerprint = k.ID, false, k.Fingerprint
+		}
+	}))
+	radius := lightTheme.Radius
+	sel.Trigger.Label(locales.FieldKey()).Style(s.Width(300), s.Padding(space(1.5), space(2.5)), s.Gap(space(1.5)),
+		s.Radius(radius), s.Background(s.Palette.Surface), s.BorderWidth(1), s.Align(s.Center), s.BorderColor(func() s.Color {
+			if missing() {
+				return s.Palette.Danger
+			}
+			return s.Palette.Border
+		})).Children(func() {
+		type shown struct {
+			missing    bool
+			name, kind string
+		}
+		ui.DynamicOn(a.live(func() shown {
+			at := shown{missing: ed.key.missing}
+			if k := a.keys.Key(ed.key.id); k != nil {
+				at.name, at.kind = k.Name, k.Type
+			}
+			return at
+		}), func(at shown) {
+			switch {
+			case at.missing:
+				ui.Icon(icons.Get("triangle-alert")).Style(s.FontSize(13), s.TextColor(s.Palette.Danger))
+				ui.Text(locales.KeyNotFound()).Style(s.TextColor(s.Palette.Danger), s.SingleLine(true), s.MinWidth(0))
+			case at.name != "":
+				ui.Text(at.name).Style(s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+				ui.Text(at.kind).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true))
+			default:
+				ui.Text(locales.KeyFileChoice()).Style(s.SingleLine(true), s.MinWidth(0))
+			}
+		})
+		ui.Spacer()
+		ui.Icon(icons.Get("chevron-down")).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 	})
 	sel.Popup(func(panel ui.Element) {
-		panel.Margin(theme.Space(1), 0, 0, 0).Padding(theme.Space(1)).Radius(theme.Radius+2).Background(theme.Background).
-			Border(1, theme.Border).Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.18)).Width(300)
-		item := func(value string, fill func(fg, muted ui.Color)) {
-			it := sel.Item(value).Padding(theme.Space(1.5), theme.Space(2.5)).Radius(theme.Radius).Gap(8).AlignItems(ui.Center)
-			fg, muted := theme.Text, theme.TextMuted
-			switch {
-			case it.Highlighted():
-				it.Background(theme.Accent)
-				fg, muted = theme.AccentText, theme.AccentText.Alpha(0.8)
-			case value == cur:
-				it.Background(theme.Surface)
-			}
-			it.Children(func() { fill(fg, muted) })
+		panel.Style(s.Padding(space(1)), s.Radius(radius+2), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.18)}), s.Width(300), s.Overflow(s.Scroll))
+		item := func(value, label string, fill func(muted func() s.Color)) {
+			it := sel.Item(value).Label(label).Style(s.Direction(s.Horizontal), s.Padding(space(1.5), space(2.5)), s.Radius(radius), s.Gap(8), s.Align(s.Center),
+				s.Checked(s.Background(s.Palette.Surface)), s.Focused(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
+			it.Children(func() {
+				fill(func() s.Color {
+					if it.Focused() {
+						return s.Palette.AccentText.Alpha(0.8)
+					}
+					return s.Palette.TextMuted
+				})
+			})
 		}
+		keys := ui.Untrack(a.keyChoices)
 		for _, k := range keys {
-			item(k.ID, func(fg, muted ui.Color) {
-				ui.Text(c, k.Name).TextColor(fg).SingleLine().MinWidth(0).Shrink(1)
-				ui.Spacer(c)
-				ui.Text(c, k.Type+" "+keyBits(k)).FontSize(12).TextColor(muted).SingleLine().Shrink(0)
+			item(k.ID, k.Name, func(muted func() s.Color) {
+				ui.Text(k.Name).Style(s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+				ui.Spacer()
+				ui.Text(k.Type+" "+keyBits(k)).Style(s.FontSize(12), s.TextColor(muted), s.SingleLine(true), s.NoShrink(true))
 			})
 		}
 		if len(keys) > 0 {
-			ui.Divider(c).Margin(theme.Space(1), theme.Space(2))
+			ui.Divider().Style(s.Margin(space(1), space(2)))
 		}
-		item(keyValueFile, func(fg, _ ui.Color) {
-			ui.Text(c, locales.KeyFileChoice()).TextColor(fg).SingleLine()
+		item(keyValueFile, locales.KeyFileChoice(), func(func() s.Color) {
+			ui.Text(locales.KeyFileChoice()).Style(s.SingleLine(true))
 		})
-	})
-	if !trig.Changed() {
-		return
-	}
-	switch k := a.keys.Key(cur); {
-	case cur == keyValueFile:
-		ed.key.id, ed.key.missing = "", false
-	case k != nil:
-		ed.key.id, ed.key.missing, ed.key.fingerprint = k.ID, false, k.Fingerprint
-	}
+	}, ui.Placement{Offset: space(1)})
 }

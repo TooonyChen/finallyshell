@@ -49,14 +49,15 @@ func TestConnectAllFromPage(t *testing.T) {
 			unreachable(a)
 			a.NewTab()
 			tab := a.sessions[0]
+			a.changed()
 			tt.Frame()
 
-			tt.RightClickAt(connRow(t, tt, "Production"))
+			tt.RightClickAt(pt(connRow(t, tt, "Production")))
 			tt.Frame()
-			if menu := tt.Menu(); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
+			if menu := menuOf(tt); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
 				t.Fatalf("menu %q", menu)
 			}
-			if err := tt.ChooseMenuItem(locales.ConnectAll()); err != nil {
+			if err := chooseItem(tt, locales.ConnectAll()); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
@@ -74,12 +75,12 @@ func TestConnectAllFromPage(t *testing.T) {
 			}
 
 			// A folder with only a deleted host has nothing to connect.
-			tt.RightClickAt(connRow(t, tt, "Empty"))
+			tt.RightClickAt(pt(connRow(t, tt, "Empty")))
 			tt.Frame()
-			if err := tt.ChooseMenuItem(locales.ConnectAll()); err == nil {
+			if err := chooseItem(tt, locales.ConnectAll()); err == nil {
 				t.Error("Connect all is enabled on an empty folder")
 			}
-			tt.CloseMenu()
+			closeMenu(tt)
 			if len(a.sessions) != 4 {
 				t.Errorf("%d sessions", len(a.sessions))
 			}
@@ -102,14 +103,15 @@ func TestConnectAllMenu(t *testing.T) {
 			managerHosts(a)
 			a.openManager()
 			w := p.windows[WindowManager]
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := newTester(t, func() {
+				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
-				w.view(c)
-			}, w.spec.Width, w.spec.Height)
+				w.view()
+			}, float32(w.spec.Width), float32(w.spec.Height))
 			tt.SetScale(2)
 			tt.SetLocale(lang)
 			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, "Production"))
+			tt.RightClickAt(pt(rowCenter(t, tt, "Production")))
 			tt.Frame()
 			if !tt.HasText(locales.ConnectAll()) {
 				t.Errorf("no %q; texts %q", locales.ConnectAll(), tt.Texts())
@@ -141,10 +143,11 @@ func TestConnectAllAsks(t *testing.T) {
 				want = append(want, id)
 			}
 			unreachable(a)
-			mainWin := ui.NewTester(a.View, 1280, 820)
+			mainWin := newTester(t, a.View, 1280, 820)
 			p.tt = mainWin
 			a.openManager()
 			tt := p.show(t, WindowManager)
+			a.changed()
 			tt.Frame()
 
 			rowMenu(t, tt, "Fleet", locales.ConnectAll())
@@ -190,6 +193,7 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	delete(a.passwords, "p3")
 	a.NewTab()
 	tab := a.sessions[0]
+	a.changed()
 	tt.Frame()
 
 	connMenu(t, tt, "Keys", locales.ConnectAll())
@@ -221,6 +225,7 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	// A prompt of a single connection is cancelled as before: nothing
 	// runs on.
 	a.openSession(a.hosts.Host("p1"))
+	a.changed()
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	tt.Frame()
 	if err := tt.Click(locales.Cancel()); err != nil {

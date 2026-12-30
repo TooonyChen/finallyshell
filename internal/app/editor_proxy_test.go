@@ -20,7 +20,7 @@ func choose(t *testing.T, tt *ui.Tester, label, option string) {
 		t.Fatalf("no select %q; texts %q", label, tt.Texts())
 	}
 	b := sel.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(pt(b.X+b.W/2, b.Y+b.H/2))
 	tt.Frame()
 	if err := tt.Click(option); err != nil {
 		t.Fatalf("%s: %v; texts %q", label, err, tt.Texts())
@@ -49,6 +49,7 @@ func TestEditorProxyPage(t *testing.T) {
 			h := proxyEditorHosts(a)
 			a.editConnection(h)
 			tt := editorWindow(t, a, p)
+			a.changed()
 			if err := tt.Click(locales.EditorPageProxy()); err != nil {
 				t.Fatal(err)
 			}
@@ -98,6 +99,7 @@ func TestEditorProxyPage(t *testing.T) {
 			// A jump host, from the other saved hosts.
 			a.editConnection(h)
 			tt = editorWindow(t, a, p)
+			a.changed()
 			if err := tt.Click(locales.EditorPageProxy()); err != nil {
 				t.Fatal(err)
 			}
@@ -109,7 +111,7 @@ func TestEditorProxyPage(t *testing.T) {
 				t.Errorf("jump; texts %q", tt.Texts())
 			}
 			sel, _ := tt.AccessByRole(ui.RolePopUpButton, locales.FieldJumpHost())
-			tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
+			tt.ClickAt(pt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2))
 			tt.Frame()
 			// Not web-1 itself.
 			if !tt.HasText("bastion (jump@203.0.113.5)") || !tt.HasText("root@10.0.1.30") || tt.HasText("web-1 (deploy@10.0.1.20)") {
@@ -133,6 +135,7 @@ func TestEditorProxyPage(t *testing.T) {
 			// None again: no proxy.
 			a.editConnection(h)
 			tt = editorWindow(t, a, p)
+			a.changed()
 			tt.Click(locales.EditorPageProxy())
 			choose(t, tt, locales.FieldProxyType(), locales.ProxyNone())
 			tt.Click(locales.Ok())
@@ -148,6 +151,7 @@ func TestEditorProxyErrors(t *testing.T) {
 	h := proxyEditorHosts(a)
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Click(locales.EditorPageProxy())
 	choose(t, tt, locales.FieldProxyType(), "SOCKS5")
 	typeInto(t, tt, locales.FieldPort(), "0")
@@ -156,8 +160,8 @@ func TestEditorProxyErrors(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	if a.editor.nav.Page != editorProxy || !tt.HasText(locales.ErrHostRequired()) || !tt.HasText(locales.ErrPortInvalid()) || h.Proxy != nil {
-		t.Fatalf("page %q; texts %q", a.editor.nav.Page, tt.Texts())
+	if a.editor.nav.Page.Peek() != editorProxy || !tt.HasText(locales.ErrHostRequired()) || !tt.HasText(locales.ErrPortInvalid()) || h.Proxy != nil {
+		t.Fatalf("page %q; texts %q", a.editor.nav.Page.Peek(), tt.Texts())
 	}
 	saveShot(t, tt, "editor-proxy-errors-en.png")
 	typeInto(t, tt, locales.FieldHost(), "proxy.example.com")
@@ -178,6 +182,7 @@ func TestEditorProxyErrors(t *testing.T) {
 	a.hosts.Host("db").Proxy = &config.ProxyConfig{Kind: config.ProxyJump, JumpHost: "h1"}
 	choose(t, tt, locales.FieldJumpHost(), "bastion (jump@203.0.113.5)")
 	loop := locales.ErrJumpLoop("web-1 → bastion → 10.0.1.30 → web-1")
+	a.changed()
 	if !tt.HasText(loop) || h.Proxy != nil {
 		t.Fatalf("no loop; texts %q", tt.Texts())
 	}
@@ -192,11 +197,13 @@ func TestEditorProxyErrors(t *testing.T) {
 
 	// Or one whose own jump host was deleted.
 	a.hosts.Host("db").Proxy = &config.ProxyConfig{Kind: config.ProxyJump, JumpHost: "gone"}
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.ErrJumpHostMissing("10.0.1.30")) {
 		t.Errorf("missing; texts %q", tt.Texts())
 	}
 	a.hosts.Host("db").Proxy = nil
+	a.changed()
 	tt.Click(locales.Ok())
 	if a.windowOpen(WindowEditor) || h.Proxy == nil || h.Proxy.JumpHost != "bastion" {
 		t.Fatalf("not saved: %+v", h.Proxy)
@@ -208,6 +215,7 @@ func TestEditorProxyErrors(t *testing.T) {
 	a.hosts = config.NewStore()
 	a.editor.proxy.hosts = a.hosts
 	tt = editorWindow(t, a, p)
+	a.changed()
 	tt.Type("solo.example.com")
 	tt.Click(locales.EditorPageProxy())
 	choose(t, tt, locales.FieldProxyType(), locales.ProxyJumpHost())
@@ -232,6 +240,7 @@ func TestEditorProxyKeepsUnknownKeys(t *testing.T) {
 	a.hosts.Add(&h)
 	a.editConnection(&h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Click(locales.EditorPageProxy())
 	typeInto(t, tt, locales.FieldPort(), "1090")
 	tt.Click(locales.Ok())

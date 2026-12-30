@@ -9,6 +9,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -129,6 +130,8 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 	}
 	// Not when the tab ended it itself, as it disconnects, closes or
 	// starts again: that terminal is gone from the pane already.
+	opts.OnKey = func(mods ui.Modifiers, key ui.Key) bool { return a.terminalKey(s, mods, key) }
+	opts.OnSearch = func(terminal.SearchStatus) { a.changed() }
 	opts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
 	term, err = terminal.New(opts)
 	if err != nil {
@@ -160,49 +163,47 @@ func (s *Session) target() string {
 // row of the list (active) the computer takes the row's text color, as
 // its thin lines would not show in the dot's on the accent; the line
 // under the name says the state.
-func sessionMark(c *ui.Context, s *Session, active bool) {
+func sessionMark(a *App, s *Session, active func() bool) {
 	if !s.isLocal() {
-		widgets.StatusDot(c, s.statusColor(theme))
+		widgets.StatusDot(a.live(s.statusColor))
 		return
 	}
-	color := s.statusColor(theme)
-	if active {
-		color = theme.AccentText
-	}
-	ui.Box(c).Size(8, 8).Center().Shrink(0).Children(func() {
-		ui.Icon(c, icons.Get("laptop")).FontSize(13).TextColor(color)
+	ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Icon(icons.Get("laptop")).Style(style.FontSize(13), style.TextColor(a.live(func() style.Color {
+			if active != nil && active() {
+				return style.Palette.AccentText
+			}
+			return s.statusColor()
+		})))
 	})
 }
 
 // localUnavailable is what a page of the bottom panel that reads a
 // server shows for a local terminal.
-func localUnavailable(c *ui.Context) {
-	ui.Column(c.Key("local-unavailable")).Grow(1).Children(func() {
-		widgets.Muted(c, locales.LocalNotAvailable()).Padding(12)
+func localUnavailable() {
+	ui.Column().Style(style.Grow(1)).Children(func() {
+		widgets.Muted(locales.LocalNotAvailable()).Style(style.Padding(12))
 	})
 }
 
 // localMonitor is the server monitor's place for a local terminal: a
 // muted line, no stats, no polling.
-func localMonitor(c *ui.Context) {
-	ui.Row(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icons.Get("laptop")).FontSize(14).TextColor(theme.TextMuted)
-		widgets.Muted(c, locales.LocalTerminal()).SingleLine().MinWidth(0).Shrink(1)
+func localMonitor() {
+	ui.Row().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Icon(icons.Get("laptop")).Style(style.FontSize(14), style.TextColor(style.Palette.TextMuted))
+		widgets.Muted(locales.LocalTerminal()).Style(style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 	})
 }
 
 // localShellOption is the Local terminal part of the Terminal page: the
 // program local terminals run.
-func (a *App) localShellOption(c *ui.Context) {
-	ui.Column(c).Gap(8).Padding(16, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.LocalTerminal()).Bold()
-		ui.Form(c, func() {
-			ui.Field(c, locales.OptionLocalShell(), func() {
-				v := a.settings.LocalShell
-				if ui.TextInput(c, &v).Placeholder(locales.OptionLocalShellDefault()).Width(360).Shrink(1).MinWidth(120).
-					Label(locales.OptionLocalShell()).Changed() {
-					a.changeSettings(func() { a.settings.LocalShell = v })
-				}
+func (a *App) localShellOption() {
+	ui.Column().Style(style.Gap(8), style.Padding(16, 0, 0, 0)).Children(func() {
+		ui.Text(locales.LocalTerminal()).Style(style.FontWeight(style.Bold))
+		ui.Form(func() {
+			ui.Field(locales.OptionLocalShell(), func() {
+				ui.TextInput(a.setting(&a.settings.LocalShell)).Placeholder(locales.OptionLocalShellDefault()).Style(style.Width(360), style.Shrink(1), style.MinWidth(120)).
+					Label(locales.OptionLocalShell())
 			}).Description(locales.OptionLocalShellNote())
 		})
 	})

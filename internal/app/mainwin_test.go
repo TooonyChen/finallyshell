@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"finallyshell/internal/config"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // Two main windows of one app each show their own sessions, the one
@@ -23,8 +21,8 @@ func TestMainWindowsKeepTheirOwnState(t *testing.T) {
 	second.sessions, second.active = []*Session{db, cache}, 1
 	second.bottomTab = tabTransfers
 
-	one := ui.NewTester(a.viewOf(first), 1280, 820)
-	two := ui.NewTester(a.viewOf(second), 1280, 820)
+	one := newTester(t, a.viewOf(first), 1280, 820)
+	two := newTester(t, a.viewOf(second), 1280, 820)
 	one.Frame()
 	two.Frame()
 
