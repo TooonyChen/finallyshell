@@ -102,6 +102,9 @@ type Settings struct {
 	CommandEditorNoEnter bool `json:"commandEditorNoEnter,omitempty"`
 	// CommandEditorClear empties the editor of what it sent.
 	CommandEditorClear bool `json:"commandEditorClear,omitempty"`
+	// QuickCommandNamesOnly hides inline command previews and line counts
+	// on this device. Tooltips keep the full command. The default shows details.
+	QuickCommandNamesOnly bool `json:"quickCommandNamesOnly,omitempty"`
 
 	// The General page of the options. Each is named so that false, as a
 	// file without it reads, is the default.

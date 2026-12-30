@@ -1673,6 +1673,7 @@
   "panelTabLabel": "{session} | {tab}",
   "tabCommands": "Commands",
   "quickAll": "All",
+  "quickNamesOnly": "Names only",
   "quickNewCommand": "New command",
   "quickEditCommand": "Edit command",
   "quickNewGroup": "New group",

@@ -2,6 +2,36 @@
 
 Each version's notes, newest first, in English and Simplified Chinese. A release's notes on GitHub and in the app's update window are its section here; see [Releasing](docs/en/development.md#releasing).
 
+## 0.6.1
+
+### English
+
+- When files or folders you move, upload or download have names that are already taken, a dialog lists them and asks what to do: "Skip files" or "Replace files". Folders of the same name are merged.
+- Drag the groups of the Commands page to change their order; the order is kept after a restart.
+- New "Names only" checkbox in the Commands page's toolbar: the buttons show only the commands' names, without the preview and the line count. Hovering a button still shows the whole command. It is off by default.
+- Choose the terminal's default cursor in Options › Terminal › Cursor style: Block, Vertical bar or Underline. It applies to terminals opened or reconnected from then on.
+- A server's host key you just trusted is no longer asked about again during the same connection, which could interrupt a large transfer.
+- A connection that is still receiving data, as during a download, is no longer closed because the server answers keepalives late.
+- The Files panel follows the terminal's folder when a login command takes a while to finish, and when you switch between split panes.
+- The selected session or connection in the sidebar keeps its accent color while you work in the terminal or another field.
+- The file panel's context menus stay the system's own when "Fast Delete (rm)" is on.
+- Connections and folders created in quick succession no longer get the same ID, which could crash the connection manager.
+- Editing large files in the file editor is lighter: the line endings are no longer counted again after each change.
+
+### 简体中文
+
+- 移动、上传或下载的文件和文件夹遇到同名项目时，会弹窗列出它们并询问怎么处理：“跳过同名文件”或“覆盖同名文件”。同名文件夹会合并。
+- “命令”页的分组可以拖动排序，重启后顺序不变。
+- “命令”页工具栏新增“仅显示名称”：勾选后按钮只显示命令名称，不显示命令预览和行数。鼠标悬停仍显示完整命令。默认关闭。
+- 可以在“选项 › 终端 › 光标样式”里选择终端的默认光标：块状、竖线或短横线。对之后新打开或重新连接的终端生效。
+- 刚信任过的主机密钥，在同一次连接中不会再重复询问；以前这可能会中断大文件传输。
+- 连接仍在接收数据时（比如正在下载），不会再因为服务器迟迟没有回复保活请求而被断开。
+- 登录命令执行较久，或者在分屏之间切换时，文件面板也会跟随终端所在的文件夹。
+- 在终端或其他输入框里操作时，侧栏中选中的会话或连接保持强调色。
+- 开启“快速删除（rm）”后，文件面板的右键菜单仍使用系统原生菜单。
+- 短时间内连续新建的连接和文件夹不会再得到相同的 ID；以前这可能让连接管理器崩溃。
+- 用文件编辑器编辑大文件更轻快：每次修改后不再重新统计整个文件的换行符。
+
 ## 0.6.0
 
 ### English

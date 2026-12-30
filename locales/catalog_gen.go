@@ -12228,6 +12228,18 @@ func (msgs Messages) QuickAll() string {
 	return Catalog.Format(msgs.locale, "quickAll", nil)
 }
 
+// QuickNamesOnly says "Names only"
+// in the language the app shows.
+func QuickNamesOnly() string {
+	return Catalog.Say("quickNamesOnly", nil)
+}
+
+// QuickNamesOnly says "Names only"
+// in the language of msgs.
+func (msgs Messages) QuickNamesOnly() string {
+	return Catalog.Format(msgs.locale, "quickNamesOnly", nil)
+}
+
 // QuickNewCommand says "New command"
 // in the language the app shows.
 func QuickNewCommand() string {

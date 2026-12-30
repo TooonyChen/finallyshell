@@ -468,6 +468,7 @@ func (a *App) quickToolbar(s *Session, live func() bool) {
 			ui.Text(locales.QuickNewCommand()).Style(style.SingleLine(true))
 		}).OnClick(a.on(a.newQuickCommand))
 		a.cmdEditorToggle()
+		a.check(locales.QuickNamesOnly(), func() bool { return a.settings.QuickCommandNamesOnly }, a.setQuickCommandNamesOnly).Style(style.NoShrink(true))
 		ui.Show(func() bool { return !live() && s != nil }, func() {
 			widgets.Muted(locales.QuickOffline()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		})
@@ -484,6 +485,18 @@ func (a *App) quickToolbar(s *Session, live func() bool) {
 			}).Label(locales.QuickSearch()).Style(style.Basis(220), style.Shrink(1), style.MinWidth(searchMinWidth))
 		})
 	})
+}
+
+// A failed save restores the previous display and reports why it could not
+// be kept, so the checkbox agrees with the choice used after a restart.
+func (a *App) setQuickCommandNamesOnly(on bool) {
+	previous := a.settings.QuickCommandNamesOnly
+	a.settings.QuickCommandNamesOnly = on
+	if err := a.saveSettings(a.settings); err != nil {
+		a.settings.QuickCommandNamesOnly = previous
+		a.notify(locales.ErrSaveFailed(err.Error()))
+	}
+	a.changed()
 }
 
 // searchMinWidth is the least width of the toolbar's search, in DIPs.
@@ -592,7 +605,7 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live func() b
 		return 1
 	})
 	btn.Children(func() {
-		ui.DynamicOn(a.live(func() quickLook { return quickLookOf(cmd, limit()) }), func(look quickLook) {
+		ui.DynamicOn(a.live(func() quickLook { return quickLookOf(cmd, limit(), a.settings.QuickCommandNamesOnly) }), func(look quickLook) {
 			// Beside its gray line or its count the name fits whole, and
 			// does not give way; alone it is cut where the button ends.
 			nameShrink := float32(1)
@@ -671,7 +684,7 @@ const (
 // line or its count of lines where there is room.
 type quickLook struct{ title, preview, badge string }
 
-func quickLookOf(cmd *config.QuickCommand, limit float32) quickLook {
+func quickLookOf(cmd *config.QuickCommand, limit float32, namesOnly bool) quickLook {
 	lines := config.QuickCommandLines(cmd.Text)
 	look := quickLook{title: cmd.Title()}
 	width := func(s, font string, size float32) float32 {
@@ -682,6 +695,9 @@ func quickLookOf(cmd *config.QuickCommand, limit float32) quickLook {
 	font := lightTheme.Font
 	room := limit - 2*(space(3.5)+quickBorder) - width(look.title, font, lightTheme.FontSize) - space(1.5) - 1
 	switch {
+	case namesOnly:
+		// The title uses the first nonblank command line when unnamed.
+		// Hide only the inline details; keep the tooltip and command intact.
 	case len(lines) > 1:
 		badge := locales.QuickLines(len(lines))
 		if room >= width(badge, font, quickBadgeFontSize)+2*(quickBadgePadX+quickBorder) {
