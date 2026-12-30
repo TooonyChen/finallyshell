@@ -264,6 +264,7 @@ func TestAgentIconRows(t *testing.T) {
 	a.sessions[0], a.sessions[1] = a.sessions[1], a.sessions[0]
 	a.active = 0
 	s.status = statusClosed
+	a.changed()
 	if agentShown(tt, s) != "" {
 		t.Error("a logo on a closed session")
 	}

@@ -270,6 +270,11 @@ func (a *App) sessionList() {
 		m.Separator()
 		a.layoutMenuItem(m)
 	}).OnShortcut(0, ui.KeyF2, a.on(a.renameKey))
+	a.sessList.Children(func() {
+		ui.Show(a.live(func() bool { return len(a.sessions) == 0 }), func() {
+			widgets.Muted(locales.NoSessions()).Style(style.Padding(8, 10))
+		})
+	})
 	drop.onto(a.sessList.Element)
 	list := a.sessList
 	ui.Watch(chosen.Get, func(s, _ *Session) {

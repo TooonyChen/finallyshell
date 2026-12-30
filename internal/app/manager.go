@@ -352,8 +352,9 @@ func (a *App) managerToolbar() {
 					}
 				})
 			}
-			toolText("plus", locales.NewConnection(), locales.NewConnection(), func() { a.newConnectionIn(m, a.treeTarget(m)) })
-			toolText("folder-plus", locales.NewFolder(), locales.NewFolder(), func() { a.newFolderIn(m, a.treeTarget(m)) })
+			newConn, newFolder := locales.NewConnection(), locales.NewFolder()
+			toolText("plus", newConn, newConn, func() { a.newConnectionIn(m, a.treeTarget(m)) })
+			toolText("folder-plus", newFolder, newFolder, func() { a.newFolderIn(m, a.treeTarget(m)) })
 			toolText("chevrons-down-up", locales.CollapseAll(), "", func() { m.tree.Open.Clear() })
 			toolText("chevrons-up-down", locales.ExpandAll(), "", func() {
 				for _, f := range a.hosts.Folders {

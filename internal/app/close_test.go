@@ -30,7 +30,7 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 		a.active = i
 		a.changed()
 		tt.Frame()
-		shows[s.label()] = tt.Image().RGBAAt(termSpotX, termSpotY)
+		shows[s.label()] = shownColor(tt)
 	}
 	if shows["alpha"] == shows["bravo"] || shows["bravo"] == shows["charlie"] || shows["alpha"] == shows["charlie"] {
 		t.Fatalf("the terminals look alike: %v", shows)
@@ -41,6 +41,13 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 	return a, tt, shows
 }
 
+// shownColor is the color of the terminal showing. A terminal paints its
+// rows in the frame after the one that makes its view.
+func shownColor(tt *ui.Tester) color.RGBA {
+	tt.Frame()
+	return tt.Image().RGBAAt(termSpotX, termSpotY)
+}
+
 // coloredSession adds a connected session named name whose terminal is
 // erased in ANSI background color 1+color (red, green, yellow, blue, …),
 // so that a test tells by a pixel which terminal shows.
@@ -48,7 +55,9 @@ func coloredSession(t *testing.T, a *App, name string, color int) *Session {
 	t.Helper()
 	s := demoSession(a, name, name+".example")
 	done := make(chan struct{})
-	term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme})
+	opts := terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}
+	appKeys(a, s, &opts)
+	term, err := terminal.New(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,8 +100,8 @@ var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 	},
 	"menu": func(t *testing.T, a *App, tt *ui.Tester, row int) {
 		tt.RightClickAt(pt(rowCenter(t, tt, a.sessions[row].label())))
-		if err := tt.ChooseMenuItem(locales.Close()); err != nil {
-			t.Fatalf("%v; menu %q", err, tt.Menu())
+		if err := chooseItem(tt, locales.Close()); err != nil {
+			t.Fatalf("%v; menu %q", err, menuOf(tt))
 		}
 	},
 }
@@ -136,7 +145,7 @@ func TestCloseSessionKeepsOneSelected(t *testing.T) {
 				if tt.HasText(locales.WelcomeHint(a.shortcutLabel(scManager))) {
 					t.Error("the welcome page shows")
 				}
-				if got := tt.Image().RGBAAt(termSpotX, termSpotY); got != shows[k.want] {
+				if got := shownColor(tt); got != shows[k.want] {
 					t.Errorf("the terminal shows %v, want %s's %v", got, k.want, shows[k.want])
 				}
 				// It stays so in the frames after.

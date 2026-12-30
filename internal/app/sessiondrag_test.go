@@ -290,8 +290,7 @@ func TestDragSessionReorders(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	dx, dy := rowCenter(t, tt, "db-1")
-	tt.ClickAt(pt(dx, dy))
-	tt.ClickAt(pt(dx, dy)) // a double click
+	doubleClick(tt, pt(dx, dy))
 	tt.Frame()
 	if a.current() != db {
 		t.Fatalf("the double click selected %s", a.current().label())

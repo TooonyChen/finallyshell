@@ -129,10 +129,6 @@ func (a *App) hostKeyView(s *Session, _ ui.Element) {
 // its kind, and whether the folders merge; then Cancel, Skip files and
 // Replace files, which has the focus. Escape or closing is Cancel.
 func (a *App) nameConflictView(q *replaceQuestion, _ ui.Element) {
-	body := locales.NameConflictBodyFiles()
-	if slices.ContainsFunc(q.items, remotefs.Taken.Merges) {
-		body = locales.NameConflictBody()
-	}
 	answer := func(mode remotefs.Conflict) func() {
 		return a.on(func() {
 			a.replace = nil
@@ -144,12 +140,12 @@ func (a *App) nameConflictView(q *replaceQuestion, _ ui.Element) {
 		ui.ScrollView().Style(style.MaxHeight(196), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6)).Children(func() {
 			ui.Column().Style(style.Padding(4, 0, 4, 0)).Children(func() {
 				for _, it := range q.items {
-					kind := locales.NameConflictFile()
+					kind := locales.NameConflictFile
 					switch {
 					case it.Merges():
-						kind = locales.NameConflictFolderMerges()
+						kind = locales.NameConflictFolderMerges
 					case it.Folder:
-						kind = locales.NameConflictFolder()
+						kind = locales.NameConflictFolder
 					}
 					ui.Row().Style(style.Gap(8), style.Padding(5, 10), style.Align(style.Center)).Children(func() {
 						a.fileIcon(it.Name, it.Folder, false, false)
@@ -159,7 +155,12 @@ func (a *App) nameConflictView(q *replaceQuestion, _ ui.Element) {
 				}
 			})
 		})
-		widgets.Muted(body)
+		widgets.Muted(func() string {
+			if slices.ContainsFunc(q.items, remotefs.Taken.Merges) {
+				return locales.NameConflictBody()
+			}
+			return locales.NameConflictBodyFiles()
+		})
 		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.declineReplace(q) }))
 			ui.Button(locales.SkipFiles()).OnClick(answer(remotefs.ConflictSkip))

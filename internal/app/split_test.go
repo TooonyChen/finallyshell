@@ -156,8 +156,7 @@ func TestDragSplitDividers(t *testing.T) {
 			// A double click puts it back at its default.
 			d.drag(tt, -150)
 			x, y = d.at()
-			tt.ClickAt(pt(x, y))
-			tt.ClickAt(pt(x, y))
+			doubleClick(tt, pt(x, y))
 			def := map[string]float32{"sidebar": defaultSideWidth, "monitor": defaultMonitorPct, "terminal": defaultTerminalPct, "tree": defaultTreeWidth}[name]
 			if !near(*d.size, def) {
 				t.Errorf("double click: size %.2f, want %v", *d.size, def)
@@ -244,7 +243,9 @@ func TestDraggingDividersResizesTerminal(t *testing.T) {
 	done := make(chan struct{})
 	defer close(done)
 	conn := &sizeConn{idleConn: idleConn{done}}
-	term, err := terminal.New(terminal.Options{Conn: conn, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme})
+	opts := terminal.Options{Conn: conn, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}
+	appKeys(a, s, &opts)
+	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)
 	}
@@ -466,8 +467,7 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 	// A double click puts them back, and that is saved too.
 	for _, d := range ds {
 		x, y := d.at()
-		tt.ClickAt(pt(x, y))
-		tt.ClickAt(pt(x, y))
+		doubleClick(tt, pt(x, y))
 		if *d.size != d.def {
 			t.Errorf("%s: double click: size %v, want %v", d.name, *d.size, d.def)
 		}

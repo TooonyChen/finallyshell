@@ -126,8 +126,8 @@ func TestFilePathBar(t *testing.T) {
 
 	tt.Resize(220, 70)
 	click(locales.MoreParentFolders())
-	if err := tt.ChooseMenuItem(path.Base(home)); err != nil {
-		t.Fatalf("hidden ancestor: %v, menu %q", err, tt.Menu())
+	if err := chooseItem(tt, path.Base(home)); err != nil {
+		t.Fatalf("hidden ancestor: %v, menu %q", err, menuOf(tt))
 	}
 	waitDir(home)
 

@@ -217,10 +217,10 @@ func TestSplitPanes(t *testing.T) {
 	// The row's menu splits too: the focused pane, down.
 	a.changed()
 	tt.RightClickAt(pt(rowCenter(t, tt, "web-1")))
-	if menu := tt.Menu(); !slices.Contains(menu, locales.SplitDown()) || !slices.Contains(menu, locales.ClosePane()) {
+	if menu := menuOf(tt); !slices.Contains(menu, locales.SplitDown()) || !slices.Contains(menu, locales.ClosePane()) {
 		t.Fatalf("row menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem(locales.SplitDown()); err != nil {
+	if err := chooseItem(tt, locales.SplitDown()); err != nil {
 		t.Fatal(err)
 	}
 	untilPanes(t, p, s, 3)
@@ -298,8 +298,7 @@ func TestSplitPanes(t *testing.T) {
 		t.Fatalf("dragged to %.1f%% (%.0f DIPs), from the middle, at least %.0f", root.pct, w, paneLimitsRight.first)
 	}
 	divX = a.sideWidth + 1 + (1280-a.sideWidth-1)*root.pct/100
-	tt.ClickAt(pt(divX, ay))
-	tt.ClickAt(pt(divX, ay))
+	doubleClick(tt, pt(divX, ay))
 	tt.Frame()
 	if root.pct != 50 {
 		t.Errorf("double click: %.1f%%", root.pct)
@@ -491,8 +490,8 @@ func TestPanesSendToAll(t *testing.T) {
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(locales.SendToAll()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.SendToAll()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if a.sendTo.mode != targetAll {
@@ -651,11 +650,11 @@ func TestPanesScreenshots(t *testing.T) {
 		saveShot(t, tt, "panes-"+lang+".png")
 		tt.RightClickAt(pt(rowCenter(t, tt, "web-1")))
 		tt.Frame()
-		if menu := tt.Menu(); !slices.Contains(menu, locales.SplitRight()) {
+		if menu := menuOf(tt); !slices.Contains(menu, locales.SplitRight()) {
 			t.Fatalf("%s: row menu %q", lang, menu)
 		}
 		saveShot(t, tt, "panes-menu-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 		press(tt, a, scZoomPane)
 		saveShot(t, tt, "panes-zoomed-"+lang+".png")
 		if lang == "zh-Hans" && barPlaceholder(tt) != "发到获得焦点的分屏" {

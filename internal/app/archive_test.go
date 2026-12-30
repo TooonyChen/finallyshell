@@ -110,10 +110,10 @@ func sameTree(t *testing.T, want, got string) {
 // or of the file called name, and returns the menu.
 func tableMenu(t *testing.T, tt *ui.Tester, name string) []string {
 	t.Helper()
-	tt.CloseMenu()
+	closeMenu(tt)
 	tt.RightClickAt(pt(rowCenter(t, tt, name)))
 	tt.Frame()
-	return tt.Menu()
+	return menuOf(tt)
 }
 
 // The archive items in the table's and the tree's menus, and in the
@@ -136,7 +136,7 @@ func TestArchiveMenus(t *testing.T) {
 	saveShot(t, tt, "archive-menu-en.png")
 	// Both chosen: a file and a folder go in one archive.
 	s.files.chosen.Add("notes.txt")
-	tt.CloseMenu()
+	closeMenu(tt)
 	a.changed()
 	tt.Frame()
 	if !s.files.archivable(s.files.chosenNames()) {
@@ -145,24 +145,24 @@ func TestArchiveMenus(t *testing.T) {
 	s.files.chosen.Delete("notes.txt")
 
 	// The toolbar's buttons.
-	tt.CloseMenu()
+	closeMenu(tt)
 	a.changed()
 	if err := tt.RightClick(locales.UploadFolder()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if menu := tt.Menu(); !slices.Equal(menu, []string{locales.UploadFiles(), locales.UploadFolder(), locales.UploadAsArchive()}) {
+	if menu := menuOf(tt); !slices.Equal(menu, []string{locales.UploadFiles(), locales.UploadFolder(), locales.UploadAsArchive()}) {
 		t.Errorf("upload button's menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	if err := tt.RightClick(locales.Download()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if menu := tt.Menu(); !slices.Equal(menu, []string{locales.Download(), locales.DownloadTo(), locales.DownloadAsArchive()}) {
+	if menu := menuOf(tt); !slices.Equal(menu, []string{locales.Download(), locales.DownloadTo(), locales.DownloadAsArchive()}) {
 		t.Errorf("download button's menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem(locales.DownloadAsArchive()); err != nil {
+	if err := chooseItem(tt, locales.DownloadAsArchive()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the archive download", idle(a))
@@ -199,7 +199,7 @@ func TestArchiveMenus(t *testing.T) {
 	writeTree(t, filepath.Join(local, "assets"), 6)
 	p.opened = []string{filepath.Join(local, "assets")}
 	tableMenu(t, tt, locales.KindExtFile("TXT"))
-	if err := tt.ChooseMenuItem(locales.UploadAsArchive()); err != nil {
+	if err := chooseItem(tt, locales.UploadAsArchive()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the archive upload", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.active() == 0 })
@@ -240,10 +240,10 @@ func TestArchiveTreeMenu(t *testing.T) {
 	f.showInTree(t, filepath.Join(f.dir, "srv"))
 	f.a.changed()
 	f.tt.RightClickAt(pt(treeRowCenter(t, f.tt, filepath.Join(f.dir, "srv"))))
-	if menu := f.tt.Menu(); !slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
+	if menu := menuOf(f.tt); !slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("folder menu %q", menu)
 	}
-	if err := f.tt.ChooseMenuItem(locales.DownloadAsArchive()); err != nil {
+	if err := chooseItem(f.tt, locales.DownloadAsArchive()); err != nil {
 		t.Fatal(err)
 	}
 	f.p.until(t, "the archive download", idle(f.a))
@@ -262,10 +262,10 @@ func TestArchiveTreeMenu(t *testing.T) {
 		t.Error(err)
 	}
 
-	f.tt.CloseMenu()
+	closeMenu(f.tt)
 	f.showInTree(t, "/")
 	f.tt.RightClickAt(pt(treeRowCenter(t, f.tt, "/")))
-	if menu := f.tt.Menu(); slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
+	if menu := menuOf(f.tt); slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("root menu %q", menu)
 	}
 }

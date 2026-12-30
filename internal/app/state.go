@@ -85,7 +85,7 @@ func (a *App) first() *App { return a.handle(a.wins[0]) }
 // another value, as a choice it does not take, the signal goes back to
 // what get says.
 func (a *App) bind[T comparable](get func() T, set func(v T)) *ui.Signal[T] {
-	sig := ui.NewSignal(get())
+	sig := ui.NewSignal(ui.Untrack(get)) // what get says of the language is the watch's to follow
 	ui.Watch(a.live(get), func(v, _ T) { sig.Set(v) })
 	ui.Watch(sig.Get, func(v, _ T) {
 		if v == get() {
@@ -215,7 +215,7 @@ func (a *App) pick[T comparable](values []T, name func(T) string, get func() T, 
 // trimmed is bind for a text the state keeps without the blanks around
 // it, which stay in the field as it is typed in.
 func (a *App) trimmed(get func() string, set func(v string)) *ui.Signal[string] {
-	sig := ui.NewSignal(get())
+	sig := ui.NewSignal(ui.Untrack(get)) // what get says of the language is the watch's to follow
 	ui.Watch(a.live(get), func(v, _ string) {
 		if v != strings.TrimSpace(sig.Peek()) {
 			sig.Set(v)

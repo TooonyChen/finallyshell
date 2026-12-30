@@ -399,8 +399,8 @@ func TestOpenWithNewTabsOpen(t *testing.T) {
 			a.changed()
 			tt.Frame()
 			tt.RightClickAt(pt(rowCenter(t, tt, s.Host.Target())))
-			if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
-				t.Fatalf("%v; menu %q", err, tt.Menu())
+			if err := chooseItem(tt, locales.DuplicateSession()); err != nil {
+				t.Fatalf("%v; menu %q", err, menuOf(tt))
 			}
 			if len(a.sessions) != 4 || !a.sessions[0].isNewTab() || a.sessions[3].Host != s.Host {
 				t.Fatalf("duplicated into %q", titles(hostsOf(a.sessions)))
@@ -467,10 +467,10 @@ func TestNewTabRows(t *testing.T) {
 
 	// A new tab's menu has Close alone.
 	tt.RightClickAt(pt(rowCenter(t, tt, locales.NotConnected()))) // the + button is "New tab" too
-	if items := tt.Menu(); len(items) != 1 {
+	if items := menuOf(tt); len(items) != 1 {
 		t.Errorf("menu %q", items)
 	}
-	if err := tt.ChooseMenuItem(locales.Close()); err != nil {
+	if err := chooseItem(tt, locales.Close()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

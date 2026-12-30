@@ -54,10 +54,10 @@ func TestConnectAllFromPage(t *testing.T) {
 
 			tt.RightClickAt(pt(connRow(t, tt, "Production")))
 			tt.Frame()
-			if menu := tt.Menu(); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
+			if menu := menuOf(tt); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
 				t.Fatalf("menu %q", menu)
 			}
-			if err := tt.ChooseMenuItem(locales.ConnectAll()); err != nil {
+			if err := chooseItem(tt, locales.ConnectAll()); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
@@ -77,10 +77,10 @@ func TestConnectAllFromPage(t *testing.T) {
 			// A folder with only a deleted host has nothing to connect.
 			tt.RightClickAt(pt(connRow(t, tt, "Empty")))
 			tt.Frame()
-			if err := tt.ChooseMenuItem(locales.ConnectAll()); err == nil {
+			if err := chooseItem(tt, locales.ConnectAll()); err == nil {
 				t.Error("Connect all is enabled on an empty folder")
 			}
-			tt.CloseMenu()
+			closeMenu(tt)
 			if len(a.sessions) != 4 {
 				t.Errorf("%d sessions", len(a.sessions))
 			}

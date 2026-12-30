@@ -140,6 +140,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	defer close(conn.done)
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -293,6 +294,7 @@ func TestReboundKeys(t *testing.T) {
 	defer close(conn.done)
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Fatal(err)

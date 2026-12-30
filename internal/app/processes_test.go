@@ -301,8 +301,8 @@ func TestProcessesDetails(t *testing.T) {
 	if err := tt.RightClick("/usr/sbin/mysqld --daemonize --pid-file=/run/mysqld/mysqld.pid"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Open Details"); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, "Open Details"); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if len(s.procs.tabs) != 1 || s.procs.tabs[0].pid != 812 {
@@ -320,8 +320,8 @@ func TestProcessesSignals(t *testing.T) {
 	if err := tt.RightClick(java.Args); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Send Signal", "SIGHUP"); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, "Send Signal", "SIGHUP"); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if d := a.processes.dlg; d == nil || d.sig != "HUP" || d.pid != 7267 || !tt.HasText("Send SIGHUP to java (7267)?") {

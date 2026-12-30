@@ -170,6 +170,7 @@ func TestArrangementPanelAndCloseAll(t *testing.T) {
 				t.Error("the monitor in full screen")
 			}
 			a.setFullScreen(false)
+			a.changed()
 			checkMainShows(t, a, tt, na.l)
 
 			// Close all, from the session list's blank area.
@@ -266,8 +267,7 @@ func TestArrangementDividers(t *testing.T) {
 				}
 				checkMainShows(t, a, tt, na.l)
 				x, yy = d.find()
-				tt.ClickAt(pt(x, yy))
-				tt.ClickAt(pt(x, yy))
+				doubleClick(tt, pt(x, yy))
 				tt.Frame()
 				if got := d.size(); got != d.reset {
 					t.Errorf("%s: %v after a double click, want %v", d.name, got, d.reset)
@@ -431,7 +431,7 @@ func TestPanelBackIntoNarrowColumn(t *testing.T) {
 			if err := tt.RightClick(locales.TabTransfers()); err != nil {
 				t.Fatal(err)
 			}
-			if err := tt.ChooseMenuItem(locales.ShowPanel()); err != nil {
+			if err := chooseItem(tt, locales.ShowPanel()); err != nil {
 				t.Fatal(err)
 			}
 		}},

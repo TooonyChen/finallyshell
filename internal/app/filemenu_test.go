@@ -22,7 +22,7 @@ func TestSharedSFTPMenuDefaults(t *testing.T) {
 		t.Errorf("file table menu %q, want %q", got, wantTable)
 	}
 
-	tt.CloseMenu()
+	closeMenu(tt)
 	dir := path.Join(f.dir, "srv")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestSharedSFTPMenuDefaults(t *testing.T) {
 		locales.NewFolder(), locales.NewFile(), "-", locales.Rename(), locales.ChangePermissions(), locales.Delete(), "-",
 		locales.Refresh(), locales.CopyPath(),
 	}
-	if got := tt.Menu(); !slices.Equal(got, wantTree) {
+	if got := menuOf(tt); !slices.Equal(got, wantTree) {
 		t.Errorf("folder tree menu %q, want %q", got, wantTree)
 	}
 }

@@ -22,10 +22,10 @@ func moveRight(t *testing.T, tt *ui.Tester) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.MovePanelRight()) || slices.Contains(m, locales.MovePanelBottom()) {
+	if m := menuOf(tt); !slices.Contains(m, locales.MovePanelRight()) || slices.Contains(m, locales.MovePanelBottom()) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseItem(tt, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -80,10 +80,10 @@ func TestPanelOnRight(t *testing.T) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.MovePanelBottom()) || slices.Contains(m, locales.MovePanelRight()) {
+	if m := menuOf(tt); !slices.Contains(m, locales.MovePanelBottom()) || slices.Contains(m, locales.MovePanelRight()) {
 		t.Fatalf("menu on the right %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
+	if err := chooseItem(tt, locales.MovePanelBottom()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -145,8 +145,7 @@ func TestRightPanelWidth(t *testing.T) {
 
 	// A double click puts the default back.
 	x := handle()
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y))
+	doubleClick(tt, pt(x, y))
 	tt.Frame()
 	if a.rightWidth != defaultRightWidth {
 		t.Errorf("width %v after a double click, want %v", a.rightWidth, defaultRightWidth)
@@ -233,8 +232,8 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	if err := tt.RightClick(locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.MovePanelBottom()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if a.panelOnRight() || !a.bottomHidden {

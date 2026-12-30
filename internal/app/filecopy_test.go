@@ -27,7 +27,7 @@ func TestRemoteClipboardCopyMenuAndShortcut(t *testing.T) {
 		t.Fatalf("copy should be immediately before paste in %q", menu)
 	}
 	tt.SetClipboard("original")
-	if err := tt.ChooseMenuItem(locales.Copy()); err != nil {
+	if err := chooseItem(tt, locales.Copy()); err != nil {
 		t.Fatal(err)
 	}
 	if got := tt.Clipboard(); got != "original" {
@@ -188,7 +188,7 @@ func TestRemoteClipboardCopyMenuShots(t *testing.T) {
 			t.Fatalf("%s copy action missing from %q", lang, menu)
 		}
 		saveShot(t, tt, "sftp-copy-menu-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 	}
 }
 

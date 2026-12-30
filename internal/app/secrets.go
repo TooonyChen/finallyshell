@@ -544,17 +544,19 @@ func (a *App) copyHostSecrets(from, to *config.Host) {
 // "Remember passphrase", and what it means: where the secret goes, or
 // that it stays in memory as the system has no store.
 func (a *App) rememberField(remember *bool, passphrase bool) {
-	ui.Field("", func() { a.rememberBox(remember, passphrase) }).Description(a.rememberNote(*remember))
+	ui.Field("", func() { a.rememberBox(remember, passphrase) }).Description(a.live(func() string { return a.rememberNote(*remember) }))
 }
 
 // rememberBox is the check box alone, for the prompt; unchecked and
 // disabled where the system has no store.
 func (a *App) rememberBox(remember *bool, passphrase bool) {
-	label := locales.RememberPassword()
-	if passphrase {
-		label = locales.RememberPassphrase()
-	}
 	ui.DynamicOn(a.live(a.secretsUnavailable), func(none bool) {
+		var label string
+		if passphrase {
+			label = locales.RememberPassphrase()
+		} else {
+			label = locales.RememberPassword()
+		}
 		if none {
 			ui.Checkbox(ui.NewSignal(false), label).Disabled(true)
 			return

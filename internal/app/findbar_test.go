@@ -49,6 +49,7 @@ func findTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester
 	t.Cleanup(func() { close(conn.done) })
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)

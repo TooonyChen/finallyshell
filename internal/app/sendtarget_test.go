@@ -23,6 +23,7 @@ func addTerm(t *testing.T, a *App, name, addr string, closed bool) (*Session, *k
 	t.Cleanup(func() { close(conn.done) })
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)
@@ -88,8 +89,8 @@ func TestSendTargetAll(t *testing.T) {
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(locales.SendToAll()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.SendToAll()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if a.sendTo.mode != targetAll || !tt.HasText(locales.SendToAllSessionsCount(2)) {
@@ -247,10 +248,10 @@ func TestSendTargetChosen(t *testing.T) {
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if got := tt.Menu(); !slices.Equal(got, []string{locales.SendToCurrent(), locales.SendToAll(), locales.SendToChoose()}) {
+	if got := menuOf(tt); !slices.Equal(got, []string{locales.SendToCurrent(), locales.SendToAll(), locales.SendToChoose()}) {
 		t.Errorf("menu %q", got)
 	}
-	if err := tt.ChooseMenuItem(locales.SendToChoose()); err != nil {
+	if err := chooseItem(tt, locales.SendToChoose()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

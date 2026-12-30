@@ -288,13 +288,13 @@ func TestLocalTerminalMenu(t *testing.T) {
 
 	// Its row is the one that says "This computer"; Rename names it.
 	tt.RightClickAt(pt(rowCenter(t, tt, locales.LocalThisComputer())))
-	items := tt.Menu()
+	items := menuOf(tt)
 	for _, want := range []string{locales.Reconnect(), locales.DuplicateSession(), locales.Disconnect(), locales.Rename(), locales.Close()} {
 		if !slices.Contains(items, want) {
 			t.Errorf("menu %q lacks %q", items, want)
 		}
 	}
-	if err := tt.ChooseMenuItem(locales.Rename()); err != nil {
+	if err := chooseItem(tt, locales.Rename()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -318,7 +318,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 
 	// Duplicate: another local terminal, a program of its own.
 	tt.RightClickAt(pt(row()))
-	if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
+	if err := chooseItem(tt, locales.DuplicateSession()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -336,7 +336,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 
 	// Disconnect, then Reconnect.
 	tt.RightClickAt(pt(row()))
-	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
+	if err := chooseItem(tt, locales.Disconnect()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -344,7 +344,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 		t.Fatalf("disconnect: status %v; texts %q", s.status, tt.Texts())
 	}
 	tt.RightClickAt(pt(row()))
-	if err := tt.ChooseMenuItem(locales.Reconnect()); err != nil {
+	if err := chooseItem(tt, locales.Reconnect()); err != nil {
 		t.Fatal(err)
 	}
 	if s.status != statusConnected || s.term() == nil {
@@ -357,7 +357,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	tt.RightClickAt(pt(row()))
-	if err := tt.ChooseMenuItem(locales.Close()); err != nil {
+	if err := chooseItem(tt, locales.Close()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

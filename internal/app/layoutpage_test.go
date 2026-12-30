@@ -524,11 +524,11 @@ func TestLayoutContextMenus(t *testing.T) {
 		a.changed()
 		main.Frame()
 		rightClick()
-		menu := main.Menu()
+		menu := menuOf(main)
 		if len(menu) == 0 || menu[len(menu)-1] != locales.LayoutMenuItem() {
 			t.Fatalf("%s: menu %q", name, menu)
 		}
-		if err := main.ChooseMenuItem(locales.LayoutMenuItem()); err != nil {
+		if err := chooseItem(main, locales.LayoutMenuItem()); err != nil {
 			t.Fatal(err)
 		}
 		main.Frame()
@@ -555,7 +555,7 @@ func TestLayoutContextMenus(t *testing.T) {
 
 	// The monitor's Move to the right takes the right column's top.
 	monitorMenu()
-	if err := main.ChooseMenuItem(locales.MoveMonitorRight()); err != nil {
+	if err := chooseItem(main, locales.MoveMonitorRight()); err != nil {
 		t.Fatal(err)
 	}
 	if a.layout[blockMonitor] != slotRightTop || sel() != slotName(slotRightTop) {
@@ -563,7 +563,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	}
 	// The panel's Move to the right takes the right column's bottom.
 	panelMenu()
-	if err := main.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseItem(main, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotRightTop, slotLeftBottom, slotRightBottom}); a.layout != want {
@@ -575,7 +575,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	a.changed()
 	main.Frame()
 	monitorMenu()
-	if err := main.ChooseMenuItem(locales.MoveMonitorRight()); err != nil {
+	if err := chooseItem(main, locales.MoveMonitorRight()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotRightTop, slotLeftTop, slotUnderTerminal}); a.layout != want {
@@ -585,7 +585,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	// is: they swap again.
 	main.Frame()
 	monitorMenu()
-	if err := main.ChooseMenuItem(locales.MoveMonitorLeft()); err != nil {
+	if err := chooseItem(main, locales.MoveMonitorLeft()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotLeftTop, slotRightTop, slotUnderTerminal}); a.layout != want {
@@ -595,7 +595,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	// panel takes the bottom.
 	main.Frame()
 	panelMenu()
-	if err := main.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseItem(main, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotLeftTop, slotRightTop, slotRightBottom}); a.layout != want {
@@ -603,7 +603,7 @@ func TestLayoutContextMenus(t *testing.T) {
 	}
 	main.Frame()
 	panelMenu()
-	if err := main.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
+	if err := chooseItem(main, locales.MovePanelBottom()); err != nil {
 		t.Fatal(err)
 	}
 	if want := (arrangement{slotLeftTop, slotRightTop, slotUnderTerminal}); a.layout != want {

@@ -44,12 +44,17 @@ func (a *App) pickAndUploadArchive(s *Session, dir string) {
 	}()
 }
 
-// archiveLabel is the direction of an archive transfer, in its row.
-func (t *transferJob) archiveLabel() string {
-	if t.dir == upload {
+// directionLabel is the direction of a transfer, in its row.
+func (t *transferJob) directionLabel() string {
+	switch {
+	case t.archive && t.dir == upload:
 		return locales.UploadArchiveDirection()
+	case t.archive:
+		return locales.DownloadArchiveDirection()
+	case t.dir == download:
+		return locales.DownloadDirection()
 	}
-	return locales.DownloadArchiveDirection()
+	return locales.UploadDirection()
 }
 
 // currentLine is the file a running archive transfer packs or unpacks,
@@ -113,7 +118,7 @@ const maxTooltipNames = 20
 // links it did not make, with their names in the tooltip. The rest of
 // the download is there, so it is done, not failed.
 func skippedLinesOf(s remotefs.SkippedLinks) {
-	line := func(text string, names []string) {
+	line := func(text func(n int) string, names []string) {
 		if len(names) == 0 {
 			return
 		}
@@ -123,11 +128,11 @@ func skippedLinesOf(s remotefs.SkippedLinks) {
 		}
 		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Tooltip(strings.Join(tip, "\n")).Children(func() {
 			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(style.Palette.Warning), style.NoShrink(true))
-			ui.Text(text).Style(style.FontSize(11.5), style.TextColor(style.Palette.Warning), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Text(func() string { return text(len(names)) }).Style(style.FontSize(11.5), style.TextColor(style.Palette.Warning), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
-	line(locales.ArchiveLinksOutside(len(s.Outside)), s.Outside)
-	line(locales.ArchiveLinksNotAllowed(len(s.NotAllowed)), s.NotAllowed)
+	line(locales.ArchiveLinksOutside, s.Outside)
+	line(locales.ArchiveLinksNotAllowed, s.NotAllowed)
 }
 
 // canRetryOverSFTP tells whether t is a failed archive transfer whose

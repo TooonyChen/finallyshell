@@ -175,8 +175,7 @@ func TestFileMoveToFolderRow(t *testing.T) {
 		t.Fatalf("click: chosen %q", got)
 	}
 	x, y = tableRowCenter(t, tt, "rebel")
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y))
+	doubleClick(tt, pt(x, y))
 	f.settled(t)
 	if s.files.cwd != filepath.Join(f.dir, "rebel") {
 		t.Fatalf("double click: cwd %s", s.files.cwd)

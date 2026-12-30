@@ -31,6 +31,7 @@ func TestPasteUploadFocus(t *testing.T) {
 	defer close(conn.done)
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +152,7 @@ func TestPasteUploadFocus(t *testing.T) {
 	if read {
 		t.Fatal("opening the context menu read the file clipboard")
 	}
-	if err := tt.ChooseMenuItem(locales.RightClickPaste()); err != nil {
+	if err := chooseItem(tt, locales.RightClickPaste()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "replace confirmation after choosing Paste", func() bool { return a.replace != nil })
@@ -175,7 +176,7 @@ func TestClipboardPasteRetainsFilesUntilReplaceFinishes(t *testing.T) {
 			}
 
 			tableMenu(t, tt, "alpha.txt")
-			if err := tt.ChooseMenuItem(locales.RightClickPaste()); err != nil {
+			if err := chooseItem(tt, locales.RightClickPaste()); err != nil {
 				t.Fatal(err)
 			}
 			p.until(t, "replace question", func() bool { return a.replace != nil })

@@ -34,8 +34,8 @@ func (f *editorFixture) exists(name string) bool {
 func (f *editorFixture) menu(t *testing.T, name string, item ...string) {
 	t.Helper()
 	f.tt.RightClickAt(pt(rowCenter(t, f.tt, name)))
-	if err := f.tt.ChooseMenuItem(item...); err != nil {
-		t.Fatalf("%s: %v; menu %q", name, err, f.tt.Menu())
+	if err := chooseItem(f.tt, item...); err != nil {
+		t.Fatalf("%s: %v; menu %q", name, err, menuOf(f.tt))
 	}
 	f.tt.Frame()
 }
@@ -46,8 +46,8 @@ func (f *editorFixture) treeMenu(t *testing.T, p, item string) {
 	t.Helper()
 	f.showInTree(t, p)
 	f.tt.RightClickAt(pt(treeRowCenter(t, f.tt, p)))
-	if err := f.tt.ChooseMenuItem(item); err != nil {
-		t.Fatalf("%s: %v; menu %q", p, err, f.tt.Menu())
+	if err := chooseItem(f.tt, item); err != nil {
+		t.Fatalf("%s: %v; menu %q", p, err, menuOf(f.tt))
 	}
 	f.tt.Frame()
 }
@@ -100,10 +100,10 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	f := newEditorFixture(t)
 	a, tt := f.a, f.tt
 	tableMenu(t, tt, "app.yaml")
-	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err == nil {
+	if err := chooseItem(tt, locales.Delete(), locales.SftpQuickDelete()); err == nil {
 		t.Fatal("fast delete is available by default")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	a.openOptions()
 	options := f.p.show(t, WindowOptions)
 	a.changed()
@@ -132,7 +132,7 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	if tt.HasText(locales.Delete()) {
 		t.Fatal("the file table drew the context menu inside the window")
 	}
-	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
+	if err := chooseItem(tt, locales.Delete(), locales.SftpQuickDelete()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -154,7 +154,7 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	f.p.SetLocale("zh-Hans")
 	tt.Frame()
 	tableMenu(t, tt, "app.yaml")
-	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
+	if err := chooseItem(tt, locales.Delete(), locales.SftpQuickDelete()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -479,7 +479,7 @@ func TestFileOpsInTree(t *testing.T) {
 	if tt.HasText(locales.Delete()) {
 		t.Fatal("the folder tree drew the context menu inside the window")
 	}
-	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
+	if err := chooseItem(tt, locales.Delete(), locales.SftpQuickDelete()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -505,8 +505,8 @@ func TestFileOpsInTree(t *testing.T) {
 	// The root has no Rename or Delete.
 	f.showInTree(t, "/")
 	tt.RightClickAt(pt(treeRowCenter(t, tt, "/")))
-	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || slices.Contains(menu, locales.Delete()) || !slices.Contains(menu, locales.NewFolder()) {
+	if menu := menuOf(tt); slices.Contains(menu, locales.Rename()) || slices.Contains(menu, locales.Delete()) || !slices.Contains(menu, locales.NewFolder()) {
 		t.Errorf("menu of /: %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 }

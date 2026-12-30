@@ -418,11 +418,12 @@ func keyFileDir(path string) string {
 func keyInfoLine(info sshx.KeyInfo) {
 	muted := style.Palette.TextMuted
 	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-		parts := []string{info.Type}
-		if info.Bits > 0 {
-			parts = append(parts, locales.KeyBitsLabel(info.Bits))
-		}
-		ui.Text(strings.Join(parts, " · ")).Style(style.Font(monoFamily), style.FontSize(12), style.TextColor(muted), style.SingleLine(true))
+		ui.Text(func() string {
+			if info.Bits > 0 {
+				return info.Type + " · " + locales.KeyBitsLabel(info.Bits)
+			}
+			return info.Type
+		}).Style(style.Font(monoFamily), style.FontSize(12), style.TextColor(muted), style.SingleLine(true))
 		if info.Encrypted {
 			ui.Text("·").Style(style.TextColor(muted))
 			ui.Icon(icons.Get("lock")).Style(style.FontSize(12), style.TextColor(muted))

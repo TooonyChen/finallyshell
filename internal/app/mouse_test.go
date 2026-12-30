@@ -22,6 +22,7 @@ func mouseTerm(t *testing.T, a *App, conn *keyConn) (*Session, *terminal.Termina
 	s := demoSession(a, "web-1", "45.56.78.90")
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)
@@ -196,10 +197,10 @@ func TestRightClickPaste(t *testing.T) {
 	if got := conn.sent(t, term); got != "" {
 		t.Errorf("the default right click sent %q", got)
 	}
-	if menu := tt.Menu(); len(menu) == 0 {
+	if menu := menuOf(tt); len(menu) == 0 {
 		t.Error("no context menu")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	// The terminal open keeps its menu; the next one pastes.
 	a.changeTerminalSettings(func() { a.settings.RightClick = config.RightClickPaste })
@@ -208,7 +209,7 @@ func TestRightClickPaste(t *testing.T) {
 	if got := conn.sent(t, term); got != "" {
 		t.Errorf("the open terminal's right click sent %q", got)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	conn2 := &keyConn{done: make(chan struct{})}
 	defer close(conn2.done)
 	_, term2, tt2 := mouseTerm(t, a, conn2)
@@ -217,7 +218,7 @@ func TestRightClickPaste(t *testing.T) {
 	if got := conn2.sent(t, term2); got != "echo pasted" {
 		t.Errorf("right click sent %q", got)
 	}
-	if menu := tt2.Menu(); len(menu) != 0 {
+	if menu := menuOf(tt2); len(menu) != 0 {
 		t.Errorf("a menu %q", menu)
 	}
 
@@ -248,8 +249,8 @@ func TestRightClickPaste(t *testing.T) {
 	tt4.SetClipboard("echo pasted")
 	a.changed()
 	tt4.RightClickAt(pt(200, 100))
-	if got := conn4.sent(t, term4); got != "" || len(tt4.Menu()) != 0 {
-		t.Errorf("ignored: sent %q, menu %q", got, tt4.Menu())
+	if got := conn4.sent(t, term4); got != "" || len(menuOf(tt4)) != 0 {
+		t.Errorf("ignored: sent %q, menu %q", got, menuOf(tt4))
 	}
 }
 

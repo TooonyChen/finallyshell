@@ -39,8 +39,8 @@ func connRow(t *testing.T, tt *ui.Tester, name string) (x, y float32) {
 func connMenu(t *testing.T, tt *ui.Tester, name string, path ...string) {
 	t.Helper()
 	tt.RightClickAt(pt(connRow(t, tt, name)))
-	if err := tt.ChooseMenuItem(path...); err != nil {
-		t.Fatalf("%s: %v; menu %q", name, err, tt.Menu())
+	if err := chooseItem(tt, path...); err != nil {
+		t.Fatalf("%s: %v; menu %q", name, err, menuOf(tt))
 	}
 	tt.Frame()
 }
@@ -156,8 +156,7 @@ func TestConnectFromPage(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	x, y := connRow(t, tt, "web-2")
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y)) // a double click
+	doubleClick(tt, pt(x, y))
 	if len(a.sessions) != 1 || tab.Host != a.hosts.Host("web-2") || a.current() != tab || a.left.page != leftConnections {
 		t.Fatalf("%d sessions, tab %v, page %d", len(a.sessions), tab.Host, a.left.page)
 	}
@@ -450,7 +449,7 @@ func TestConnectionPageMenus(t *testing.T) {
 				}
 			}
 			saveShot(t, tt, "conntree-menu-"+lang+".png")
-			tt.CloseMenu()
+			closeMenu(tt)
 			tt.RightClickAt(pt(connRow(t, tt, "Lab")))
 			tt.Frame()
 			for _, s := range []string{locales.NewConnection(), locales.NewSubfolder(), locales.Rename(), locales.Delete()} {
@@ -503,8 +502,8 @@ func TestConnectionPageMenus(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	tt.RightClickAt(pt(100, 790))
-	if err := tt.ChooseMenuItem(locales.NewFolder()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.NewFolder()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	answer(t, tt, "Cloud")
@@ -536,6 +535,8 @@ func TestConnectionPageShortcut(t *testing.T) {
 	}
 	// Rebound, the new key does it.
 	rebind(&a.settings.Shortcuts, "linux", scLeftPanel, keyCombo{ui.Ctrl | ui.Alt, ui.KeyJ})
+	a.changed()
+	tt.Frame()
 	tt.Key(ui.Ctrl|ui.Alt, ui.KeyJ)
 	if a.left.page != leftConnections {
 		t.Errorf("rebound: page %d", a.left.page)

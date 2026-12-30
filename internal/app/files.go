@@ -246,10 +246,18 @@ func entryKind(e remotefs.Entry) string {
 	return locales.KindFile()
 }
 
+// fileColumnAlign is where the cells of column col of fileColumns stand.
+func fileColumnAlign(col int) style.Alignment {
+	if col == 1 { // the size
+		return style.End
+	}
+	return style.Start
+}
+
 func fileColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "name", Title: locales.ColName(), MinWidth: 160, Sortable: true},
-		{ID: "size", Title: locales.ColSize(), Width: 90, Align: style.End, Sortable: true},
+		{ID: "size", Title: locales.ColSize(), Width: 90, Align: fileColumnAlign(1), Sortable: true},
 		{ID: "type", Title: locales.ColType(), Width: 90, Sortable: true},
 		{ID: "modified", Title: locales.ColModified(), Width: 140, Sortable: true},
 		{ID: "perms", Title: locales.ColPermissions(), Width: 120, Sortable: true},

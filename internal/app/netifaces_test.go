@@ -49,14 +49,14 @@ func TestNetInterfaceMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []string{locales.NetIfaceAutomatic(), "-", "eth0", "wg0", "docker0", "veth3f2a1c9", "lo"}
-		if got := tt.Menu(); !slices.Equal(got, want) {
+		if got := menuOf(tt); !slices.Equal(got, want) {
 			t.Fatalf("menu %q, want %q", got, want)
 		}
 	}
 	choose := func(item string, want ...string) {
 		t.Helper()
 		open()
-		if err := tt.ChooseMenuItem(item); err != nil {
+		if err := chooseItem(tt, item); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -71,7 +71,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 
 	open()
 	saveShot(t, tt, "netifaces-menu-en.png")
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	choose("wg0", "wg0")
 	if !tt.HasText("wg0") || !tt.HasText("↓303K") {
@@ -88,7 +88,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	tt.Frame()
 	open()
 	saveShot(t, tt, "netifaces-menu-zh.png")
-	tt.CloseMenu()
+	closeMenu(tt)
 	tt.Frame()
 	saveShot(t, tt, "netifaces-two-zh.png")
 	a.setLanguage("en")
@@ -110,10 +110,10 @@ func TestNetInterfaceMenu(t *testing.T) {
 	if err := tt.Click(locales.NetIfaces()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); len(got) != 8 || got[7] != "tun0" {
+	if got := menuOf(tt); len(got) != 8 || got[7] != "tun0" {
 		t.Fatalf("menu with a missing interface %q", got)
 	}
-	if err := tt.ChooseMenuItem("tun0"); err != nil {
+	if err := chooseItem(tt, "tun0"); err != nil {
 		t.Fatal(err)
 	}
 	if tt.Frame(); s.Host.MonitorIfaces != nil || !tt.HasText("eth0") || tt.HasText(locales.NetIfaceFallback("eth0")) {

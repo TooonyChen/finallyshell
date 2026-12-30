@@ -73,7 +73,7 @@ func TestConnectSelected(t *testing.T) {
 					if len(a.selectedHosts(m)) != 2 {
 						t.Fatal("right-click lost the selection")
 					}
-					if err := tt.ChooseMenuItem(locales.ConnectSelected()); err != nil {
+					if err := chooseItem(tt, locales.ConnectSelected()); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -104,7 +104,7 @@ func TestSelectedConnectionsStayWithinVisibleSelection(t *testing.T) {
 	}
 	tt.RightClickAt(pt(connRow(t, tt, "vps")))
 	tt.Frame()
-	if m.selected.Len() != 1 || !m.selected.Has(managerItem{host: "vps"}) || slices.Contains(tt.Menu(), locales.ConnectSelected()) {
+	if m.selected.Len() != 1 || !m.selected.Has(managerItem{host: "vps"}) || slices.Contains(menuOf(tt), locales.ConnectSelected()) {
 		t.Fatal("right-click outside the selection did not choose only that connection")
 	}
 }
@@ -248,7 +248,7 @@ func TestConnectSelectedMenuCountsOnlyVisibleRows(t *testing.T) {
 	tt.Frame()
 	tt.RightClickAt(pt(connRow(t, tt, "raspberry")))
 	tt.Frame()
-	if slices.Contains(tt.Menu(), locales.ConnectSelected()) {
+	if slices.Contains(menuOf(tt), locales.ConnectSelected()) {
 		t.Fatal("hidden selections made the single visible selected row a batch")
 	}
 }

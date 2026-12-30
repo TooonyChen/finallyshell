@@ -281,7 +281,7 @@ func TestSSHDisconnectReconnectHistory(t *testing.T) {
 	old.Feed([]byte("manually disconnected history\r\n"))
 	a.changed()
 	tt.RightClickAt(pt(rowCenter(t, tt, s.label())))
-	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
+	if err := chooseItem(tt, locales.Disconnect()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

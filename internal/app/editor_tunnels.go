@@ -315,9 +315,9 @@ func (a *App) tunnelDialog(te *tunnelEditor) {
 		return func() string { return errs.Get()[field] }
 	}
 	kind := a.live(func() config.TunnelKind { return f.kind })
-	title := locales.TunnelNew()
+	title := locales.TunnelNew
 	if te.editing >= 0 {
-		title = locales.TunnelChange()
+		title = locales.TunnelChange
 	}
 	ui.Column().Style(style.Width(460), style.Gap(10)).Children(func() {
 		ui.Text(title).Style(style.FontSize(15), style.FontWeight(style.Bold))

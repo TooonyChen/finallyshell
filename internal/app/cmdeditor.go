@@ -112,7 +112,6 @@ func (a *App) cmdCode() *editor.State {
 		b.code = &editor.State{
 			Buffer: buf,
 			Font:   codeFont,
-			Label:  locales.CmdEditor(),
 			// Plain text: what is typed is what is sent.
 			NoAutoClose: true,
 			NoFolding:   true,

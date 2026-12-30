@@ -60,20 +60,20 @@ func TestMoveSessionToWindows(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	tt.RightClickAt(pt(rowCenter(t, tt, locales.NotConnected())))
-	if menu := tt.Menu(); slices.Contains(menu, locales.MoveToNewWindow()) {
+	if menu := menuOf(tt); slices.Contains(menu, locales.MoveToNewWindow()) {
 		t.Errorf("a new tab's menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	a.closeSession(a.current())
 	a.active = 0
 	a.changed()
 	tt.Frame()
 	tt.RightClickAt(pt(rowCenter(t, tt, "db-1")))
-	menu := tt.Menu()
+	menu := menuOf(tt)
 	if i := slices.Index(menu, locales.MoveToNewWindow()); i != 2 || slices.Contains(menu, locales.MoveToWindow()) {
 		t.Errorf("menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	rowMenu(t, tt, "web-1", locales.MoveToNewWindow())
 	if len(a.wins) != 2 {
@@ -133,8 +133,8 @@ func TestMoveSessionToWindows(t *testing.T) {
 	two.Frame()
 	two.RightClickAt(pt(rowCenter(t, two, "web-1")))
 	two.Frame()
-	if err := two.ChooseMenuItem(locales.MoveToWindow(), locales.WindowInList(1, "")); err != nil {
-		t.Fatalf("%v; menu %q", err, two.Menu())
+	if err := chooseItem(two, locales.MoveToWindow(), locales.WindowInList(1, "")); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(two))
 	}
 	two.Frame()
 	if got := rowsOf(first); !slices.Equal(got, []string{"web-1", "web-1 | Files"}) {
@@ -374,8 +374,8 @@ func TestOpenInNewWindow(t *testing.T) {
 			mt.Frame()
 			mt.RightClickAt(pt(rowCenter(t, mt, "vps")))
 			mt.Frame()
-			if err := mt.ChooseMenuItem(locales.OpenInNewWindow()); err != nil {
-				t.Fatalf("%v; menu %q", err, mt.Menu())
+			if err := chooseItem(mt, locales.OpenInNewWindow()); err != nil {
+				t.Fatalf("%v; menu %q", err, menuOf(mt))
 			}
 			if len(a.wins) != 3 {
 				t.Fatalf("%d windows", len(a.wins))
@@ -438,7 +438,7 @@ func TestSessionWindowScreenshots(t *testing.T) {
 			mt.Frame()
 			mt.RightClickAt(pt(rowCenter(t, mt, "db-1")))
 			mt.Frame()
-			menu := mt.Menu()
+			menu := menuOf(mt)
 			if !slices.Contains(menu, locales.MoveToNewWindow()) || !slices.Contains(menu, locales.MoveToWindow()) {
 				t.Errorf("menu %q", menu)
 			}
@@ -446,7 +446,7 @@ func TestSessionWindowScreenshots(t *testing.T) {
 				t.Errorf("label %q", a.windowLabel(second))
 			}
 			saveShot(t, mt, "session-window-menu-"+lang+".png")
-			mt.CloseMenu()
+			closeMenu(mt)
 		})
 	}
 }

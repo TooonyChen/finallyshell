@@ -152,8 +152,7 @@ func TestCmdEditorToggle(t *testing.T) {
 		t.Errorf("width %v leaves the buttons less than %v", w, cmdEditorLimits.second)
 	}
 	x := handle()
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y))
+	doubleClick(tt, pt(x, y))
 	tt.Frame()
 	if w := a.quickUI.box.width; w != defaultCmdEditorWidth {
 		t.Errorf("width %v after a double click", w)
@@ -252,10 +251,10 @@ func TestCmdEditorOptions(t *testing.T) {
 	showCmdEditor(t, a, tt)
 	setCmdText(a, tt, "cd /srv\ngit pull ")
 	openCmdOptions(t, tt)
-	if m := tt.Menu(); !slices.Equal(m, []string{locales.QuickEnter(), locales.CmdEditorClearAfter()}) {
+	if m := menuOf(tt); !slices.Equal(m, []string{locales.QuickEnter(), locales.CmdEditorClearAfter()}) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.QuickEnter()); err != nil {
+	if err := chooseItem(tt, locales.QuickEnter()); err != nil {
 		t.Fatal(err)
 	}
 	if !config.LoadSettings().CommandEditorNoEnter {
@@ -273,9 +272,9 @@ func TestCmdEditorOptions(t *testing.T) {
 
 	// Clear after sending: the selection goes, the rest stays.
 	openCmdOptions(t, tt)
-	tt.ChooseMenuItem(locales.QuickEnter()) // on again
+	chooseItem(tt, locales.QuickEnter()) // on again
 	openCmdOptions(t, tt)
-	if err := tt.ChooseMenuItem(locales.CmdEditorClearAfter()); err != nil {
+	if err := chooseItem(tt, locales.CmdEditorClearAfter()); err != nil {
 		t.Fatal(err)
 	}
 	if st := config.LoadSettings(); st.CommandEditorNoEnter || !st.CommandEditorClear {
@@ -468,8 +467,8 @@ func TestCmdEditorSendAll(t *testing.T) {
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(locales.SendToAll()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.SendToAll()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if a.sendTo.mode != targetAll || !tt.HasText(locales.SendToAllSessionsCount(2)) {
@@ -735,7 +734,7 @@ func TestCmdEditorShots(t *testing.T) {
 			openCmdOptions(t, tt)
 			tt.Frame()
 			saveShot(t, tt, "cmdeditor-options-"+short+".png")
-			tt.CloseMenu()
+			closeMenu(tt)
 
 			a.setTarget(targetAll)
 			a.changed()

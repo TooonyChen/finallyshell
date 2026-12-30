@@ -66,7 +66,7 @@ func openMonitorMenu(t *testing.T, tt *ui.Tester, ip string) {
 		want = append(want, p.label())
 	}
 	want = append(want, "-", locales.LayoutMenuItem())
-	if got := tt.Menu(); !slices.Equal(got, want) {
+	if got := menuOf(tt); !slices.Equal(got, want) {
 		t.Fatalf("menu %q, want %q", got, want)
 	}
 }
@@ -106,13 +106,13 @@ func TestMonitorPartsMenu(t *testing.T) {
 			t.Errorf("%s not checked", p.key)
 		}
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	// Hide each part in turn, then show them all again.
 	var hidden []string
 	for _, p := range monitorParts {
 		openMonitorMenu(t, tt, s.ip)
-		if err := tt.ChooseMenuItem(p.label()); err != nil {
+		if err := chooseItem(tt, p.label()); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -133,10 +133,10 @@ func TestMonitorPartsMenu(t *testing.T) {
 	if menuChecked(t, tt, locales.MonitorPartNetwork()) {
 		t.Error("network checked while hidden")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	for _, p := range monitorParts {
 		openMonitorMenu(t, tt, s.ip)
-		if err := tt.ChooseMenuItem(p.label()); err != nil {
+		if err := chooseItem(tt, p.label()); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -150,7 +150,7 @@ func TestMonitorPartsMenu(t *testing.T) {
 	if err := tt.Click(locales.NetIfaces()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); len(got) == 0 || got[0] != locales.NetIfaceAutomatic() {
+	if got := menuOf(tt); len(got) == 0 || got[0] != locales.NetIfaceAutomatic() {
 		t.Errorf("interfaces' menu %q", got)
 	}
 }
@@ -201,7 +201,7 @@ func TestMonitorPartsUnknownKept(t *testing.T) {
 		t.Error("hint with only an unknown part hidden")
 	}
 	openMonitorMenu(t, tt, s.ip)
-	if err := tt.ChooseMenuItem(locales.MonitorPartDisks()); err != nil {
+	if err := chooseItem(tt, locales.MonitorPartDisks()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -215,7 +215,7 @@ func menuChecked(t *testing.T, tt *ui.Tester, label string) bool {
 	t.Helper()
 	item, ok := tt.AccessByRole(ui.RoleMenuItemCheckBox, label)
 	if !ok {
-		t.Fatalf("no check box %q in the menu %q", label, tt.Menu())
+		t.Fatalf("no check box %q in the menu %q", label, menuOf(tt))
 	}
 	return item.Checked
 }
@@ -229,7 +229,7 @@ func TestMonitorPartsShots(t *testing.T) {
 			suffix := "-" + lang + ".png"
 			openMonitorMenu(t, tt, s.ip)
 			saveShot(t, tt, "monitor-parts-menu"+suffix)
-			tt.CloseMenu()
+			closeMenu(tt)
 			a.settings.MonitorHidden = config.NewNames(partProcesses, partDisks)
 			a.changed()
 			tt.Frame()

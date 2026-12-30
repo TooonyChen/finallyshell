@@ -65,8 +65,7 @@ func TestSymlinksInFilePanel(t *testing.T) {
 		t.Fatal("no broken link row")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y))
+	doubleClick(tt, pt(x, y))
 	tt.Frame()
 	if len(a.fe.tabs) != 0 {
 		t.Errorf("a double click opened the broken link: %d tabs", len(a.fe.tabs))

@@ -116,6 +116,7 @@ func TestEditorTunnelsPage(t *testing.T) {
 				t.Fatalf("edit dialog; texts %q", tt.Texts())
 			}
 			te.form.kind = config.TunnelDynamic
+			a.changed()
 			tt.Frame()
 			if tt.HasText(locales.FieldTargetHost()) || !tt.HasText(locales.TunnelHintDynamic()) {
 				t.Errorf("dynamic has a target; texts %q", tt.Texts())

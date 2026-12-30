@@ -30,8 +30,8 @@ func renameApp(t *testing.T) (*App, *ui.Tester, *int) {
 func renameFromMenu(t *testing.T, tt *ui.Tester, s *Session) {
 	t.Helper()
 	tt.RightClickAt(pt(rowCenter(t, tt, s.label())))
-	if err := tt.ChooseMenuItem(locales.Rename()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.Rename()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 }
@@ -142,18 +142,18 @@ func TestRenameSessionReset(t *testing.T) {
 
 	// Reset name shows only while the tab has a name of its own.
 	tt.RightClickAt(pt(rowCenter(t, tt, "bravo")))
-	for _, item := range tt.Menu() {
+	for _, item := range menuOf(tt) {
 		if item == locales.ResetName() {
-			t.Errorf("Reset name without a name; menu %q", tt.Menu())
+			t.Errorf("Reset name without a name; menu %q", menuOf(tt))
 		}
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	s.name = "custom"
 	a.changed()
 	tt.Frame()
 	tt.RightClickAt(pt(rowCenter(t, tt, "custom")))
-	if err := tt.ChooseMenuItem(locales.ResetName()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.ResetName()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if s.name != "" || !tt.HasText("bravo") {
@@ -261,12 +261,12 @@ func TestRenameNewTab(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	tt.RightClickAt(pt(rowCenter(t, tt, locales.NewTab())))
-	for _, item := range tt.Menu() {
+	for _, item := range menuOf(tt) {
 		if item == locales.Rename() {
-			t.Errorf("Rename on a new tab; menu %q", tt.Menu())
+			t.Errorf("Rename on a new tab; menu %q", menuOf(tt))
 		}
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
 	if a.rename.s != nil {
@@ -361,8 +361,8 @@ func TestRenameSessionReconnect(t *testing.T) {
 	}
 
 	tt.RightClickAt(pt(rowCenter(t, tt, "deploy")))
-	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.Disconnect()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if s.status != statusClosed || s.label() != "deploy" {
@@ -370,8 +370,8 @@ func TestRenameSessionReconnect(t *testing.T) {
 	}
 
 	tt.RightClickAt(pt(rowCenter(t, tt, "deploy")))
-	if err := tt.ChooseMenuItem(locales.Reconnect()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.Reconnect()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	p.until(t, "the shell again", func() bool { return s.status == statusConnected || s.status == statusFailed })
 	if s.status != statusConnected || s.label() != "deploy" || !tt.HasText("deploy") {
@@ -379,8 +379,8 @@ func TestRenameSessionReconnect(t *testing.T) {
 	}
 
 	tt.RightClickAt(pt(rowCenter(t, tt, "deploy")))
-	if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.DuplicateSession()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 	if len(a.sessions) != 2 || a.sessions[1].label() != "server1" || s.label() != "deploy" {

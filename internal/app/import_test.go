@@ -141,8 +141,8 @@ func clickTool(t *testing.T, tt *ui.Tester, label string) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatalf("no %q in the toolbar or its overflow menu: %v; texts %q", label, err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(label); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, label); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 }
 

@@ -37,8 +37,8 @@ func closeAllFromBlank(t *testing.T, a *App, tt *ui.Tester) {
 		t.Fatalf("no blank space below the session rows: last row ends at %g, list ends at %g", rowBottom, listBottom)
 	}
 	tt.RightClickAt(pt(list.Bounds.X+list.Bounds.W/2, (rowBottom+listBottom)/2))
-	if err := tt.ChooseMenuItem(locales.CloseAllSessions()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.CloseAllSessions()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	tt.Frame()
 }
@@ -74,10 +74,10 @@ func TestCloseAllMenu(t *testing.T) {
 		{last[0], 800},
 	} {
 		tt.RightClickAt(pt(at[0], at[1]))
-		if got := tt.Menu(); !slices.Equal(got, only) {
+		if got := menuOf(tt); !slices.Equal(got, only) {
 			t.Errorf("menu at %v: %q, want %q", at, got, only)
 		}
-		tt.CloseMenu()
+		closeMenu(tt)
 		tt.Frame()
 	}
 
@@ -85,8 +85,8 @@ func TestCloseAllMenu(t *testing.T) {
 	// panel row's and a new tab's.
 	for i, s := range a.sessions {
 		tt.RightClickAt(pt(centers[i][0], centers[i][1]))
-		got := tt.Menu()
-		tt.CloseMenu()
+		got := menuOf(tt)
+		closeMenu(tt)
 		tt.Frame()
 		if len(got) == 0 || got[len(got)-1] != locales.Close() || slices.Contains(got, locales.CloseAllSessions()) {
 			t.Errorf("menu of row %q: %q", listLabel(s), got)
@@ -116,10 +116,10 @@ func TestCloseAllMenu(t *testing.T) {
 		t.Fatalf("rows left %q", rowNames(a))
 	}
 	tt.RightClickAt(pt(blankSpot(tt)))
-	if got := tt.Menu(); !slices.Equal(got, only) {
+	if got := menuOf(tt); !slices.Equal(got, only) {
 		t.Fatalf("menu of the empty list %q", got)
 	}
-	if err := tt.ChooseMenuItem(locales.CloseAllSessions()); err == nil {
+	if err := chooseItem(tt, locales.CloseAllSessions()); err == nil {
 		t.Error("Close all is enabled with no session")
 	}
 }
@@ -286,14 +286,14 @@ func TestCloseAllShots(t *testing.T) {
 			p.tt = tt
 			tt.Frame()
 			tt.RightClickAt(pt(blankSpot(tt)))
-			if got := tt.Menu(); !slices.Equal(got, []string{locales.CloseAllSessions(), "-", locales.LayoutMenuItem()}) {
+			if got := menuOf(tt); !slices.Equal(got, []string{locales.CloseAllSessions(), "-", locales.LayoutMenuItem()}) {
 				t.Fatalf("menu %q", got)
 			}
 			saveShot(t, tt, "close-all-blank-"+lang+".png")
-			tt.CloseMenu()
+			closeMenu(tt)
 			tt.Frame()
 			tt.RightClickAt(pt(rowCenter(t, tt, "db-1")))
-			if got := tt.Menu(); slices.Contains(got, locales.CloseAllSessions()) {
+			if got := menuOf(tt); slices.Contains(got, locales.CloseAllSessions()) {
 				t.Fatalf("row menu %q", got)
 			}
 			saveShot(t, tt, "close-all-row-"+lang+".png")

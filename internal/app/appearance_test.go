@@ -111,6 +111,7 @@ func lookTerminal(t *testing.T, a *App, s *Session) *lookConn {
 	conn := &lookConn{idleConn: idleConn{done}}
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		close(done)
@@ -211,6 +212,7 @@ func TestLookAppliesToOpenTerminals(t *testing.T) {
 	connecting.setTerm(term)
 	a.updateTerminal(term, made)
 	a.active = 1
+	a.changed()
 	until(t, tt, "the late terminal's look", func() bool {
 		bg, h := conn2.told()
 		return bg == dracula && h >= cellH*24/14

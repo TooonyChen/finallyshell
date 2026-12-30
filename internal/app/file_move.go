@@ -124,7 +124,7 @@ func (a *App) folderCell(s *Session, e remotefs.Entry, col int, content func()) 
 		}
 		return style.Of()
 	})))
-	if fileColumns()[col].Align == style.End {
+	if fileColumnAlign(col) == style.End {
 		cell.Style(style.Justify(style.End))
 	}
 	// Only the cell under the pointer knows the rows are over it.

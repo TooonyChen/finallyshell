@@ -49,6 +49,7 @@ func readmeApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, *Ses
 	t.Cleanup(func() { close(done) })
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = idleConn{done}
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)

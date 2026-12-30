@@ -113,10 +113,10 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.HidePanel()) {
+	if m := menuOf(tt); !slices.Contains(m, locales.HidePanel()) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.HidePanel()); err != nil {
+	if err := chooseItem(tt, locales.HidePanel()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -126,10 +126,10 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.ShowPanel()) || slices.Contains(m, locales.HidePanel()) {
+	if m := menuOf(tt); !slices.Contains(m, locales.ShowPanel()) || slices.Contains(m, locales.HidePanel()) {
 		t.Fatalf("collapsed menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.ShowPanel()); err != nil {
+	if err := chooseItem(tt, locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

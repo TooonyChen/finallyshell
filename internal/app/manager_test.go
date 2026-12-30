@@ -64,8 +64,8 @@ func shown(a *App) []string {
 func rowMenu(t *testing.T, tt *ui.Tester, name string, path ...string) {
 	t.Helper()
 	tt.RightClickAt(pt(rowCenter(t, tt, name)))
-	if err := tt.ChooseMenuItem(path...); err != nil {
-		t.Fatalf("%s: %v; menu %q", name, err, tt.Menu())
+	if err := chooseItem(tt, path...); err != nil {
+		t.Fatalf("%s: %v; menu %q", name, err, menuOf(tt))
 	}
 	tt.Frame()
 }
@@ -472,11 +472,11 @@ func TestManagerSoftDeleteAndRestore(t *testing.T) {
 		t.Fatalf("show deleted: %q", got)
 	}
 	tt.RightClickAt(pt(rowCenter(t, tt, "web-2")))
-	if menu := tt.Menu(); !slices.Equal(menu, []string{locales.Restore(), locales.DeleteForever(), "", locales.CopyHost()}) &&
+	if menu := menuOf(tt); !slices.Equal(menu, []string{locales.Restore(), locales.DeleteForever(), "", locales.CopyHost()}) &&
 		!slices.Equal(menu, []string{locales.Restore(), locales.DeleteForever(), "-", locales.CopyHost()}) {
 		t.Errorf("menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	saveShot(t, tt, "manager-deleted-en.png")
 	p.SetLocale("zh-Hans")
 	tt.Frame()
@@ -612,7 +612,7 @@ func TestManagerMenu(t *testing.T) {
 				}
 			}
 			saveShot(t, tt, "manager-menu-"+lang+".png")
-			tt.CloseMenu()
+			closeMenu(tt)
 			tt.RightClickAt(pt(rowCenter(t, tt, "Lab")))
 			tt.Frame()
 			for _, s := range []string{locales.NewSubfolder(), locales.Rename(), locales.Delete()} {
@@ -646,8 +646,7 @@ func TestConnectFromManager(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	x, y := rowCenter(t, tt, "web-2")
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y)) // a double click
+	doubleClick(tt, pt(x, y))
 	if a.windowOpen(WindowManager) || len(a.sessions) != 1 || tab.Host != h || a.current() != tab {
 		t.Fatalf("manager %v, %d sessions, tab host %v", a.windowOpen(WindowManager), len(a.sessions), tab.Host)
 	}

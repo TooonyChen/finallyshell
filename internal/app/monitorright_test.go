@@ -22,10 +22,10 @@ func moveMonitor(t *testing.T, tt *ui.Tester, item, other string) {
 	if err := tt.RightClick(webIP); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); len(m) < 2 || m[0] != item || m[1] != "-" || slices.Contains(m, other) {
+	if m := menuOf(tt); len(m) < 2 || m[0] != item || m[1] != "-" || slices.Contains(m, other) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(item); err != nil {
+	if err := chooseItem(tt, item); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -193,8 +193,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 		t.Errorf("monitor %v DIPs high, the least is %v", got, blockMinHeight(blockMonitor))
 	}
 	y = handle()
-	tt.ClickAt(pt(x, y))
-	tt.ClickAt(pt(x, y))
+	doubleClick(tt, pt(x, y))
 	tt.Frame()
 	if a.rightMonitorPct != defaultRightMonitorPct {
 		t.Errorf("rightMonitorPct %v after a double click", a.rightMonitorPct)
@@ -273,7 +272,7 @@ func TestMonitorRightMenuShots(t *testing.T) {
 			if err := tt.RightClick("IP 45.56.78.90"); err != nil {
 				t.Fatal(err)
 			}
-			if m := tt.Menu(); len(m) == 0 || m[0] != locales.MoveMonitorLeft() {
+			if m := menuOf(tt); len(m) == 0 || m[0] != locales.MoveMonitorLeft() {
 				t.Fatalf("menu %q", m)
 			}
 			tt.Frame()

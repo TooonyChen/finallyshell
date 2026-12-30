@@ -234,7 +234,7 @@ func TestEditorEditKeepsFields(t *testing.T) {
 	a.changed()
 	manager.Frame()
 	manager.RightClickAt(pt(rowCenter(t, manager, "web")))
-	if err := manager.ChooseMenuItem(locales.Edit()); err != nil {
+	if err := chooseItem(manager, locales.Edit()); err != nil {
 		t.Fatal(err)
 	}
 	if spec := p.windows[WindowEditor].spec; spec.Title() != locales.EditConnection() {

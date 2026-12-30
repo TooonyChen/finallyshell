@@ -339,7 +339,7 @@ func (a *App) netToolbar(s *Session) {
 			case n.count:
 				widgets.Muted(n.text).Style(style.SingleLine(true))
 				if n.needRoot {
-					widgets.Muted("· "+locales.NetNeedsRoot()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+					widgets.Muted(func() string { return "· " + locales.NetNeedsRoot() }).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				}
 			default:
 				widgets.Muted(n.text)

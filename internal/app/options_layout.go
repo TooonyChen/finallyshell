@@ -383,7 +383,7 @@ func (a *App) thumbBlock(b block) {
 // "Fixed", taking no drag; dimmed while a block is dragged.
 func (a *App) thumbTerminal() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(5, 6), style.Gap(3), style.Background(style.RGB(36, 36, 36)), style.Overflow(style.Clip)).
-		Role(ui.RoleGroup).Label(locales.LayoutTerminal() + ", " + locales.LayoutFixed()).Children(func() {
+		Role(ui.RoleGroup).Label(func() string { return locales.LayoutTerminal() + ", " + locales.LayoutFixed() }).Children(func() {
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.LayoutTerminal()).Style(style.FontSize(12), style.TextColor(style.RGB(230, 230, 230)), style.SingleLine(true))
 			ui.Row().Style(style.Gap(2), style.Padding(1, 4), style.Radius(3), style.BorderWidth(1), style.BorderColor(style.RGB(110, 110, 110)), style.Align(style.Center)).Children(func() {

@@ -327,7 +327,7 @@ func TestSwapPaneKeys(t *testing.T) {
 		t.Fatalf("after the key: %s, focus %s", got, names[s.pane()])
 	}
 	tt.RightClickAt(pt(rowCenter(t, tt, "web-1")))
-	if err := tt.ChooseMenuItem(locales.MovePane(), locales.MovePaneRight()); err != nil {
+	if err := chooseItem(tt, locales.MovePane(), locales.MovePaneRight()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

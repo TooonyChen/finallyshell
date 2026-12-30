@@ -438,10 +438,10 @@ func (a *App) importTable(st *importState, statuses func() []importStatus) {
 		case "folder":
 			text(e.FolderLabel())
 		case "status":
-			notes := func(sep string) func() string {
-				return a.live(func() string { return strings.Join(a.importNotes(st, e, status(i), statuses()), sep) })
+			notes := func(sep func() string) func() string {
+				return a.live(func() string { return strings.Join(a.importNotes(st, e, status(i), statuses()), sep()) })
 			}
-			ui.Text(notes(locales.ListSeparator())).Style(style.SingleLine(true), style.TextColor(color), style.MinWidth(0)).Tooltip(notes("\n"))
+			ui.Text(notes(locales.ListSeparator)).Style(style.SingleLine(true), style.TextColor(color), style.MinWidth(0)).Tooltip(notes(func() string { return "\n" }))
 		}
 	}).Select(a.bind(func() int { return st.row + 1 }, func(i int) { st.row = i - 1 })).
 		RowLabel(func(i int) string { return entry(i).Host.Title() }).
@@ -509,7 +509,8 @@ func (a *App) importProblems(st *importState) {
 		ui.ScrollView().Style(style.MaxHeight(78)).Children(func() {
 			ui.Column().Style(style.Gap(2), style.Padding(0, 0, 0, 19)).Children(func() {
 				for _, p := range st.src.Problems {
-					widgets.Muted(locales.ProblemLine(p.File, importProblemText(p, st.source.name()))).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(p.Detail)
+					source := st.source.name
+					widgets.Muted(func() string { return locales.ProblemLine(p.File, importProblemText(p, source())) }).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(p.Detail)
 				}
 			})
 		})

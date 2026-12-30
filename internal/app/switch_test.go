@@ -31,7 +31,7 @@ func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]col
 		a.changed()
 		tt.Frame()
 		if s := a.current(); !s.isNewTab() {
-			shows[s] = tt.Image().RGBAAt(termSpotX, termSpotY)
+			shows[s] = shownColor(tt)
 		}
 	}
 	for s, c := range shows {
@@ -86,7 +86,7 @@ func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RG
 		if got := a.current(); got != want {
 			t.Fatalf("%s row %d (%s): row %d selected%s", how, i, want.label(), a.active, when)
 		}
-		px := tt.Image().RGBAAt(termSpotX, termSpotY)
+		px := shownColor(tt)
 		start := tt.HasText(locales.QuickConnect())
 		if want.isNewTab() {
 			if !start {
@@ -186,14 +186,12 @@ func TestDoubleClickRowReconnects(t *testing.T) {
 	if a.current() != bravo || bravo.status != statusClosed {
 		t.Fatalf("a click: row %d selected, bravo %v", a.active, bravo.status)
 	}
-	tt.ClickAt(pt(centers[0][0], centers[0][1]))
-	tt.ClickAt(pt(centers[0][0], centers[0][1]))
+	doubleClick(tt, pt(centers[0][0], centers[0][1]))
 	tt.Frame()
 	if a.current() != alpha || alpha.status != statusConnected {
 		t.Fatalf("a double click on alpha: row %d selected, alpha %v", a.active, alpha.status)
 	}
-	tt.ClickAt(pt(centers[1][0], centers[1][1]))
-	tt.ClickAt(pt(centers[1][0], centers[1][1]))
+	doubleClick(tt, pt(centers[1][0], centers[1][1]))
 	tt.Frame()
 	if a.current() != bravo || bravo.status != statusConnecting {
 		t.Fatalf("a double click on bravo: row %d selected, bravo %v", a.active, bravo.status)

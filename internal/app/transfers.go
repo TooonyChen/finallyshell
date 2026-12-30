@@ -483,14 +483,12 @@ func (a *App) transferPanel() {
 func (a *App) transferRow(t *transferJob) {
 	row := ui.Row().Style(style.Gap(10), style.Padding(6, 10), style.BorderColor(colors.rowLine), style.BorderWidth(0, 0, 1, 0))
 	row.Children(func() {
-		ic, dirLabel := icons.Get("upload"), locales.UploadDirection()
+		ic := icons.Get("upload")
 		if t.dir == download {
-			ic, dirLabel = icons.Get("download"), locales.DownloadDirection()
-		}
-		if t.archive {
-			dirLabel = t.archiveLabel()
+			ic = icons.Get("download")
 		}
 		detail := a.live(func() string {
+			dirLabel := t.directionLabel()
 			switch {
 			case t.copyID != 0:
 				return locales.CopyToClipboard() + " · " + t.sess.label()
@@ -518,7 +516,7 @@ func (a *App) transferRow(t *transferJob) {
 				case transferCanceled:
 					widgets.Muted(locales.TransferCanceled()).Style(style.FontSize(11.5))
 				case transferFailed:
-					ui.Text(locales.TransferFailed(transferErrorText(t.err))).Style(style.FontSize(11.5), style.TextColor(style.Palette.Danger), style.MaxLines(2))
+					ui.Text(func() string { return locales.TransferFailed(transferErrorText(t.err)) }).Style(style.FontSize(11.5), style.TextColor(style.Palette.Danger), style.MaxLines(2))
 				}
 			})
 		})

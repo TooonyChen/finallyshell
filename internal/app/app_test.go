@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"image/png"
 	"io"
 	"io/fs"
@@ -171,7 +172,9 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 	done := make(chan struct{})
 	defer close(done)
-	if term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}); err == nil {
+	opts := terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termTheme}
+	appKeys(a, s, &opts)
+	if term, err := terminal.New(opts); err == nil {
 		defer term.Close()
 		s.setTerm(term)
 		term.Feed([]byte("[root@web-1 ~]# ls\r\n\x1b[1;34mlogs\x1b[0m  \x1b[1;32mdeploy.sh\x1b[0m  中文文件名.txt\r\n[root@web-1 ~]# "))

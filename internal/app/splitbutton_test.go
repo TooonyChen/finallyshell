@@ -18,7 +18,7 @@ func splitMenu(t *testing.T, tt *ui.Tester) []string {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	menu := tt.Menu()
+	menu := menuOf(tt)
 	if menu == nil {
 		t.Fatal("the Split button opened no menu")
 	}
@@ -29,7 +29,7 @@ func splitMenu(t *testing.T, tt *ui.Tester) []string {
 func chooseSplit(t *testing.T, tt *ui.Tester, item ...string) {
 	t.Helper()
 	splitMenu(t, tt)
-	if err := tt.ChooseMenuItem(item...); err != nil {
+	if err := chooseItem(tt, item...); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -64,11 +64,11 @@ func TestSplitButton(t *testing.T) {
 		}
 	}
 	for _, item := range []string{locales.ZoomPane(), locales.EqualizePanes(), locales.ClosePane()} {
-		if err := tt.ChooseMenuItem(item); err == nil || !strings.Contains(err.Error(), "disabled") {
+		if err := chooseItem(tt, item); err == nil || !strings.Contains(err.Error(), "disabled") {
 			t.Errorf("%s with one pane: %v", item, err)
 		}
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	tt.Frame()
 
 	// Split right, then down: the new pane has the focus and the keys.
@@ -174,7 +174,7 @@ func TestSplitButtonScreenshots(t *testing.T) {
 		tt.Frame()
 		splitMenu(t, tt)
 		saveShot(t, tt, "split-button-one-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 		press(tt, a, scSplitRight)
 		untilPanes(t, p, s, 2)
 		ps := s.panes.panes()
@@ -185,6 +185,6 @@ func TestSplitButtonScreenshots(t *testing.T) {
 		tt.Frame()
 		splitMenu(t, tt)
 		saveShot(t, tt, "split-button-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 	}
 }

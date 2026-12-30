@@ -30,6 +30,7 @@ func barTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester)
 	t.Cleanup(func() { close(conn.done) })
 	opts := a.terminalOptions(s.Host)
 	opts.Conn = conn
+	appKeys(a, s, &opts)
 	term, err := terminal.New(opts)
 	if err != nil {
 		t.Skip("no terminal:", err)
@@ -572,6 +573,7 @@ func TestCommandBarPage(t *testing.T) {
 		}
 	}
 	rebind(&a.settings.Shortcuts, runtime.GOOS, scFocusBar, keyCombo{ui.Ctrl | ui.Alt, ui.KeyJ})
+	a.changed()
 	tt.Frame()
 	if l := a.shortcutLabel(scFocusBar); !tt.HasText(l) {
 		t.Errorf("the rebound key %q is not listed", l)

@@ -114,7 +114,7 @@ func TestFilePermissionsInTree(t *testing.T) {
 
 	f.a.changed()
 	f.tt.RightClickAt(pt(rowCenter(t, f.tt, "alias")))
-	if err := f.tt.ChooseMenuItem(locales.ChangePermissions()); err == nil {
+	if err := chooseItem(f.tt, locales.ChangePermissions()); err == nil {
 		t.Fatal("permissions menu was enabled for a symbolic link")
 	}
 	f.tt.Key(0, ui.KeyEscape)

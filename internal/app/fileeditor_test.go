@@ -225,8 +225,7 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if !ok {
 		t.Fatalf("no deploy.sh; texts %q", tt.Texts())
 	}
-	tt.ClickAt(pt(box.X+4, box.Y+box.H/2))
-	tt.ClickAt(pt(box.X+4, box.Y+box.H/2))
+	doubleClick(tt, pt(box.X+4, box.Y+box.H/2))
 	tt.Frame()
 	if !a.windowOpen(WindowFileEditor) {
 		t.Fatal("a double click did not open the editor")
@@ -283,8 +282,8 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if err := tt.RightClick("app.yaml"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.Edit()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseItem(tt, locales.Edit()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}
 	yml := f.tab(t, "app.yaml")
 	w.Frame()
@@ -576,6 +575,7 @@ func TestFileEditorUnsavedPrompts(t *testing.T) {
 	if p.userClose(WindowFileEditor) || !a.fe.askWindow {
 		t.Fatal("closed without asking")
 	}
+	a.changed()
 	w.Frame()
 	if !w.HasText(locales.EditorUnsavedFiles(1)) {
 		t.Fatalf("no question; texts %q", w.Texts())
@@ -926,8 +926,8 @@ func TestFileEditorLineEndings(t *testing.T) {
 		if err := w.Click(from); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.ChooseMenuItem(to); err != nil {
-			t.Fatalf("%v; menu %q", err, w.Menu())
+		if err := chooseItem(w, to); err != nil {
+			t.Fatalf("%v; menu %q", err, menuOf(w))
 		}
 		w.Frame()
 	}
@@ -963,8 +963,8 @@ func TestFileEditorKeepsLineEndings(t *testing.T) {
 		if err := w.Click(from); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.ChooseMenuItem(to); err != nil {
-			t.Fatalf("%v; menu %q", err, w.Menu())
+		if err := chooseItem(w, to); err != nil {
+			t.Fatalf("%v; menu %q", err, menuOf(w))
 		}
 		w.Frame()
 	}

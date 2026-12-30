@@ -63,7 +63,7 @@ func panelWin(t *testing.T, a *App, p *fakePlatform, s *Session, tab int) (*Sess
 // session: the list stays as it is.
 func TestPanelMaximize(t *testing.T) {
 	a, p, tt, web, db := panelApp(t)
-	termColor := tt.Image().RGBAAt(termSpotX, termSpotY)
+	termColor := shownColor(tt)
 	if _, ok := tt.Find(locales.RestorePanel()); ok {
 		t.Fatal("Restore panel before it is maximized")
 	}
@@ -84,7 +84,7 @@ func TestPanelMaximize(t *testing.T) {
 	if r, ok := tt.Find(locales.RestorePanel()); !ok || r.Y > 40 {
 		t.Errorf("the panel's tab row at %+v, %v", r, ok)
 	}
-	if tt.Image().RGBAAt(termSpotX, termSpotY) == termColor {
+	if shownColor(tt) == termColor {
 		t.Error("the terminal shows under a maximized panel")
 	}
 	for _, want := range []string{"java", "7 processes", "IP web-1.example", locales.OpenPanelWindow()} {
@@ -113,7 +113,7 @@ func TestPanelMaximize(t *testing.T) {
 	a.active = 1
 	a.changed()
 	tt.Frame()
-	if _, ok := tt.Find(locales.MaximizePanel()); !ok || tt.Image().RGBAAt(termSpotX, termSpotY) == tt.Image().RGBAAt(4, 4) {
+	if _, ok := tt.Find(locales.MaximizePanel()); !ok || shownColor(tt) == tt.Image().RGBAAt(4, 4) {
 		t.Errorf("db-1 maximized too; texts %q", tt.Texts())
 	}
 	a.active = 0
@@ -146,7 +146,7 @@ func TestPanelMaximize(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if web.panelMax || tt.Image().RGBAAt(termSpotX, termSpotY) != termColor {
+	if web.panelMax || shownColor(tt) != termColor {
 		t.Error("Restore panel left the terminal hidden")
 	}
 	if got := rowNames(a); !slices.Equal(got, []string{"web-1", "db-1"}) {
@@ -158,7 +158,7 @@ func TestPanelMaximize(t *testing.T) {
 // alone in the main window, and the window's own tab and title.
 func TestPanelWindow(t *testing.T) {
 	a, p, tt, web, db := panelApp(t)
-	termColor := tt.Image().RGBAAt(termSpotX, termSpotY)
+	termColor := shownColor(tt)
 	// inList checks that the session list shows the panel row's name.
 	inList := func(name string) ui.Rect {
 		t.Helper()
@@ -189,7 +189,7 @@ func TestPanelWindow(t *testing.T) {
 	}
 
 	// The main window: the terminal alone, with the row in the list.
-	if tt.Image().RGBAAt(termSpotX, termSpotY) != termColor {
+	if shownColor(tt) != termColor {
 		t.Error("no terminal in the main window")
 	}
 	for _, not := range []string{locales.MaximizePanel(), locales.OpenPanelWindow(), locales.TabNetwork(), locales.HidePanel()} {
@@ -280,10 +280,10 @@ func TestPanelWindow(t *testing.T) {
 
 	// The row's menu shows the window or closes it.
 	tt.RightClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
-	if got, want := tt.Menu(), []string{locales.ShowPanelWindow(), "-", locales.Close()}; !slices.Equal(got, want) {
+	if got, want := menuOf(tt), []string{locales.ShowPanelWindow(), "-", locales.Close()}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem(locales.ShowPanelWindow()); err != nil {
+	if err := chooseItem(tt, locales.ShowPanelWindow()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -667,10 +667,10 @@ func TestPanelRowRename(t *testing.T) {
 		t.Fatalf("Network at %v, not in the list", x)
 	}
 	tt.RightClickAt(pt(x, y))
-	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.ShowPanelWindow()) {
+	if menu := menuOf(tt); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.ShowPanelWindow()) {
 		t.Errorf("panel row's menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	renameFromMenu(t, tt, alpha)
 	tt.Type("build\n")
