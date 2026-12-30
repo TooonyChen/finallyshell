@@ -63,8 +63,13 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 							if !row.Selected {
 								t.Fatalf("focus transfer cleared the selection of %s", name)
 							}
-							if got := pixel(tt, int(row.Bounds.X+3), int(row.Bounds.Y+row.Bounds.H/2), 1); !sameColor(got, s.Palette.Accent) {
-								t.Fatalf("selected row %s background %v, want accent %v", name, got, s.Palette.Accent)
+							theme := lightTheme
+							if dark {
+								theme = darkTheme
+							}
+							want := theme.Resolve(s.Palette.Accent)
+							if got := pixel(tt, int(row.Bounds.X+3), int(row.Bounds.Y+row.Bounds.H/2), 1); !sameColor(got, want) {
+								t.Fatalf("selected row %s background %v, want accent %v", name, got, want)
 							}
 						}
 					}

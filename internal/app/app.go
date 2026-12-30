@@ -420,7 +420,6 @@ func (a *App) buildMain() {
 	a.trackSize()
 	a.follow(a.showNotices)
 	a.shortcuts()
-	a.saveCmdTextAtRest()
 	a.syncTick()
 	a.follow(func() {
 		if a.current().isPanelTab() {

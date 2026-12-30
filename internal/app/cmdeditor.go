@@ -124,25 +124,20 @@ func (a *App) cmdCode() *editor.State {
 	return b.code
 }
 
-// saveCmdTextAtRest saves the editor's text once typing has stopped, for
-// as long as the window whose view calls it shows.
-func (a *App) saveCmdTextAtRest() {
-	c := ui.Current()
-	b := &a.quickUI.box
-	var stop func()
-	ui.Watch(a.live(func() uint64 {
-		if b.code == nil {
-			return 0
-		}
-		return b.code.Version()
-	}), func(v, _ uint64) {
-		if stop != nil {
-			stop()
-			stop = nil
-		}
-		if b.code != nil && v != b.saved {
+// saveCmdTextAtRest saves the text of code once typing has stopped, or as
+// the editor made here goes.
+func (a *App) saveCmdTextAtRest(code *editor.State) {
+	c, b := ui.Current(), &a.quickUI.box
+	stop := func() {}
+	ui.Watch(code.Version, func(v, _ uint64) {
+		stop()
+		if v != b.saved {
 			stop = c.After(cmdTextSaveDelay, a.on(a.saveCmdText))
 		}
+	})
+	ui.OnCleanup(func() {
+		stop()
+		a.saveCmdText()
 	})
 }
 
@@ -234,6 +229,7 @@ func (a *App) withCmdEditor(tab ui.Element, s *Session, live func() bool, comman
 func (a *App) cmdEditorPane(s *Session, live func() bool) {
 	b := &a.quickUI.box
 	code := a.cmdCode()
+	a.saveCmdTextAtRest(code)
 	ui.Watch(func() [2]string { return [2]string{locales.CmdEditor(), locales.CmdEditorPlaceholder()} }, func(v, _ [2]string) {
 		code.Label, code.Placeholder = v[0], v[1]
 		code.Refresh()

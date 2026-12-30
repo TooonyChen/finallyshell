@@ -170,6 +170,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	a.setPanelOnRight(true)
 	a.changed()
 	tt.Frame()
+	tt.Frame() // a terminal takes the size the frame before laid out
 	cols0, rows0 := web.term().Size()
 	a.changed()
 	if err := tt.Click(locales.HidePanel()); err != nil {
@@ -183,6 +184,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 		t.Errorf("the panel shows while hidden; texts %q", tt.Texts())
 	}
 	// The terminal takes the width, up to the strip.
+	tt.Frame()
 	if cols, rows := web.term().Size(); cols <= cols0 || rows != rows0 {
 		t.Errorf("terminal %dx%d hidden, %dx%d shown", cols, rows, cols0, rows0)
 	}
@@ -352,7 +354,7 @@ func TestPanelTabsWheel(t *testing.T) {
 		a.setPanelOnRight(false)
 		a.changed()
 		tt.Frame()
-		defer func() { a.setPanelOnRight(true); tt.Frame() }()
+		defer func() { a.setPanelOnRight(true); a.changed(); tt.Frame() }()
 		return last().W
 	}()
 	if r := last(); r.W >= full || a.panelTabsScroll.MaxX() <= 0 {

@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"finallyshell/internal/config"
 	"finallyshell/locales"
@@ -179,6 +180,7 @@ func TestMousePageNamesCmdOnMac(t *testing.T) {
 		t.Errorf("texts %q", tt.Texts())
 	}
 	mouseGOOS = "windows"
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("Ctrl+click opens links") || !tt.HasText(locales.OptionWheelLinesWindows()) {
 		t.Errorf("texts %q", tt.Texts())
@@ -321,6 +323,7 @@ func TestWheelLines(t *testing.T) {
 		a.changeTerminalSettings(func() { a.settings.WheelLines = tc.lines })
 		a.changed()
 		tt.Wheel(pt(200, 100), 0, -notch/40, false, 0)
+		tt.Advance(time.Second) // the rows glide
 		tt.Frame()
 		at -= tc.want
 		if got, want := top(), fmt.Sprintf("line %02d", at); got != want {

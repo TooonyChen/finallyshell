@@ -305,7 +305,7 @@ func (a *App) paneArea(s *Session) {
 	})
 	ui.Show(a.live(func() bool { return !s.split() || t.zoomed }), func() {
 		a.terminalBackdrop(0).Style(style.Grow(1), style.Padding(4, 0, 0, 6)).Children(func() {
-			ui.DynamicOn(a.live(func() *pane { return t.focus }), func(p *pane) { a.paneTerminal(s, p) })
+			ui.DynamicOn(a.live(func() *pane { return t.focus }), func(p *pane) { a.paneTerminal(s, p, nil) })
 		})
 	}, func() {
 		ui.Themed(a.dividerTheme()).Style(style.Grow(1), style.Background(style.Transparent)).Children(func() {
@@ -436,7 +436,12 @@ func (a *App) paneBox(s *Session, p *pane) {
 		return hover.Get() && at.Y < gripStripH && abs32(at.X-box.Bounds().W/2) < gripStripW/2
 	}
 	box.Children(func() {
-		a.paneTerminal(s, p)
+		// Only the innermost element following the pointer hears it move,
+		// which the terminal does: so the pane hears it through its view.
+		a.paneTerminal(s, p, func(view ui.Element, x, y float32) {
+			from, to := view.Bounds(), box.Bounds()
+			pointer.Set(ui.Point{X: from.X - to.X + x, Y: from.Y - to.Y + y})
+		})
 		ui.Show(a.live(func() bool {
 			return a.moving == p || near() && over.Get() == nil && a.moving == nil && !p.find.open
 		}), func() { a.paneGrip(s, p, dragging) })
@@ -677,7 +682,7 @@ func (a *App) swapPane(s *Session, d paneDir) {
 // paneTerminal is the terminal of p, one of s's panes, with its find
 // bar; the focused one's takes the keyboard as the panes or the command
 // bar ask.
-func (a *App) paneTerminal(s *Session, p *pane) {
+func (a *App) paneTerminal(s *Session, p *pane, onMove func(view ui.Element, x, y float32)) {
 	if p == nil {
 		return
 	}
@@ -689,6 +694,9 @@ func (a *App) paneTerminal(s *Session, p *pane) {
 		view := terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill))
 		if p == s.panes.focus {
 			view.AutoFocus()
+		}
+		if onMove != nil {
+			view.OnPointerMove(func(x, y float32) { onMove(view, x, y) })
 		}
 		a.findBar(p, view)
 		a.follow(func() {

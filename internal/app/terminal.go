@@ -38,8 +38,9 @@ func (a *App) sessionArea(s *Session) {
 		ui.Show(a.live(func() bool { return s.term() != nil }), func() { a.paneArea(s) }, func() {
 			ui.DynamicOn(a.live(func() bool { return s.status == statusConnecting }), func(connecting bool) {
 				msg := ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12))
-				if !connecting {
-					// For the key that connects again.
+				if !connecting && !a.pwOpen {
+					// For the key that connects again, but not from the prompt
+					// that opens as the session fails.
 					msg.Focusable().FocusRing(false).AutoFocus()
 				}
 				msg.Children(func() {

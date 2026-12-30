@@ -403,15 +403,17 @@ func TestFileSearchSorted(t *testing.T) {
 // do, show without a listing, as they are set, and a search filters them
 // too.
 func TestFileSearchFixtureEntries(t *testing.T) {
-	_, p, tt, s, _ := newSearchFixture(t)
+	a, p, tt, s, _ := newSearchFixture(t)
 	f := &s.files
 	f.entries = []remotefs.Entry{{Name: "z.txt"}, {Name: "b.txt"}, {Name: "a.conf"}}
+	a.changed()
 	tt.Frame()
 	if got := shownNames(f); !slices.Equal(got, []string{"z.txt", "b.txt", "a.conf"}) || !tt.HasText("b.txt") {
 		t.Fatalf("set entries: %q", got)
 	}
 	openFileSearch(t, p, tt, f, "txt")
 	f.entries = []remotefs.Entry{{Name: "c.txt"}, {Name: "d.conf"}}
+	a.changed()
 	tt.Frame()
 	if got := shownNames(f); !slices.Equal(got, []string{"c.txt"}) || !tt.HasText("c.txt") || tt.HasText("d.conf") {
 		t.Fatalf("set entries while searching: %q", got)

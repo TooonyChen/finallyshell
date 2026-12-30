@@ -519,7 +519,7 @@ func (a *App) keyDialogView() {
 			})
 			ui.Row().Style(style.Gap(8), style.Padding(10, 12), style.Radius(6), style.Background(style.Palette.Accent.Alpha(0.08)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.25)), style.Align(style.Start)).Children(func() {
 				ui.Icon(icons.Get("info")).Style(style.FontSize(14), style.TextColor(style.Palette.Accent))
-				ui.Text(locales.KeyImportNote(storeName())).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.Grow(1), style.MinWidth(0))
+				ui.Text(func() string { return locales.KeyImportNote(storeName()) }).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.Grow(1), style.MinWidth(0))
 			})
 		})
 		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {

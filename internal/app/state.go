@@ -67,7 +67,12 @@ func (a *App) onWith[T any](fn func(v T)) func(T) {
 // then, and only then, as it runs again after that.
 func (a *App) follow(fn func()) {
 	ui.WatchFunc(a.live(func() struct{} { return struct{}{} }),
-		func(struct{}, struct{}) { fn() }, nil)
+		func(struct{}, struct{}) {
+			// Untracked again: what fn reads of the language as the view is
+			// made counts as the view's own otherwise, which a change of
+			// language then makes anew.
+			ui.Untrack(func() struct{} { fn(); return struct{}{} })
+		}, nil)
 }
 
 // handle is an App of its own on the same state, for the views of the
@@ -88,7 +93,7 @@ func (a *App) bind[T comparable](get func() T, set func(v T)) *ui.Signal[T] {
 	sig := ui.NewSignal(ui.Untrack(get)) // what get says of the language is the watch's to follow
 	ui.Watch(a.live(get), func(v, _ T) { sig.Set(v) })
 	ui.Watch(sig.Get, func(v, _ T) {
-		if v == get() {
+		if v == ui.Untrack(get) {
 			return
 		}
 		set(v)

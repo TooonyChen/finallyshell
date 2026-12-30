@@ -843,6 +843,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			const narrow = 300
 			_, wt := panelWin(t, a, p, a.current(), tabCommands)
 			wt.Resize(narrow, winH)
+			wt.Frame() // the buttons fit the size the frame before laid out
 			saveShot(t, wt, "quick-commands-fit-narrow-"+lang+".png")
 			tt = wt
 			previews, badges = quickFitCheck(t, tt, cmds, narrow)
@@ -879,6 +880,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 
 			// Back to the wide window: what was left out is back.
 			tt.Resize(winW, winH)
+			tt.Frame()
 			previews, badges = quickFitCheck(t, tt, cmds, winW)
 			if !previews["mem"] || !badges["deploy"] || tt.FrameRequested() {
 				t.Errorf("wide again: gray lines %v, counts of lines %v, frame pending %v", previews, badges, tt.FrameRequested())

@@ -355,7 +355,7 @@ func TestTransfersOptions(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	a.changed()
+	tt.Resize(1200, 600) // room for the folder whole, which is shortened to fit
 	if err := tt.Click(locales.OptionsTransfers()); err != nil {
 		t.Fatal(err)
 	}

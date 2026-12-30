@@ -53,7 +53,7 @@ func TestFileSortOrder(t *testing.T) {
 	for _, tc := range fileSortCases {
 		for _, descending := range []bool{false, true} {
 			t.Run(tc.column+map[bool]string{false: "/ascending", true: "/descending"}[descending], func(t *testing.T) {
-				f := fileState{entries: fileSortSample(), row: 2}
+				f := fileState{chosen: ui.NewSet[string](), entries: fileSortSample(), row: 2}
 				f.sort.Column, f.sort.Descending = tc.column, descending
 				f.chosen.Add("middle.sh")
 				f.chosen.Add("alpha.log")
@@ -73,7 +73,7 @@ func TestFileSortOrder(t *testing.T) {
 	}
 	// Compare bytes without subtraction overflow, and keep name ties
 	// deterministic even when the initial listing uses another order.
-	f := fileState{row: -1, entries: []remotefs.Entry{
+	f := fileState{chosen: ui.NewSet[string](), row: -1, entries: []remotefs.Entry{
 		{Name: "huge", Size: math.MaxInt64}, {Name: "a", Size: 9}, {Name: "A", Size: 9},
 		{Name: "small", Size: 2}, {Name: "missing", Link: true, Broken: true, Size: 1},
 		{Name: "linked-dir", Link: true, Mode: fs.ModeDir},

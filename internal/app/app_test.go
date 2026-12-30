@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"image/png"
 	"io"
 	"io/fs"

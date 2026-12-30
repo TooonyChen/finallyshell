@@ -22,7 +22,7 @@ import (
 func TestFileSortAuditValueBoundaries(t *testing.T) {
 	for _, column := range []string{"size", "modified", "perms"} {
 		t.Run(column, func(t *testing.T) {
-			f := fileState{row: -1, entries: []remotefs.Entry{
+			f := fileState{chosen: ui.NewSet[string](), row: -1, entries: []remotefs.Entry{
 				{Name: "z", Size: math.MaxInt64, ModTime: time.Unix(60, 1), Mode: 0o777},
 				{Name: "a", Size: 0, ModTime: time.Unix(60, 0), Mode: 0},
 				{Name: "A", Size: 0, ModTime: time.Unix(60, 0), Mode: 0},
@@ -56,7 +56,7 @@ func TestFileSortAuditAllocationGrowth(t *testing.T) {
 		entries[i].Name = fmt.Sprintf("BACKUP-%08d-WEB-APPLICATION-LOG.txt", i*7919%len(entries))
 	}
 	allocs := testing.AllocsPerRun(1, func() {
-		f := fileState{row: -1, entries: slices.Clone(entries)}
+		f := fileState{chosen: ui.NewSet[string](), row: -1, entries: slices.Clone(entries)}
 		f.sort.Column = "name"
 		f.sortEntries()
 	})
@@ -82,7 +82,7 @@ func TestFileSortAuditPermutations(t *testing.T) {
 		}
 		for _, tc := range fileSortCases {
 			for _, descending := range []bool{false, true} {
-				f := fileState{row: -1, entries: slices.Clone(entries)}
+				f := fileState{chosen: ui.NewSet[string](), row: -1, entries: slices.Clone(entries)}
 				f.sort.Column, f.sort.Descending = tc.column, descending
 				f.sortEntries()
 				want := tc.asc
@@ -239,7 +239,7 @@ func BenchmarkFileSortAuditLargeDirectory(b *testing.B) {
 				b.ResetTimer()
 				for range b.N {
 					b.StopTimer()
-					f := fileState{row: -1, entries: slices.Clone(entries)}
+					f := fileState{chosen: ui.NewSet[string](), row: -1, entries: slices.Clone(entries)}
 					f.sort.Column = column
 					b.StartTimer()
 					f.sortEntries()

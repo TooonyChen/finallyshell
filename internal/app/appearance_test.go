@@ -240,12 +240,12 @@ func TestFontPage(t *testing.T) {
 	tt.Type("Mono")
 	tt.Frame()
 	saveShot(t, tt, "options-font-suggestions-en.png")
-	tt.Key(ui.Cmd, ui.KeyA)
-	tt.Type("Fira Code")
 	tt.Key(0, ui.KeyEscape) // closes the suggestions, not the window
 	if !a.windowOpen(WindowOptions) {
 		t.Fatal("Escape closed the window")
 	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("Fira Code")
 	if err := tt.Click(locales.FontSize()); err != nil {
 		t.Fatal(err)
 	}

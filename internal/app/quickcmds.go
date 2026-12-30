@@ -578,7 +578,7 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live func() b
 	// so that the room counted by quickLook is the room the button has.
 	over := ui.NewSignal(false) // another command is dragged over it
 	btn := ui.Button("").Label(a.live(cmd.Title)).Description(a.live(func() string { return cmd.Text })).AccessDisabled(func() bool { return !live() }).
-		Style(style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Padding(space(1.5), space(3.5)), style.Gap(space(1.5)), style.BorderWidth(quickBorder),
+		Style(style.MaxWidth(limit), style.MinWidth(0), style.Padding(space(1.5), space(3.5)), style.Gap(space(1.5)), style.BorderWidth(quickBorder),
 			style.BorderColor(func() style.Color {
 				if over.Get() {
 					return style.Palette.Accent

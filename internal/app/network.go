@@ -346,13 +346,13 @@ func (a *App) netToolbar(s *Session) {
 			}
 		})
 		ui.Spacer()
-		if execAllowed(s.Host) {
+		ui.Show(a.live(func() bool { return execAllowed(s.Host) }), func() {
 			widgets.IconButton("route", locales.TraceRouteTo()).OnClick(a.on(func() {
 				if canTrace(s) {
 					a.openTraceDialog(s, "")
 				}
 			}))
-		}
+		})
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() { ns.poll.pollNow() })
 	})
 }

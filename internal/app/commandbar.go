@@ -179,10 +179,18 @@ func (a *App) commandBar(s *Session) {
 		})
 		a.splitButton(s) // the panes' menu (paneview.go)
 	})
-	a.follow(func() {
+	// Through a signal, so that the caret moves once the input has the text
+	// set with it.
+	moveCaret := ui.NewSignal(0)
+	ui.Watch(moveCaret.Get, func(int, int) {
 		if b.caretSet {
 			input.SetTextSelection(b.newCaret, b.newCaret)
 			b.caret, b.caretSet = b.newCaret, false
+		}
+	})
+	a.follow(func() {
+		if b.caretSet {
+			moveCaret.Set(moveCaret.Peek() + 1)
 		}
 		if b.focus && !off() {
 			input.Focus()
@@ -650,7 +658,8 @@ func (a *App) barPopup(s *Session, popup barPopup, panel ui.Element, width func(
 		b.cols = n // for the keys
 		return n
 	}
-	panel.Style(style.Margin(0, 0, 0, popupInset), style.Width(width), style.Padding(4), style.Gap(2),
+	// The keys stay the bar's as the pointer picks in the popup.
+	panel.KeepFocus().Style(style.Margin(0, 0, 0, popupInset), style.Width(width), style.Padding(4), style.Gap(2),
 		style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6),
 		style.Shadow(style.BoxShadow{Y: 4, Blur: 16, Color: style.RGBA(0, 0, 0, 0.25)})).
 		Label(func() string { return view.Get().title })
@@ -722,7 +731,7 @@ func (a *App) gridRows(s *Session, popup barPopup, view *ui.Memo[popupContent], 
 				a.gridCell(s, popup, it, r.first+i)
 			}
 		})
-	}).Style(style.MaxHeight(popupMaxHeight))
+	}).KeepFocus().Style(style.MaxHeight(popupMaxHeight))
 	a.follow(func() {
 		if b.reveal {
 			b.reveal = false
@@ -833,7 +842,7 @@ func (a *App) historyRows(s *Session, view *ui.Memo[popupContent]) {
 				}
 			})
 		})
-	}).Style(style.MaxHeight(popupMaxHeight))
+	}).KeepFocus().Style(style.MaxHeight(popupMaxHeight))
 	a.follow(func() {
 		if b.reveal {
 			b.reveal = false

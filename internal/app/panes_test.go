@@ -598,6 +598,7 @@ func TestPanesFollowDirectoryReports(t *testing.T) {
 func TestLocalPanes(t *testing.T) {
 	a, p, tt := localApp(t, testShell)
 	a.openLocal(nil)
+	a.changed()
 	s := a.current()
 	untilScreen(t, p, s, "ready")
 	press(tt, a, scSplitDown)

@@ -77,6 +77,11 @@ func chooseItem(tt *ui.Tester, path ...string) error {
 			}
 		}
 		if found == nil {
+			for _, i := range tt.AccessAll() {
+				if i.Name == label && i.Disabled && i.Role != ui.RoleButton {
+					return fmt.Errorf("item %q is disabled", path[:n+1])
+				}
+			}
 			return fmt.Errorf("no item %q in the menu %q", path[:n+1], menuOf(tt))
 		}
 		b := found.Bounds

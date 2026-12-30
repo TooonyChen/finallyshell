@@ -103,20 +103,21 @@ func renamedTooltip(s *Session) string {
 // selects text rather than dragging the row.
 func (a *App) renameField(s *Session, active func() bool) {
 	pad := float32(2)
-	text := ui.NewSignal(a.rename.text)
+	text := a.bound(&a.rename.text)
 	// The list has the keys again after Enter and Escape, as in Finder.
 	end := func(keep, toList bool) {
 		if a.rename.s != s {
 			return // ended already: the field goes, and its focus with it
 		}
-		a.rename.text = text.Peek()
 		a.endRename(keep)
 		a.changed()
 		if toList && a.sessList != nil {
 			a.sessList.Focus()
 		}
 	}
+	var field ui.Element
 	in := ui.TextInputBase(text).OnSubmit(func() { end(true, true) })
+	field = in.Element
 	in.SetTextSelection(0, len([]rune(text.Peek())))
 	in.Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2), style.Margin(-pad-1, -pad*2-1), style.Radius(4), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Accent), style.TextColor(style.Palette.Text),
 		style.FontWeight(func() style.Weight { return rowWeight(active()) })).
@@ -136,9 +137,9 @@ func (a *App) renameField(s *Session, active func() bool) {
 		}).
 		OnPressOutside(func() { end(false, false) }).
 		OnFocusLeave(func() {
-			// The window losing the keyboard, as the user switches apps,
-			// leaves the field as it was.
-			if ui.Current().WindowActive().Peek() {
+			// The focus went elsewhere in the window. The window losing the
+			// keyboard, as the user switches apps, leaves it on the field.
+			if !field.FocusWithin() {
 				end(false, false)
 			}
 		})

@@ -138,9 +138,9 @@ func (a *App) keyManagerView() {
 						return k.err()
 					})).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
 				case n.noStore:
-					ui.Text(locales.KeysNoStore(storeName())).Style(s.TextColor(s.Palette.Danger), s.FontSize(12), s.Grow(1), s.MinWidth(0))
+					ui.Text(func() string { return locales.KeysNoStore(storeName()) }).Style(s.TextColor(s.Palette.Danger), s.FontSize(12), s.Grow(1), s.MinWidth(0))
 				default:
-					widgets.Muted(locales.KeysStoredNote(storeName())).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0))
+					widgets.Muted(func() string { return locales.KeysStoredNote(storeName()) }).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0))
 				}
 			})
 			ui.Button(locales.Close()).OnClick(a.on(func() { a.closeWindow(WindowKeys) }))
@@ -201,7 +201,7 @@ func (a *App) keyQuestionView(q *keyQuestion, _ ui.Element) {
 				ui.Text(strings.Join(names, locales.ListSeparator())).Style(s.Font(monoFamily), s.FontSize(12))
 			})
 		}
-		widgets.Muted(locales.DeleteKeyBody(storeName()))
+		widgets.Muted(func() string { return locales.DeleteKeyBody(storeName()) })
 		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
 			ui.Button(locales.Cancel()).OnClick(a.on(func() { k.question = nil }))
 			ui.PrimaryButton(locales.Delete()).OnClick(a.on(func() {

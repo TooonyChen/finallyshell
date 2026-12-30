@@ -217,6 +217,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	if r := find(t, tt, webIP); r.X < left || r.Y > 40 {
 		t.Errorf("monitor at %+v", r)
 	}
+	tt.Frame() // a terminal takes the size the frame before laid out
 	if cols, rows := web.term().Size(); cols != cols0 || rows != rows0 {
 		t.Errorf("terminal %dx%d, %dx%d with the panel shown", cols, rows, cols0, rows0)
 	}

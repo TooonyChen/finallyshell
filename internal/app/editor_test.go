@@ -343,11 +343,12 @@ func TestEditorChangesEveryField(t *testing.T) {
 	if err := tt.Click(locales.EditorPageTerminal()); err != nil {
 		t.Fatal(err)
 	}
-	typeInto(t, tt, locales.FieldTermType(), "vt100")
+	typeInto(t, tt, locales.FieldTermType(), "vt10")
 	tt.Key(0, ui.KeyEscape) // closes the suggestions, not the window
 	if !a.windowOpen(WindowEditor) {
 		t.Fatal("Escape in the suggestions closed the editor")
 	}
+	tt.Type("0") // whole, it is suggested no more
 	// Both keys start at "Default", naming what the settings send.
 	for _, k := range [][2]string{
 		{locales.KeySeqDefault("UTF-8"), "GBK"},
