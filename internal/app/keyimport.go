@@ -438,17 +438,36 @@ func (a *App) keyDialogView() {
 	if d == nil {
 		return
 	}
-	a.readKeyFile(d)
-	errs := a.keyDialogProblems(d)
-	submit := false
-	input := func(e ui.Element) ui.Element {
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		submit = e.Submitted() || submit
-		return e
+	a.follow(func() {
+		if strings.TrimSpace(d.path) != d.read {
+			a.readKeyFile(d)
+			a.changed()
+		}
+	})
+	problem := func(field string) func() string {
+		return a.live(func() string { return a.keyDialogProblems(d)[field] })
 	}
-	path := strings.TrimSpace(d.path)
-	fileOK := path != "" && d.read == path && !d.reading && d.readErr == nil &&
-		(d.infoErr == nil || errors.Is(d.infoErr, sshx.ErrNeedPassphrase))
+	submit := a.on(func() {
+		if a.keyUI.dlg == d {
+			a.submitKeyDialog(d)
+		}
+	})
+	fileOK := a.live(func() bool {
+		path := strings.TrimSpace(d.path)
+		return path != "" && d.read == path && !d.reading && d.readErr == nil &&
+			(d.infoErr == nil || errors.Is(d.infoErr, sshx.ErrNeedPassphrase))
+	})
+	// hint is a field's description, which its error takes the place of.
+	hint := func(field string, text func() string) func() string {
+		wrong := problem(field)
+		return func() string {
+			if wrong() != "" {
+				return ""
+			}
+			return text()
+		}
+	}
+	busy := a.live(func() bool { return d.busy })
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(14, 18), style.Gap(10)).Children(func() {
 			ui.Form(func() {
@@ -459,77 +478,67 @@ func (a *App) keyDialogView() {
 				ui.Field(fileLabel, func() {
 					ui.Column().Style(style.Gap(6)).Children(func() {
 						ui.Row().Style(style.Gap(8)).Children(func() {
-							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.path in a *ui.Signal and pass it
-							in := ui.TextInput(&d.path).Style(style.Font(monoFamily), style.Grow(1), style.MinWidth(0))
+							in := ui.TextInput(a.bound(&d.path)).OnSubmit(submit)
+							in.Style(style.Font(monoFamily), style.Grow(1), style.MinWidth(0))
 							if d.edit == nil {
 								in.Placeholder("~/.ssh/id_ed25519").AutoFocus()
 							} else {
 								in.Placeholder(locales.ReplaceKeyPlaceholder())
 							}
-							input(in)
-							ui.Button(locales.Browse()).Disabled(d.busy).OnClick(func() {
-								a.browseKeyFile(d)
-							})
+							ui.Button(locales.Browse()).Disabled(busy).OnClick(func() { a.browseKeyFile(d) })
 						})
-						if fileOK && errs["file"] == "" {
-							keyInfoLine(d.info)
+						wrong := problem("file")
+						type known struct {
+							ok   bool
+							info sshx.KeyInfo
 						}
+						ui.DynamicOn(a.live(func() known {
+							if !fileOK() || wrong() != "" {
+								return known{}
+							}
+							return known{true, d.info}
+						}), func(k known) {
+							if k.ok {
+								keyInfoLine(k.info)
+							}
+						})
 					})
-				}).Error(errs["file"])
-				nameField := ui.Field(locales.FieldKeyName(), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
-					in := ui.TextInput(&d.name)
+				}).Error(problem("file"))
+				ui.Field(locales.FieldKeyName(), func() {
+					in := ui.TextInput(a.bound(&d.name)).OnSubmit(submit)
 					if d.edit != nil {
 						in.AutoFocus()
 					}
-					input(in)
-				}).Error(errs["name"])
-				if errs["name"] == "" {
-					nameField.Description(locales.KeyNameHint())
-				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if fileOK && d.info.Encrypted {
-					pf := ui.Field(locales.FieldPassphrase(), func() {
-						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.pass in a *ui.Signal and pass it
-						input(ui.TextInput(&d.pass).Password(true))
-					}).Error(errs["pass"])
-					if errs["pass"] == "" {
-						pf.Description(locales.KeyPassphraseHint())
-					}
-				}
+				}).Description(hint("name", locales.KeyNameHint)).Error(problem("name"))
+				ui.Show(a.live(func() bool { return fileOK() && d.info.Encrypted }), func() {
+					ui.Field(locales.FieldPassphrase(), func() {
+						ui.TextInput(a.bound(&d.pass)).Password(true).OnSubmit(submit)
+					}).Description(hint("pass", locales.KeyPassphraseHint)).Error(problem("pass"))
+				})
 			})
-			// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(style.Palette.Accent.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Gap(8), style.Padding(10, 12), style.Radius(6), style.Background(style.Palette.Accent.Alpha(0.08)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.25)), style.Align(style.Start)).Children(func() {
 				ui.Icon(icons.Get("info")).Style(style.FontSize(14), style.TextColor(style.Palette.Accent))
 				ui.Text(locales.KeyImportNote(storeName())).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.Grow(1), style.MinWidth(0))
 			})
 		})
 		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			switch {
-			case d.saveErr != nil:
-				ui.Text(d.saveErr()).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
-			case d.busy:
-				ui.Spinner()
+			ui.Show(a.live(func() bool { return d.saveErr != nil }), func() {
+				ui.Text(a.live(func() string {
+					if d.saveErr == nil {
+						return ""
+					}
+					return d.saveErr()
+				})).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
+			}, func() {
+				ui.Show(busy, func() { ui.Spinner() })
 				ui.Spacer()
-			default:
-				ui.Spacer()
-			}
-			ui.Button(locales.Cancel()).OnClick(func() {
-				a.closeWindow(WindowKeyDialog)
 			})
+			ui.Button(locales.Cancel()).OnClick(a.on(func() { a.closeWindow(WindowKeyDialog) }))
 			ok := locales.KeyImport()
 			if d.edit != nil {
 				ok = locales.Save()
 			}
-			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			ui.PrimaryButton(ok).Disabled(d.busy).OnClick(func() {
-				submit = true
-			})
+			ui.PrimaryButton(ok).Disabled(busy).OnClick(submit)
 		})
 	})
-	if submit && a.keyUI.dlg == d {
-		a.submitKeyDialog(d)
-	}
 }

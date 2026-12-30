@@ -61,9 +61,7 @@ func (t fileTarget) entryPath() string {
 func (t fileTarget) canPaste() bool { return t.s.sftp != nil && t.in != "" }
 
 func (a *App) pasteRemoteFiles(s *Session, dir string) {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
-	data := c.Services().ReadClipboardData(transfer.FileList, transfer.URIList)
+	data := ui.Current().Clipboard().Data(transfer.FileList, transfer.URIList)
 	if files, err := data.Files(); err == nil && len(files) > 0 {
 		a.upload(s, files, dir)
 	}
@@ -274,9 +272,7 @@ func (a *App) addFileAction(m *ui.Menu, t fileTarget, id string, action fileActi
 	if t.place == fileMenuTable && action.key != 0 {
 		item.Shortcut(action.mods, action.key)
 	}
-	if item.Disabled(action.enabled != nil && !action.enabled(t)).Chosen() {
-		action.run(a, t)
-	}
+	item.Disabled(action.enabled != nil && !action.enabled(t)).OnClick(a.on(func() { action.run(a, t) }))
 }
 
 func (a *App) fileMenuOn(e ui.Element, menu func(*ui.Menu)) {

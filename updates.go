@@ -27,12 +27,10 @@ func useUpdater() {
 // the app is installed.
 var canUpdate = sync.OnceValue(mygo.Updater.Enabled)
 
-// watchUpdates draws the windows again when what Updates reports changed:
-// a check found a version, or the user answered the update window.
-// updater.OnChange calls on the UI thread.
-func (p *platform) watchUpdates() {
-	updater.OnChange(p.Redraw)
-}
+// watchUpdates runs changed when what Updates reports changed: a check
+// found a version, or the user answered the update window. The updater
+// calls it on the UI thread.
+func watchUpdates(changed func()) { updater.OnChange(changed) }
 
 func (p *platform) Updates() app.UpdateStatus {
 	if mygo.IsDev() {

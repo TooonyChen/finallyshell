@@ -486,14 +486,32 @@ func (a *App) closeProcTab(s *Session, i int) {
 // the one chosen.
 func (a *App) procDetails(s *Session) {
 	ps := &s.procs
-	chosen := a.live(func() *procTab { return at(ps.tabs, min(max(ps.tab, 0), len(ps.tabs)-1)) })
+	a.detailTabs(&ps.tab, func() []*procTab { return ps.tabs }, (*procTab).title,
+		func(t *procTab) { a.closeProcTab(s, slices.Index(ps.tabs, t)) },
+		func(t *procTab) { a.procTabTools(s, t) },
+		func(t *procTab) { a.procTabView(s, t) })
+}
+
+// detailTabs is the strip of the tabs opened below a panel's list, each
+// named by title and closed with close, sel the place of the one chosen:
+// its tools at the end of the strip, and its view below.
+func (a *App) detailTabs[T comparable](sel *int, tabs func() []T, title func(T) string, close, tools, view func(T)) {
+	var none T
+	chosen := a.live(func() T { return at(tabs(), min(max(*sel, 0), len(tabs())-1)) })
+	ofChosen := func(show func(T)) {
+		ui.DynamicOn(chosen, func(t T) {
+			if t != none {
+				show(t)
+			}
+		})
+	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			tabs := ui.TabsBase(a.bound(&ps.tab))
-			tabs.List.Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
-				ui.For(a.live(func() []*procTab { return slices.Clone(ps.tabs) }), func(t *procTab) *procTab { return t }, func(t *procTab) {
-					title := a.live(t.title)
-					tab := tabs.Tab().Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(5, 6, 4, 10),
+			strip := ui.TabsBase(a.bound(sel))
+			strip.List.Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
+				ui.For(a.live(func() []T { return slices.Clone(tabs()) }), func(t T) T { return t }, func(t T) {
+					title := a.live(func() string { return title(t) })
+					tab := strip.Tab().Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(5, 6, 4, 10),
 						style.MinWidth(0), style.Shrink(1), style.BorderWidth(0, 1, 0, 0), style.BorderColor(colors.line), style.Checked(style.Background(style.Palette.Background))).Tooltip(title).Group()
 					selected := func() bool { return chosen() == t }
 					tab.Children(func() {
@@ -506,21 +524,13 @@ func (a *App) procDetails(s *Session) {
 							}
 							return style.Palette.TextMuted
 						}))
-						procTabClose(selected).OnClick(a.on(func() { a.closeProcTab(s, slices.Index(ps.tabs, t)) }))
+						procTabClose(selected).OnClick(a.on(func() { close(t) }))
 					})
 				})
 			})
-			ui.DynamicOn(chosen, func(t *procTab) {
-				if t != nil {
-					a.procTabTools(s, t)
-				}
-			})
+			ofChosen(tools)
 		})
-		ui.DynamicOn(chosen, func(t *procTab) {
-			if t != nil {
-				a.procTabView(s, t)
-			}
-		})
+		ofChosen(view)
 	})
 }
 

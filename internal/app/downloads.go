@@ -192,13 +192,9 @@ func (a *App) openDownload(t *transferJob) {
 // with the count of transfers under way on it, and its popover.
 func (a *App) downloadsButton() {
 	p := &a.transfers.popover
-	b := widgets.IconButtonBadge("circle-arrow-down", locales.DownloadsButton(), a.transfers.active())
-	// TODO(mygo 1.0): this handler changes p.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-	b.OnClick(func() {
-		p.open = !p.open
-	})
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep p.open in a *ui.Signal and pass it
-	ui.Popover(b, &p.open, func() { a.downloadsBody() })
+	b := widgets.IconButtonBadge("circle-arrow-down", locales.DownloadsButton(), a.live(a.transfers.active)).
+		OnClick(a.on(func() { p.open = !p.open }))
+	ui.Popover(b, a.bound(&p.open), func(ui.Element) { a.downloadsBody() })
 }
 
 // downloadsBody is the popover: the download folder on top, the
@@ -208,22 +204,21 @@ func (a *App) downloadsBody() {
 	ui.Column().Style(style.Width(popoverWidth)).Children(func() {
 		a.downloadFolderLine()
 		ui.ScrollView().Style(style.MaxHeight(330)).Children(func() {
-			if len(q.jobs) == 0 {
+			ui.Show(a.live(func() bool { return len(q.jobs) == 0 }), func() {
 				widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(14, 12))
-			}
-			for _, t := range slices.Backward(q.jobs) {
-				// TODO(mygo 1.0): transferRow no longer takes a context: give the key to the element it makes with .Key
-				a.transferRow(t)
-			}
+			})
+			ui.For(a.live(func() []*transferJob {
+				jobs := slices.Clone(q.jobs)
+				slices.Reverse(jobs)
+				return jobs
+			}), func(t *transferJob) int64 { return t.id }, a.transferRow)
 		})
 		ui.Row().Style(style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-			if n := q.active(); n > 0 {
-				widgets.Muted(locales.TransfersUnderWay(n)).Style(style.FontSize(12))
-			}
-			ui.Spacer()
-			smallButton(locales.ClearFinished()).Disabled(len(q.jobs) == q.active()).OnClick(func() {
-				a.clearFinished()
+			ui.Show(a.live(func() bool { return q.active() > 0 }), func() {
+				widgets.Muted(a.live(func() string { return locales.TransfersUnderWay(q.active()) })).Style(style.FontSize(12))
 			})
+			ui.Spacer()
+			smallButton(locales.ClearFinished()).Disabled(a.live(func() bool { return len(q.jobs) == q.active() })).OnClick(a.on(a.clearFinished))
 		})
 	})
 }
@@ -231,17 +226,19 @@ func (a *App) downloadsBody() {
 // downloadFolderLine is the popover's top line: the download folder,
 // shortened in the middle to fit, to change and to open.
 func (a *App) downloadFolderLine() {
-	dir := a.downloadDir()
+	dir := a.live(a.downloadDir)
 	ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Icon(icons.Get("folder")).Style(style.FontSize(14), style.TextColor(folderColor), style.NoShrink(true))
 		widgets.MiddleText(dir, 12.5, 0).Tooltip(dir)
-		smallButton(locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).OnClick(func() {
-			a.chooseDownloadDir(a.here())
-		})
-		smallButton(showFolderLabel(runtime.GOOS)).OnClick(func() {
-			a.showDownloadDir()
-		})
+		smallButton(locales.ChangeFolder()).Disabled(a.choosingDownloadDir()).OnClick(a.on(func() { a.chooseDownloadDir(a.here()) }))
+		smallButton(showFolderLabel(runtime.GOOS)).OnClick(a.showDownloadDir)
 	})
+}
+
+// choosingDownloadDir tells whether the dialog for another download
+// folder is open.
+func (a *App) choosingDownloadDir() func() bool {
+	return a.live(func() bool { return a.transfers.popover.choosing })
 }
 
 // smallButton is a button of the popover, smaller than the window's.
@@ -255,21 +252,12 @@ func (a *App) transfersPage() {
 		ui.Text(locales.OptionsDownloads()).Style(style.FontWeight(style.Bold))
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.DownloadFolder()).Style(style.NoShrink(true))
-			widgets.MiddleText(a.downloadDir(), theme.FontSize, 8).Style(style.Padding(4, 0, 4, 0), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(colors.sidebar)).Tooltip(a.downloadDir())
-			ui.Button(locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).OnClick(func() {
-				a.chooseDownloadDir(WindowOptions)
-			})
-			ui.Button(locales.DownloadFolderDefault()).Disabled(a.settings.DownloadDir == "").OnClick(func() {
-				a.setDownloadDir("")
-			})
+			dir := a.live(a.downloadDir)
+			widgets.MiddleText(dir, lightTheme.FontSize, 8).Style(style.Padding(4, 0, 4, 0), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(colors.sidebar)).Tooltip(dir)
+			ui.Button(locales.ChangeFolder()).Disabled(a.choosingDownloadDir()).OnClick(a.on(func() { a.chooseDownloadDir(WindowOptions) }))
+			ui.Button(locales.DownloadFolderDefault()).Disabled(a.live(func() bool { return a.settings.DownloadDir == "" })).OnClick(a.on(func() { a.setDownloadDir("") }))
 		})
 		widgets.Muted(locales.DownloadFolderNote()).Style(style.FontSize(12))
-		ask := a.settings.AskDownloadDir
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ask in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&ask, locales.OptionAskDownloadDir()).Changed() {
-			a.changeSettings(func() { a.settings.AskDownloadDir = ask })
-		}
+		a.settingCheck(locales.OptionAskDownloadDir(), &a.settings.AskDownloadDir)
 	})
 }

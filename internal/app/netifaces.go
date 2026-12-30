@@ -59,7 +59,7 @@ func (a *App) netGraph(st *monitor.Stats, s *Session) {
 			}
 			return tip
 		})
-		a.netLabelButton(label, tip, func(m *ui.Menu) { a.netMenu(m, st, view(), a.netPicker(s)) })
+		a.netLabelButton(label, tip, func(m *ui.Menu) { a.netIfaceMenu(m, st, view(), a.netPicker(s)) })
 	})
 	widgets.Sparkline(monitor.HistoryLen, a.live(func() [][]float64 {
 		v := view()
@@ -87,10 +87,10 @@ func netLabel(v monitor.NetView) (label, tip string) {
 	return label, tip
 }
 
-// netMenu is the interfaces' menu: Automatic, every interface with its
+// netIfaceMenu is the interfaces' menu: Automatic, every interface with its
 // speeds, then those chosen that the server does not have, so that they
 // can be unchecked.
-func (a *App) netMenu(m *ui.Menu, st *monitor.Stats, v monitor.NetView, p netPicker) {
+func (a *App) netIfaceMenu(m *ui.Menu, st *monitor.Stats, v monitor.NetView, p netPicker) {
 	choose := func(names []string) func() { return a.on(func() { p.choose(names) }) }
 	m.MaxWidth(320)
 	auto := m.Item(locales.NetIfaceAutomatic()).ID("auto").Checked(len(p.chosen) == 0).OnClick(choose(nil))

@@ -153,8 +153,6 @@ func titleBarImage(width int, title string) image.Image {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Hex("#ebebeb"))).Children(func() {
 			ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(12), style.Height(titleBar), style.Gap(8), style.Align(style.Center)).Children(func() {
 				for _, k := range [][2]string{{"#ff5f57", "#e0443e"}, {"#febc2e", "#dea123"}, {"#28c840", "#1aab29"}} {
-					// TODO(mygo 1.0): .Background(style.Hex(k[0])) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Border(style.Hex(k[1])) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.Background(style.Hex(k[0])), style.BorderWidth(0.5), style.BorderColor(style.Hex(k[1])))
 				}
 			})
@@ -163,7 +161,7 @@ func titleBarImage(width int, title string) image.Image {
 			})
 			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(titleBar-1), style.Width(float32(width)), style.Height(1), style.Background(style.Hex("#d6d6d6")))
 		})
-	}, width, titleBar)
+	}, float32(width), titleBar)
 	tt.SetScale(scale)
 	tt.Frame()
 	return tt.Image()

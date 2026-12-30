@@ -42,27 +42,9 @@ type childWindow struct {
 	main, hidden bool
 }
 
-// Post runs fn on the UI thread and redraws every window: the state fn
-// changes may show in any of them.
-func (p *platform) Post(fn func()) {
-	p.win.Update(func() {
-		fn()
-		p.redrawChildren()
-	})
-}
-
-func (p *platform) Redraw() {
-	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-	p.win.Invalidate()
-	p.redrawChildren()
-}
-
-func (p *platform) redrawChildren() {
-	for _, w := range p.windows {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		w.win.Invalidate()
-	}
-}
+// Post runs fn on the UI thread. The windows share the state it changes,
+// and each shows what changed of it.
+func (p *platform) Post(fn func()) { p.win.Update(fn) }
 
 func (p *platform) OpenWindow(spec app.WindowSpec, view func(), closed func()) {
 	parent := p.win
@@ -484,7 +466,7 @@ func main() {
 				setAppMenu() // its Check for Updates… in the new language
 			}
 		})
-		plat.watchUpdates()
+		watchUpdates(a.Changed)
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

@@ -23,16 +23,17 @@ type fileMoveDrag struct {
 	dirs []string
 }
 
-// fileMoveRows is the file table's ListState.DragRows: what dragging
-// the rows of entries drags. Nothing drags without SFTP, or while a move
+// fileMoveRows is the file table's DragRows: what dragging rows of it
+// drags. Nothing drags without SFTP, or while a move
 // of the panel is running.
-func (a *App) fileMoveRows(s *Session, entries []remotefs.Entry) func(rows []int) any {
+func (a *App) fileMoveRows(s *Session) func(rows []int) any {
 	f := &s.files
 	return func(rows []int) any {
 		if s.sftp == nil || f.cwd == "" || f.moving {
 			return nil
 		}
 		d := &fileMoveDrag{s: s, dir: f.cwd}
+		entries := f.rows()
 		for _, r := range rows {
 			if r < 0 || r >= len(entries) {
 				continue
@@ -71,68 +72,74 @@ func (d *fileMoveDrag) takes(s *Session, to string) bool {
 }
 
 // moveTarget makes e take rows of the file table of s dropped on it, to
-// move them into the folder to, and reports whether rows it would take
+// move them into the folder to, and returns whether rows it would take
 // are over it, for showing it would. The panel's hint names the folder.
-func (a *App) moveTarget(e ui.Element, s *Session, to string) bool {
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if d, ok := ui.Drop[*fileMoveDrag](e); ok && d.takes(s, to) {
-		a.moveFiles(s, d, to)
-	}
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	d, ok := ui.DragOver[*fileMoveDrag](e)
-	if ok && d.takes(s, to) {
-		s.files.moveHint = to
-		return true
-	}
-	return false
+func (a *App) moveTarget(e ui.Element, s *Session, to func() string) *ui.Signal[bool] {
+	over := ui.NewSignal(false)
+	f := &s.files
+	hint := ""
+	e.OnDrop(func(d *fileMoveDrag, _ ui.Point) {
+		if to := to(); d.takes(s, to) {
+			a.moveFiles(s, d, to)
+			a.changed()
+		}
+	}).OnDragOver(func(d *fileMoveDrag, on bool) {
+		if on = on && d.takes(s, to()); on == over.Peek() {
+			return
+		}
+		over.Set(on)
+		if on {
+			hint = to()
+			f.moveHint = hint
+		} else if f.moveHint == hint {
+			f.moveHint = ""
+		}
+		a.changed()
+	})
+	return over
 }
 
-// moveHighlight shows that the rows dragged over e would go into it, as
-// a folder taking files from the system's file manager shows it.
-func moveHighlight(e ui.Element) {
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	e.Border(2, style.Palette.Accent).Background(style.Palette.Accent.Alpha(0.06))
+// moveHighlight shows, while on says so, that what is dragged over e
+// would go into it, rows of the table or files from the system's file
+// manager.
+func moveHighlight(e ui.Element, on func() bool) {
+	e.Style(style.Dynamic(func() style.Attr {
+		if on() {
+			return style.Of(style.BorderWidth(2), style.BorderColor(style.Palette.Accent), style.Background(style.Palette.Accent.Alpha(0.06)))
+		}
+		return style.Of()
+	}))
 }
 
 // folderCell builds the cell of a folder row of the file table: it fills
 // the cell, padding and all, so that every column of the row takes rows
 // dropped on it, and the whole row shows they would go in.
 func (a *App) folderCell(s *Session, e remotefs.Entry, col int, content func()) {
-	c := ui.Current()
-	t := c.Theme()
-	// The table's own padding of a cell.
-	padY, padX := t.Space(1.5), t.Space(2.5)
-	// TODO(mygo 1.0): .Margin(-padY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(padY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	cell := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Align(style.Center), style.Margin(-padY, -padX), style.Padding(padY, padX))
-	if fileColumns()[col].Align == style.End {
-		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
-		cell.Justify(style.End)
-	}
 	f := &s.files
+	// The table's own padding of a cell.
+	padY, padX := space(1.5), space(2.5)
+	cell := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Align(style.Center), style.Margin(-padY, -padX), style.Padding(padY, padX), style.Dynamic(a.live(func() style.Attr {
+		if f.moveRow == e.Name {
+			return style.Of(style.Background(style.Palette.Accent.Alpha(0.12)), style.BorderWidth(2, 0, 2, 0), style.BorderColor(style.Palette.Accent))
+		}
+		return style.Of()
+	})))
+	if fileColumns()[col].Align == style.End {
+		cell.Style(style.Justify(style.End))
+	}
 	// Only the cell under the pointer knows the rows are over it.
-	if a.moveTarget(cell, s, path.Join(f.cwd, e.Name)) {
-		f.moveRow = e.Name
-	}
-	if f.moveRowShown == e.Name || f.moveRow == e.Name {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		cell.Background(style.Palette.Accent.Alpha(0.12)).BorderWidth(2, 0, 2, 0).BorderColor(style.Palette.Accent)
-	}
+	ui.Watch(a.moveTarget(cell, s, func() string { return path.Join(f.cwd, e.Name) }).Get, func(over, was bool) {
+		switch {
+		case over:
+			f.moveRow = e.Name
+		case was && f.moveRow == e.Name:
+			f.moveRow = ""
+		default:
+			return
+		}
+		a.changed()
+	})
 	cell.Children(content)
-}
-
-// moveFrameDone builds the frame again when the folder row the rows
-// dragged are over changed, for every cell of it to show it.
-func (a *App) moveFrameDone(f *fileState) {
-	c := ui.Current()
-	if f.moveRow != f.moveRowShown {
-		f.moveRowShown = f.moveRow
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
 }
 
 // fileMoveFailure is an item a move could not move, and why.
@@ -275,19 +282,21 @@ func moveErrorText(err error) string {
 // moveReportDialog shows a.moveReport, in the window of its session's
 // panel.
 func (a *App) moveReportDialog() {
-	r := a.moveReport
-	if r == nil || !a.dialogHere(r.sess) {
-		return
+	done := func(r *fileMoveReport) {
+		if a.moveReport == r {
+			a.moveReport = nil
+		}
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	a.dialog(func() *fileMoveReport {
+		if r := a.moveReport; r != nil && a.dialogHere(r.sess) {
+			return r
+		}
+		return nil
+	}, done, func(r *fileMoveReport, _ ui.Element) {
 		ui.Column().Style(style.Width(440), style.Gap(12)).Children(func() {
 			ui.Text(locales.MoveFailedTitle(len(r.failed))).Style(style.FontSize(16), style.FontWeight(style.Bold))
 			ui.ScrollView().Style(style.MaxHeight(240)).Children(func() {
 				ui.Column().Style(style.Gap(6)).Children(func() {
-					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for _, x := range r.failed {
 						ui.Column().Style(style.Gap(2)).Children(func() {
 							ui.Text(x.name).Style(style.FontWeight(style.Bold), style.MaxLines(2))
@@ -296,19 +305,12 @@ func (a *App) moveReportDialog() {
 					}
 				})
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if r.moved > 0 {
 				ui.Text(locales.MoveOthersMoved(r.moved, r.to))
 			}
 			ui.Row().Style(style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				ui.PrimaryButton(locales.Ok()).AutoFocus().OnClick(func() {
-					open = false
-				})
+				ui.PrimaryButton(locales.Ok()).AutoFocus().OnClick(a.on(func() { done(r) }))
 			})
 		})
 	})
-	if !open && a.moveReport == r {
-		a.moveReport = nil
-	}
 }

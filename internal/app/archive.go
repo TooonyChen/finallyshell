@@ -54,19 +54,25 @@ func (t *transferJob) archiveLabel() string {
 
 // currentLine is the file a running archive transfer packs or unpacks,
 // shortened in the middle to fit, so the file's name shows.
-func (t *transferJob) currentLine() {
-	label := locales.ArchiveUnpacking(t.current)
-	if t.dir == upload {
-		label = locales.ArchivePacking(t.current)
-	}
+func (a *App) currentLine(t *transferJob) {
 	const size = 11.5
+	label := a.live(func() string {
+		if t.dir == upload {
+			return locales.ArchivePacking(t.current)
+		}
+		return locales.ArchiveUnpacking(t.current)
+	})
 	ui.Row().Style(style.MinWidth(0)).Children(func() {
 		box := ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip))
-		text := label
-		if w := box.Bounds().W - 1; w > 0 {
-			text = widgets.MiddleEllipsis(label, w, size)
-		}
-		box.Children(func() { widgets.Muted(text).Style(style.FontSize(size), style.SingleLine(true)) })
+		width := box.Size()
+		box.Children(func() {
+			widgets.Muted(func() string {
+				if w := width.Get().Width - 1; w > 0 {
+					return widgets.MiddleEllipsis(label(), w, size)
+				}
+				return label()
+			}).Style(style.FontSize(size), style.SingleLine(true))
+		})
 	})
 }
 

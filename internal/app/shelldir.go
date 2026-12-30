@@ -269,12 +269,11 @@ func (s *Session) shellDir() string {
 // followButton is the file panel's toggle for following the terminal's
 // directory, for every session.
 func (a *App) followButton(s *Session) {
-	on := !a.settings.NoFollowTerminalDir
-	b := widgets.ToggleIconButton("folder-sync", locales.FollowTerminalDir(), on)
-	b.OnClick(func() {
-		a.changeSettings(func() { a.settings.NoFollowTerminalDir = on })
-		if !on { // turned on: go where the shell is now
+	on := func() bool { return !a.settings.NoFollowTerminalDir }
+	widgets.ToggleIconButton("folder-sync", locales.FollowTerminalDir(), a.live(on)).OnClick(a.on(func() {
+		a.changeSettings(func() { a.settings.NoFollowTerminalDir = on() })
+		if on() { // turned on: go where the shell is now
 			a.followShellDir(s)
 		}
-	})
+	}))
 }
