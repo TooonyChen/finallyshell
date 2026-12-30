@@ -362,6 +362,10 @@ func TestSSHControlKeys(t *testing.T) {
 	enter := func(text string) {
 		tt.Type(text)
 		tt.Key(0, ui.KeyEnter)
+		// For the shell to run it: keys sent as the server's terminal
+		// changes modes between the shell and a program are taken in the
+		// wrong one, as the Enter for cat below, which then waits for it.
+		time.Sleep(100 * time.Millisecond)
 	}
 	// shows waits for n lines of output that are exactly line.
 	shows := func(line string, n int) {
