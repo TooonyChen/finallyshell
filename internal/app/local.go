@@ -130,6 +130,8 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 	}
 	// Not when the tab ended it itself, as it disconnects, closes or
 	// starts again: that terminal is gone from the pane already.
+	opts.OnKey = func(mods ui.Modifiers, key ui.Key) bool { return a.terminalKey(s, mods, key) }
+	opts.OnSearch = func(terminal.SearchStatus) { a.changed() }
 	opts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
 	term, err = terminal.New(opts)
 	if err != nil {
@@ -161,25 +163,25 @@ func (s *Session) target() string {
 // row of the list (active) the computer takes the row's text color, as
 // its thin lines would not show in the dot's on the accent; the line
 // under the name says the state.
-func sessionMark(s *Session, active bool) {
+func sessionMark(a *App, s *Session, active func() bool) {
 	if !s.isLocal() {
-		widgets.StatusDot(s.statusColor(theme))
+		widgets.StatusDot(a.live(s.statusColor))
 		return
 	}
-	color := s.statusColor(theme)
-	if active {
-		color = style.Palette.AccentText
-	}
 	ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icons.Get("laptop")).Style(style.FontSize(13), style.TextColor(color))
+		ui.Icon(icons.Get("laptop")).Style(style.FontSize(13), style.TextColor(a.live(func() style.Color {
+			if active != nil && active() {
+				return style.Palette.AccentText
+			}
+			return s.statusColor()
+		})))
 	})
 }
 
 // localUnavailable is what a page of the bottom panel that reads a
 // server shows for a local terminal.
 func localUnavailable() {
-	ui.Column().Key("local-unavailable").Style(style.Grow(1)).Children(func() {
+	ui.Column().Style(style.Grow(1)).Children(func() {
 		widgets.Muted(locales.LocalNotAvailable()).Style(style.Padding(12))
 	})
 }
@@ -200,14 +202,8 @@ func (a *App) localShellOption() {
 		ui.Text(locales.LocalTerminal()).Style(style.FontWeight(style.Bold))
 		ui.Form(func() {
 			ui.Field(locales.OptionLocalShell(), func() {
-				v := a.settings.LocalShell
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.TextInput(&v).Placeholder(locales.OptionLocalShellDefault()).Style(style.Width(360), style.Shrink(1), style.MinWidth(120)).
-					Label(locales.OptionLocalShell()).Changed() {
-					a.changeSettings(func() { a.settings.LocalShell = v })
-				}
+				ui.TextInput(a.setting(&a.settings.LocalShell)).Placeholder(locales.OptionLocalShellDefault()).Style(style.Width(360), style.Shrink(1), style.MinWidth(120)).
+					Label(locales.OptionLocalShell())
 			}).Description(locales.OptionLocalShellNote())
 		})
 	})

@@ -32,6 +32,10 @@ var (
 // paint, and ask isDark for the rest.
 var theme = lightTheme
 
+// shownDark tells whether theme is the dark one, for bindings that follow
+// the appearance through the app's state, as the terminal's colors.
+var shownDark = ui.NewSignal(false)
+
 // useTheme gives the window being made the app's themes, and has theme
 // follow its appearance.
 func useTheme() {
@@ -42,6 +46,7 @@ func useTheme() {
 		if dark {
 			theme = darkTheme
 		}
+		shownDark.Set(dark)
 	})
 }
 

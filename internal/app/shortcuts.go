@@ -21,8 +21,10 @@ import (
 //   - reconnecting is a shortcut of the terminal area, so that it takes
 //     Enter only while the focus is there, and only on a session that is
 //     not connected;
-//   - the others are the window's shortcuts, which come before the
-//     terminal: their keys never reach the shell.
+//   - the others are the window's (windowKeys), which come before the
+//     terminal: their keys never reach the shell. A terminal sees a key
+//     before the window's shortcuts do, so it asks for them first
+//     (terminalKey).
 //
 // Each must be a key no shell needs (shortcutProblem): never Ctrl or Alt
 // with a letter alone, which readline and editors take, so on Linux and
@@ -504,86 +506,123 @@ func (a *App) keyOptions(o *terminal.Options) {
 	o.OptionAsAlt = a.settings.OptionAsAlt
 }
 
-// shortcuts takes the window's keys, which come before the terminal's.
-func (a *App) shortcuts() {
-	c := ui.Current()
-	pressed := func(id shortcutID) bool {
-		k := a.shortcut(id)
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-		return !k.none() && c.Shortcut(k.Mods, k.Key)
+// windowKey is one of the window's keys and what it does.
+type windowKey struct {
+	keyCombo
+	do func()
+}
+
+// windowKeys are the window's keys that do something now: a key takes
+// its press only where it acts, so that the shell keeps it elsewhere, as
+// Alt and the arrows on Linux and Windows reach the shell of a session
+// that is not split.
+func (a *App) windowKeys() []windowKey {
+	var keys []windowKey
+	add := func(on bool, id shortcutID, do func()) {
+		if k := a.shortcut(id); on && !k.none() {
+			keys = append(keys, windowKey{k, do})
+		}
 	}
-	cur := a.current()
-	split := cur != nil && cur.split() && a.terminalShown()
-	switch {
-	case pressed(scManager):
-		a.openManager()
-	case pressed(scNewTab):
-		a.NewTab()
-	case pressed(scNextTab):
-		a.cycle(1)
-	case pressed(scPreviousTab):
-		a.cycle(-1)
-	case pressed(scCloseTab):
-		a.closeCurrent() // its focused pane first, while it has several
-	case pressed(scFind):
-		a.openFind()
-	case pressed(scFullScreen):
-		a.setFullScreen(!a.fullScreen.on)
-	case a.commandBarOn() && pressed(scFocusBar):
-		a.toggleBarFocus()
-	case pressed(scLeftPanel):
-		a.switchLeftPanel()
-	case pressed(scBottomPanel) && !a.fullScreen.on && a.terminalShown() && a.panelRowOf(a.current()) == nil:
-		// Only where the panel under the terminal shows.
-		a.toggleBottomPanel()
-	// The panes' keys take their keys only where they act, so that the
-	// shell keeps them elsewhere: Alt and the arrows on Linux and Windows
-	// reach the shell of a session that is not split.
-	case canSplit(cur) && pressed(scSplitRight):
-		a.splitPane(cur, splitRight)
-	case canSplit(cur) && pressed(scSplitDown):
-		a.splitPane(cur, splitDown)
-	case split && pressed(scZoomPane):
-		a.toggleZoom(cur)
-	case split && pressed(scFocusPaneLeft):
-		a.movePaneFocus(cur, paneLeft)
-	case split && pressed(scFocusPaneRight):
-		a.movePaneFocus(cur, paneRight)
-	case split && pressed(scFocusPaneUp):
-		a.movePaneFocus(cur, paneUp)
-	case split && pressed(scFocusPaneDown):
-		a.movePaneFocus(cur, paneDown)
-	case split && pressed(scMovePaneLeft):
-		a.swapPane(cur, paneLeft)
-	case split && pressed(scMovePaneRight):
-		a.swapPane(cur, paneRight)
-	case split && pressed(scMovePaneUp):
-		a.swapPane(cur, paneUp)
-	case split && pressed(scMovePaneDown):
-		a.swapPane(cur, paneDown)
-	case a.fullScreen.on && !a.terminalLive() && c.Shortcut(0, ui.KeyEscape):
-		// Esc is the shell's while it runs, as vi's; it leaves full screen
-		// where no shell takes it.
-		a.setFullScreen(false)
-	}
-	if k := a.shortcut(scSwitchTab); !k.none() {
-		for i, d := range digitKeys {
-			if c.Shortcut(k.Mods, d) && i < len(a.sessions) {
-				a.active = i
+	cur := func(fn func(s *Session)) func() {
+		return func() {
+			if s := a.current(); s != nil {
+				fn(s)
 			}
 		}
 	}
+	add(true, scManager, a.openManager)
+	add(true, scNewTab, a.NewTab)
+	add(true, scNextTab, func() { a.cycle(1) })
+	add(true, scPreviousTab, func() { a.cycle(-1) })
+	add(true, scCloseTab, a.closeCurrent) // its focused pane first, while it has several
+	add(true, scFind, a.openFind)
+	add(true, scFullScreen, func() { a.setFullScreen(!a.fullScreen.on) })
+	add(a.commandBarOn(), scFocusBar, a.toggleBarFocus)
+	add(true, scLeftPanel, a.switchLeftPanel)
+	// Only where the panel under the terminal shows.
+	add(!a.fullScreen.on && a.terminalShown() && a.panelRowOf(a.current()) == nil, scBottomPanel, a.toggleBottomPanel)
+	s := a.current()
+	add(canSplit(s), scSplitRight, cur(func(s *Session) { a.splitPane(s, splitRight) }))
+	add(canSplit(s), scSplitDown, cur(func(s *Session) { a.splitPane(s, splitDown) }))
+	split := s != nil && s.split() && a.terminalShown()
+	add(split, scZoomPane, cur(a.toggleZoom))
+	for _, p := range []struct {
+		focus, move shortcutID
+		d           paneDir
+	}{
+		{scFocusPaneLeft, scMovePaneLeft, paneLeft},
+		{scFocusPaneRight, scMovePaneRight, paneRight},
+		{scFocusPaneUp, scMovePaneUp, paneUp},
+		{scFocusPaneDown, scMovePaneDown, paneDown},
+	} {
+		add(split, p.focus, cur(func(s *Session) { a.movePaneFocus(s, p.d) }))
+		add(split, p.move, cur(func(s *Session) { a.swapPane(s, p.d) }))
+	}
+	if k := a.shortcut(scSwitchTab); !k.none() {
+		for i, d := range digitKeys {
+			if i < len(a.sessions) {
+				keys = append(keys, windowKey{keyCombo{k.Mods, d}, func() { a.active = min(i, len(a.sessions)-1) }})
+			}
+		}
+	}
+	if a.fullScreen.on && !a.terminalLive() {
+		// Esc is the shell's while it runs, as vi's; it leaves full screen
+		// where no shell takes it.
+		keys = append(keys, windowKey{keyCombo{0, ui.KeyEscape}, func() { a.setFullScreen(false) }})
+	}
+	return keys
 }
 
-// reconnectShortcut takes the key of reconnecting on el, the terminal
-// area of s: only while the focus is in it, so that a field elsewhere
-// keeps Enter, and while s is not connected.
-func (a *App) reconnectShortcut(el ui.Element, s *Session) {
-	if s.isNewTab() || s.status == statusConnected || s.status == statusConnecting || s.findOpen() {
-		return
+// shortcuts takes the window's keys, while they do something.
+func (a *App) shortcuts() {
+	combos := func() []keyCombo {
+		keys := a.windowKeys()
+		out := make([]keyCombo, len(keys))
+		for i, k := range keys {
+			out[i] = k.keyCombo
+		}
+		return out
 	}
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-	if k := a.shortcut(scReconnect); !k.none() && el.Shortcut(k.Mods, k.Key) {
-		a.reconnect(s)
+	ui.For(a.live(combos), func(k keyCombo) keyCombo { return k }, func(k keyCombo) {
+		ui.Shortcut(k.Mods, k.Key, func() { a.pressWindowKey(k) })
+	})
+}
+
+// pressWindowKey does what the window's key k does, and tells whether it
+// is one.
+func (a *App) pressWindowKey(k keyCombo) bool {
+	for _, w := range a.windowKeys() {
+		if w.keyCombo == k {
+			w.do()
+			a.changed()
+			return true
+		}
 	}
+	return false
+}
+
+// terminalKey takes a key pressed in a terminal of s that is not its
+// shell's: one of the window's, or the key of reconnecting once the
+// session has ended. The terminal gives its keys to the app first
+// (terminal.Options.OnKey).
+func (a *App) terminalKey(s *Session, mods ui.Modifiers, key ui.Key) bool {
+	w := a.winOf(s)
+	if w == nil {
+		return false
+	}
+	view, k := a.handle(w), keyCombo{mods, key}
+	return view.pressWindowKey(k) || view.reconnectKey(s, k)
+}
+
+// reconnectKey reconnects s, which is not connected, at the key of
+// reconnecting, and tells whether k was it. The terminal area takes it
+// alone, so that a field elsewhere keeps Enter.
+func (a *App) reconnectKey(s *Session, k keyCombo) bool {
+	if s.isNewTab() || s.status == statusConnected || s.status == statusConnecting || s.findOpen() ||
+		k.none() || k != a.shortcut(scReconnect) {
+		return false
+	}
+	a.reconnect(s)
+	a.changed()
+	return true
 }

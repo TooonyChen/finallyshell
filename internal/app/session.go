@@ -34,7 +34,6 @@ const (
 
 var nextSessionID atomic.Int64
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Session is one open tab: a connection to a host, its shell, the
 // server's stats and its files. A new tab has no Host yet: it shows the
 // start page (see start.go). A local terminal has none either: it runs a
@@ -78,7 +77,7 @@ type Session struct {
 	// panelTitle is the title a panel row's window was last given, and
 	// panelScroll how far its tabs are scrolled sideways.
 	panelTitle  string
-	panelScroll ui.ScrollState
+	panelScroll *ui.ScrollState
 
 	// panelMax shows the session's bottom panel in place of its terminal
 	// in the main window (paneltab.go): never saved.
@@ -354,9 +353,13 @@ func (a *App) openPaneShell(ctx context.Context, s *Session, p *pane, client *ss
 	topts.Conn = conn
 	keys := keySequences(spec.bs, spec.del, func() *terminal.Terminal { return p.term })
 	topts.OnKey = func(mods ui.Modifiers, key ui.Key) bool {
+		if a.terminalKey(s, mods, key) {
+			return true
+		}
 		p.shellKey(mods, key) // for the file panel to follow a cd, and the tab its agent
 		return keys != nil && keys(mods, key)
 	}
+	topts.OnSearch = func(terminal.SearchStatus) { a.changed() }
 	topts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
 	term, err := terminal.New(topts)
 	if err != nil {
@@ -474,16 +477,16 @@ func (s *Session) stopConnection(keepDisplay bool) {
 	}
 }
 
-func (s *Session) statusColor(t *ui.Theme) style.Color {
+func (s *Session) statusColor() style.Color {
 	switch s.status {
 	case statusConnected:
-		return t.Success
+		return style.Palette.Success
 	case statusConnecting:
-		return t.Warning
+		return style.Palette.Warning
 	case statusFailed:
-		return t.Danger
+		return style.Palette.Danger
 	}
-	return t.TextMuted
+	return style.Palette.TextMuted
 }
 
 // statusText is a short word for the session's state.

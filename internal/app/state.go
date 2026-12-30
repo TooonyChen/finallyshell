@@ -74,3 +74,80 @@ func (a *App) handle(w *mainWin) *App { return &App{mainWin: w, core: a.core} }
 // first is the App of the first main window, for the views of the windows
 // that belong to none, as the options.
 func (a *App) first() *App { return a.handle(a.wins[0]) }
+
+// bind is a signal for a control that edits what get reads and set
+// writes, as the text of an input or whether a dialog is open: it follows
+// the state, and what the control sets in it goes to set. Where set keeps
+// another value, as a choice it does not take, the signal goes back to
+// what get says.
+func (a *App) bind[T comparable](get func() T, set func(v T)) *ui.Signal[T] {
+	sig := ui.NewSignal(get())
+	ui.Watch(a.live(get), func(v, _ T) { sig.Set(v) })
+	ui.Watch(sig.Get, func(v, _ T) {
+		if v == get() {
+			return
+		}
+		set(v)
+		sig.Set(get())
+		a.changed()
+	})
+	return sig
+}
+
+// bound is bind on a field of the state itself.
+func (a *App) bound[T comparable](p *T) *ui.Signal[T] {
+	return a.bind(func() T { return *p }, func(v T) { *p = v })
+}
+
+// setting is bind on a field of the settings, which saves them.
+func (a *App) setting[T comparable](p *T) *ui.Signal[T] {
+	return a.bind(func() T { return *p }, func(v T) {
+		a.changeSettings(func() { *p = v })
+	})
+}
+
+// dialog shows view in a dialog over the window while get returns
+// something, given what it returned; close runs with it as the user
+// dismisses the dialog, with Escape or a press outside, and lets it go.
+func (a *App) dialog[T comparable](get func() T, close func(v T), view func(v T, panel ui.Element)) {
+	item := a.bind(get, func(v T) {
+		if was, none := get(), *new(T); v == none && was != none {
+			close(was)
+		}
+	})
+	ui.DialogFor(item, view)
+}
+
+// repaint has el paint again as the state changes, for one drawn from it.
+func (a *App) repaint(el ui.Element) { a.follow(el.Repaint) }
+
+// outside runs fn with the first main window in use and no panel window
+// view being made, as for work that comes from outside a view.
+func (a *App) outside(fn func()) {
+	w, p := a.mainWin, a.drawing
+	a.mainWin, a.drawing = a.wins[0], nil
+	defer func() { a.mainWin, a.drawing = w, p }()
+	fn()
+}
+
+// rows makes n rows with row, given their places. A row lasts as long as
+// there are that many: what it shows of the item at its place it binds,
+// with at.
+func (a *App) rows(n func() int, row func(i int)) {
+	ui.For(a.live(func() []int {
+		places := make([]int, n())
+		for i := range places {
+			places[i] = i
+		}
+		return places
+	}), func(i int) int { return i }, row)
+}
+
+// at is items[i], or none past the end, as for the rows about to go once
+// there are fewer items.
+func at[T any](items []T, i int) T {
+	if i < len(items) {
+		return items[i]
+	}
+	return *new(T)
+}

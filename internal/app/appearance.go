@@ -21,7 +21,6 @@ import (
 // transparent: the app draws their background under them, the theme's
 // color with the background image showing through it (terminalBackdrop).
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // appearance is the state of the terminal's look beyond termFont and
 // the themes, and of the pages that set it.
 type appearance struct {
@@ -133,7 +132,7 @@ func (a *App) loadTheme(name, fallback string) *terminal.Theme {
 // termColors is the terminal's theme, never nil: the colors the area
 // around a terminal shows.
 func (a *App) termColors() *terminal.Theme {
-	return a.termColorsFor(theme.Dark)
+	return a.termColorsFor(shownDark.Get())
 }
 
 func (a *App) termColorsFor(dark bool) *terminal.Theme {
@@ -380,17 +379,28 @@ func (a *App) backgroundOpacity() float32 {
 // background, and the background image showing through it, its corners
 // rounded by radius.
 func (a *App) terminalBackdrop(radius float32) ui.Element {
-	return a.terminalBackdropColor(radius, a.termColors().Background)
+	return a.terminalBackdropColor(radius, func() style.Color { return a.termColors().Background })
 }
 
 // terminalBackdropColor also lets the color page preview the scheme
 // chosen for the other appearance without changing the window.
-func (a *App) terminalBackdropColor(radius float32, bg style.Color) ui.Element {
-	e := ui.Box().Style(style.Background(bg), style.Radius(radius))
-	if img := a.backgroundImage(); img != nil {
-		fit, opacity := a.settings.TermBackgroundFit, a.backgroundOpacity()
-		e.Draw(func(p *ui.Painter, r ui.Rect) { drawBackdrop(p, r, radius, img, fit, opacity, bg) })
+func (a *App) terminalBackdropColor(radius float32, bg func() style.Color) ui.Element {
+	e := ui.Box().Style(style.Background(a.live(bg)), style.Radius(radius))
+	type backdrop struct {
+		img     *ui.Bitmap
+		fit     string
+		opacity float32
+		bg      style.Color
 	}
+	now := func() backdrop {
+		return backdrop{a.backgroundImage(), a.settings.TermBackgroundFit, a.backgroundOpacity(), bg()}
+	}
+	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		if b := now(); b.img != nil {
+			drawBackdrop(p, r, radius, b.img, b.fit, b.opacity, b.bg)
+		}
+	})
+	ui.Watch(a.live(now), func(_, _ backdrop) { e.Repaint() })
 	return e
 }
 

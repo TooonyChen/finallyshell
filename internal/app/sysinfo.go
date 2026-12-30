@@ -107,73 +107,99 @@ func (a *App) closeSysInfo() {
 func (a *App) sysInfoButton(s *Session) {
 	p := &a.sysInfo
 	// Another session shown, or this one closed: the popover was its.
-	if p.open && (s == nil || p.s != s) {
-		a.closeSysInfo()
-	}
-	enabled := s != nil && s.status == statusConnected
-	b := ui.Button(locales.SystemInfo()).Style(style.FontSize(12), style.Padding(2, 10), style.AlignSelf(style.Start)).Disabled(!enabled)
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if b.Clicked() && enabled {
-		if p.open {
+	a.follow(func() {
+		if p.open && (s == nil || p.s != s) {
 			a.closeSysInfo()
-		} else {
-			a.openSysInfo(s)
+			a.changed()
 		}
+	})
+	enabled := func() bool { return s != nil && s.status == statusConnected }
+	b := ui.Button(locales.SystemInfo()).Style(style.FontSize(12), style.Padding(2, 10), style.AlignSelf(style.Start)).
+		Disabled(a.live(func() bool { return !enabled() })).
+		OnClick(a.on(func() {
+			switch {
+			case p.open:
+				a.closeSysInfo()
+			case enabled():
+				a.openSysInfo(s)
+			}
+		}))
+	open := a.bind(func() bool { return p.open }, func(on bool) {
+		if !on { // dismissed by a press outside or Escape
+			a.closeSysInfo()
+		}
+	})
+	ui.Popover(b, open, func(ui.Element) { a.sysInfoBody() })
+}
+
+// sysInfoState is what the popover shows.
+type sysInfoState int
+
+const (
+	sysInfoReady sysInfoState = iota
+	sysInfoOff
+	sysInfoLoading
+	sysInfoFailed
+	sysInfoNotConnected
+)
+
+func (p *sysInfoPopover) state() sysInfoState {
+	switch {
+	case p.off:
+		return sysInfoOff
+	case p.loading:
+		return sysInfoLoading
+	case p.err != nil:
+		return sysInfoFailed
+	case p.s == nil || p.s.status != statusConnected:
+		return sysInfoNotConnected
 	}
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep p.open in a *ui.Signal and pass it
-	ui.Popover(b, &p.open, func() { a.sysInfoBody() })
-	if !p.open && p.s != nil { // dismissed by a press outside or Escape
-		a.closeSysInfo()
-	}
+	return sysInfoReady
 }
 
 func (a *App) sysInfoBody() {
 	c := ui.Current()
 	p := &a.sysInfo
+	state := a.live(p.state)
 	ui.Column().Style(style.Width(400), style.Padding(8, 10, 10, 10), style.Gap(4)).Children(func() {
 		ui.Row().Style(style.Gap(6), style.Margin(0, 0, 4, 0)).Children(func() {
 			ui.Text(locales.SystemInfo()).Style(style.FontWeight(style.Bold), style.Grow(1))
-			ready := !p.off && !p.loading && p.err == nil && p.s != nil && p.s.status == statusConnected
-			cp := ui.Button("").Style(style.FontSize(12), style.Padding(2, 8)).Disabled(!ready).Children(func() {
+			ui.Button("").Style(style.FontSize(12), style.Padding(2, 8)).Disabled(func() bool { return state() != sysInfoReady }).Children(func() {
 				ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 					ui.Icon(icons.Get("copy")).Style(style.FontSize(12))
 					ui.Text(locales.Copy()).Style(style.FontSize(12))
 				})
-			}).Label(locales.Copy())
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if cp.Clicked() && ready {
-				c.WriteClipboard(sysInfoSummary(p.info))
+			}).Label(locales.Copy()).OnClick(func() { c.WriteClipboard(sysInfoSummary(p.info)) })
+		})
+		ui.DynamicOn(state, func(st sysInfoState) {
+			switch st {
+			case sysInfoOff:
+				widgets.Muted(locales.SysInfoOff())
+			case sysInfoLoading:
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(6, 0)).Children(func() {
+					ui.Spinner().Label(locales.ReadingServerInfo())
+					widgets.Muted(locales.ReadingServerInfo())
+				})
+			case sysInfoFailed:
+				ui.Text(a.live(func() string { return locales.SysInfoFailed(describeSysInfoError(p.err)) })).Style(style.TextColor(style.Palette.Danger))
+				ui.Show(a.live(func() bool { return p.s != nil && p.s.status == statusConnected }), func() {
+					ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).OnClick(a.on(func() { a.openSysInfo(p.s) }))
+				})
+			case sysInfoNotConnected:
+				widgets.Muted(locales.NotConnected())
+			default:
+				for _, r := range sysInfoRows(p.info) {
+					ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
+						widgets.Muted(r.label).Style(style.Width(86), style.NoShrink(true))
+						ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+							for _, v := range r.values {
+								ui.Text(v).Selectable()
+							}
+						})
+					})
+				}
 			}
 		})
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case p.off:
-			widgets.Muted(locales.SysInfoOff())
-		case p.loading:
-			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(6, 0)).Children(func() {
-				ui.Spinner().Label(locales.ReadingServerInfo())
-				widgets.Muted(locales.ReadingServerInfo())
-			})
-		case p.err != nil:
-			ui.Text(locales.SysInfoFailed(describeSysInfoError(p.err))).Style(style.TextColor(style.Palette.Danger))
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if p.s != nil && p.s.status == statusConnected && ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).Clicked() {
-				a.openSysInfo(p.s)
-			}
-		case p.s == nil || p.s.status != statusConnected:
-			widgets.Muted(locales.NotConnected())
-		default:
-			for i, r := range sysInfoRows(p.info) {
-				ui.Row().Key(i).Style(style.Gap(10), style.Align(style.Start)).Children(func() {
-					widgets.Muted(r.label).Style(style.Width(86), style.NoShrink(true))
-					ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-						for j, v := range r.values {
-							ui.Text(v).Key(j).Selectable()
-						}
-					})
-				})
-			}
-		}
 	})
 }
 

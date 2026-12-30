@@ -79,20 +79,21 @@ type WindowSpec struct {
 // secondary window; tests set it.
 var macOS = runtime.GOOS == "darwin"
 
-// closeWindowShortcut tells whether the key that closes a secondary
-// window on macOS was pressed in it, as in every Mac app: Cmd+W, and the
-// key of closing a tab when the user moved it. The app's menu bar has no
-// File menu, whose Close Window would take Cmd+W (see main.go), so the
-// window takes it. Elsewhere Escape and the system close it.
-func (a *App) closeWindowShortcut() bool {
-	c := ui.Current()
+// closeWindowShortcut runs closing at the key that closes a secondary
+// window on macOS, as in every Mac app: Cmd+W, and the key of closing a
+// tab when the user moved it. The app's menu bar has no File menu, whose
+// Close Window would take Cmd+W (see main.go), so the window takes it.
+// Elsewhere Escape and the system close it.
+func (a *App) closeWindowShortcut(closing func()) {
 	if !macOS {
-		return false
+		return
 	}
-	closeTab := a.shortcut(scCloseTab)
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	return c.Shortcut(ui.Super, ui.KeyW) ||
-		!closeTab.none() && closeTab != (keyCombo{ui.Super, ui.KeyW}) && c.Shortcut(closeTab.Mods, closeTab.Key)
+	ui.Shortcut(ui.Super, ui.KeyW, a.on(closing))
+	ui.DynamicOn(a.live(func() keyCombo { return a.shortcut(scCloseTab) }), func(k keyCombo) {
+		if !k.none() && k != (keyCombo{ui.Super, ui.KeyW}) {
+			ui.Shortcut(k.Mods, k.Key, a.on(closing))
+		}
+	})
 }
 
 // sheets tells whether a modal window is a sheet of its parent, without a
@@ -118,18 +119,18 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 	a.windows[spec.Kind] = true
 	kind, title, sheet, ownKeys, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Closed
 	a.plat.OpenWindow(spec, func() {
-		c := ui.Current()
 		useTheme()
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut()) {
-			a.closeWindow(kind)
+		if !ownKeys {
+			closing := func() { a.closeWindow(kind) }
+			ui.Shortcut(0, ui.KeyEscape, a.on(closing))
+			a.closeWindowShortcut(closing)
 		}
 		if !sheet {
 			view()
 			return
 		}
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
+			ui.Text(title).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 		})
 	}, func() {
@@ -137,6 +138,7 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 		if closed != nil {
 			closed()
 		}
+		a.changed()
 	})
 }
 
@@ -180,8 +182,6 @@ func (a *App) closeWindows() {
 	}
 }
 
-// redraw builds every open window again. A window's view redraws itself
-// after its own input; a change it makes to state that other windows
-// show, as a saved host or a setting, calls redraw so they show it too.
-// Work posted with App.post redraws them all on its own.
-func (a *App) redraw() { a.plat.Redraw() }
+// redraw has every open window follow a change of the state made outside
+// a handler, as changed does.
+func (a *App) redraw() { a.changed() }

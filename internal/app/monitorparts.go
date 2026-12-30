@@ -58,9 +58,7 @@ func (a *App) monitorHidden() hiddenParts { return hiddenParts{a.settings.Monito
 // monitorMenu is the monitor panel's context menu: the side it is on,
 // a check box per part, and the Layout page of the options.
 func (a *App) monitorMenu(m *ui.Menu) {
-	m.Item(a.moveMonitorLabel()).OnClick(func() {
-		a.setMonitorOnRight(!a.monitorOnRight())
-	})
+	m.Item(a.moveMonitorLabel()).OnClick(a.on(func() { a.setMonitorOnRight(!a.monitorOnRight()) }))
 	m.Separator()
 	a.monitorPartItems(m)
 	m.Separator()
@@ -72,9 +70,9 @@ func (a *App) monitorMenu(m *ui.Menu) {
 func (a *App) monitorPartItems(m *ui.Menu) {
 	hidden := a.monitorHidden()
 	for _, p := range monitorParts {
-		m.Item(p.label()).ID("part:" + p.key).Checked(hidden.shows(p.key)).OnClick(func() {
+		m.Item(p.label()).ID("part:" + p.key).Checked(hidden.shows(p.key)).OnClick(a.on(func() {
 			a.changeSettings(func() { a.settings.MonitorHidden = hidden.Toggle(p.key) })
-		})
+		}))
 	}
 }
 

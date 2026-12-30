@@ -51,10 +51,7 @@ func (a *App) setPanelOnRight(right bool) {
 // the panel on the right is hidden: the button that shows it, and the
 // panel's context menu.
 func (a *App) hiddenPanelStrip() {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .PaddingY(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Padding(t.Space(1), 2, t.Space(1), 2), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(colors.line), s.BorderWidth(0, 0, 0, 1)).
+	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Padding(space(1), 2, space(1), 2), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(colors.line), s.BorderWidth(0, 0, 0, 1)).
 		ContextMenu(a.bottomPanelMenu).Children(func() {
 		a.bottomPanelButton()
 	})

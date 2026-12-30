@@ -11,13 +11,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The app's main windows share one App. Each has a mainWin, the state of
+// The app's main windows share one core. Each has a mainWin, the state of
 // its own: its rows of the session list, the one selected, the page of
 // its left panel, the tab of its bottom panel, the dialogs raised in it.
 // App embeds the mainWin in use, so the views and what they call read
-// a.sessions and a.active as those of their window: WindowView builds a
-// window's view with its mainWin in use, and App.in runs anything else
-// there, as what a goroutine posts for a session (inWindowOf).
+// a.sessions and a.active as those of their window: a window's view is
+// built with an App of its own (App.handle), whose mainWin is the
+// window's, and App.in runs anything else there, as what a goroutine
+// posts for a session (inWindowOf).
 //
 // A session is a row of one window. What means every session, as quitting
 // or a setting applied to the terminals that are open, goes over
@@ -204,11 +205,6 @@ func (a *App) mainWinClosed(w *mainWin) {
 		a.closeSysInfo()
 	})
 	a.wins = slices.DeleteFunc(a.wins, func(x *mainWin) bool { return x == w })
-	for p := range a.polls {
-		if p.run != nil && p.run.win == w {
-			a.stopPoll(p)
-		}
-	}
 	a.redraw()
 }
 
@@ -252,9 +248,14 @@ func (a *App) moveToWindowAt(s *Session, to *mainWin, at *ui.Point) {
 	var rows []*Session
 	a.in(from, func() { rows = a.takeRows(s) })
 	a.in(to, func() {
-		a.sessions = append(a.sessions, rows...)
+		a.sessions = append(slices.Clone(a.sessions), rows...)
 		a.active = len(a.sessions) - len(rows)
 	})
+	for _, r := range rows {
+		if view := a.panels[r]; view != nil {
+			view.mainWin = to
+		}
+	}
 	s.panes.refocus = true // the keyboard in its terminal there
 	a.closeIfEmpty(from)
 	a.plat.FocusWindow(to.kind)
@@ -273,7 +274,7 @@ func (a *App) takeRows(s *Session) []*Session {
 	}
 	cur := a.current()
 	i := slices.Index(a.sessions, s)
-	a.sessions = slices.DeleteFunc(a.sessions, func(r *Session) bool { return slices.Contains(rows, r) })
+	a.sessions = slices.DeleteFunc(slices.Clone(a.sessions), func(r *Session) bool { return slices.Contains(rows, r) })
 	if slices.Contains(rows, cur) {
 		a.active = min(i, len(a.sessions)-1)
 	} else {
@@ -313,14 +314,8 @@ func (a *App) windowLabel(w *mainWin) string {
 
 // moveWindowMenu is the items of s's row menu that move it to another
 // window: to a new one, and to each other window open, when there are.
-// The move waits in a.afterList until the list is built, as a close
-// does: the rows after s would build with fewer sessions than the list
-// was given.
 func (a *App) moveWindowMenu(m *ui.Menu, s *Session) {
-	// TODO(mygo 1.0): this handler changes a.afterList, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-	m.Item(locales.MoveToNewWindow()).OnClick(func() {
-		a.afterList = func() { a.moveToWindow(s, nil) }
-	})
+	m.Item(locales.MoveToNewWindow()).OnClick(a.on(func() { a.moveToWindow(s, nil) }))
 	if len(a.wins) < 2 {
 		return
 	}
@@ -331,9 +326,7 @@ func (a *App) moveWindowMenu(m *ui.Menu, s *Session) {
 			if w == here {
 				continue
 			}
-			m.Item(a.windowLabel(w)).ID(string(w.kind)).OnClick(func() {
-				a.afterList = func() { a.moveToWindow(s, w) }
-			})
+			m.Item(a.windowLabel(w)).ID(string(w.kind)).OnClick(a.on(func() { a.moveToWindow(s, w) }))
 		}
 	})
 }

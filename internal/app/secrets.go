@@ -549,18 +549,18 @@ func (a *App) rememberField(remember *bool, passphrase bool) {
 
 // rememberBox is the check box alone, for the prompt; unchecked and
 // disabled where the system has no store.
-func (a *App) rememberBox(remember *bool, passphrase bool) ui.Element {
+func (a *App) rememberBox(remember *bool, passphrase bool) {
 	label := locales.RememberPassword()
 	if passphrase {
 		label = locales.RememberPassphrase()
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if a.secretsUnavailable() {
-		off := false
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep off in a *ui.Signal and pass it
-		return ui.Checkbox(&off, label).Disabled(true)
-	}
-	return ui.Checkbox(remember, label)
+	ui.DynamicOn(a.live(a.secretsUnavailable), func(none bool) {
+		if none {
+			ui.Checkbox(ui.NewSignal(false), label).Disabled(true)
+			return
+		}
+		ui.Checkbox(a.bound(remember), label)
+	})
 }
 
 // rememberNote says where a password goes, with remember or without.

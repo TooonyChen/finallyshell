@@ -111,19 +111,17 @@ func agentIcon(ag *monitor.Agent) *ui.SVG {
 // sessionName is the name line of s's row: its name, and after it the
 // logo of the agent running in its focused pane's shell, and how many
 // panes it has, which the name is cut before.
-func (a *App) sessionName(s *Session, active bool) {
-	ag := a.shownAgent(s)
-	if ag == nil && !s.split() {
-		rowName(s.label(), active)
-		return
-	}
+func (a *App) sessionName(s *Session, active func() bool) {
+	label := a.live(s.label)
+	agent := a.live(func() *monitor.Agent { return a.shownAgent(s) })
 	ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-		rowName(s.label(), active).Style(style.MinWidth(0), style.Shrink(1))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ag != nil {
-			ui.Icon(agentIcon(ag)).Style(style.FontSize(14), style.NoShrink(true)).Label(ag.Name).Tooltip(ag.Name)
-		}
-		paneBadge(s, active)
+		rowName(label, active).Style(style.MinWidth(0), style.Shrink(1))
+		ui.DynamicOn(agent, func(ag *monitor.Agent) {
+			if ag != nil {
+				ui.Icon(agentIcon(ag)).Style(style.FontSize(14), style.NoShrink(true)).Label(ag.Name).Tooltip(ag.Name)
+			}
+		})
+		a.paneBadge(s, active)
 	})
 }
 
@@ -131,14 +129,11 @@ func (a *App) sessionName(s *Session, active bool) {
 func (a *App) agentIconsOption() {
 	ui.Column().Style(style.Gap(8), style.Padding(16, 0, 0, 0)).Children(func() {
 		ui.Text(locales.TerminalSessionTabs()).Style(style.FontWeight(style.Bold))
-		on := !a.settings.NoAgentIcons
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&on, locales.OptionAgentIcons()).Changed() {
+		on := a.bind(func() bool { return !a.settings.NoAgentIcons }, func(on bool) {
 			a.changeSettings(func() { a.settings.NoAgentIcons = !on })
 			a.applyAgentIcons()
-		}
+		})
+		ui.Checkbox(on, locales.OptionAgentIcons())
 		widgets.Muted(locales.OptionAgentIconsNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 }

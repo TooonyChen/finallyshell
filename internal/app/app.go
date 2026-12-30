@@ -1,8 +1,8 @@
 // Package app is the window: its state and the views that show it.
 //
-// The view runs on the UI thread and reads the state freely. Goroutines
-// that connect, poll and transfer change the state only through App.post,
-// which runs a function on the UI thread.
+// The views run on the UI thread, once, and follow the state in bindings
+// (state.go). Goroutines that connect, poll and transfer change the state
+// only through App.post, which runs a function on the UI thread.
 package app
 
 import (
@@ -24,8 +24,7 @@ import (
 // Platform is what the app asks of the system. The program passes the
 // real one; tests pass a fake.
 type Platform interface {
-	// Post runs fn on the UI thread, then draws every open window again.
-	// It returns without waiting.
+	// Post runs fn on the UI thread. It returns without waiting.
 	Post(fn func())
 	// OpenFiles asks for files to upload, or one folder with folder set,
 	// over the window of parent as OpenFile does: nil when canceled. It
@@ -96,8 +95,6 @@ type Platform interface {
 	FocusWindow(kind WindowKind)
 	// CloseWindow closes the window of kind, and its children.
 	CloseWindow(kind WindowKind)
-	// Redraw draws every open window again, the main one included.
-	Redraw()
 	// WindowBounds tells where the open window of kind is on the screen,
 	// in DIPs: frame is the whole window, title bar and borders included,
 	// and content the area its view shows in. ok is false when the window
@@ -135,8 +132,8 @@ type Platform interface {
 	SecretDelete(key string) error
 
 	// Updates reports what the updater knows now (options_updates.go). It
-	// is cheap: views call it as they draw. When it changes, as a check
-	// finds a version, the platform calls Redraw.
+	// is cheap: views call it as they follow the state. When it changes, as a check
+	// finds a version, the platform calls App.Changed.
 	Updates() UpdateStatus
 	// CheckForUpdates checks as the user asked: the update window shows
 	// at once. It returns without waiting.
@@ -146,8 +143,6 @@ type Platform interface {
 	SetAutomaticUpdateChecks(on bool)
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // mainWin is the state of one main window: its sessions and what it
 // shows of them. The app has one for each main window (App.wins) and
 // embeds the one in use, so a.sessions, a.active and the rest are those of
@@ -161,13 +156,14 @@ type mainWin struct {
 	kind     WindowKind
 	sessions []*Session // new tabs included
 	active   int
-	sessList ui.ListState
-	listDrop listDrop   // a session row dragged over the list (sessiondrag.go)
+	// sessList is the session list as made, for the keyboard focus:
+	// nil until the left panel shows it.
+	sessList *ui.ListElement[*Session, *Session]
 	start    startState // the start page shown while no row is selected
 
 	rename renameState // the session row being renamed (rename.go)
-	// notices are toasts asked for between frames, as by a goroutine,
-	// which the next frame shows (paneview.go).
+	// notices are toasts asked for outside the window's views, as by a
+	// goroutine, which it shows next (paneview.go).
 	notices []string
 	// moving is the pane whose grip is pressed, to drag it, and the last
 	// line of its screen, which the copy following the pointer shows
@@ -179,9 +175,9 @@ type mainWin struct {
 	bottomHidden bool
 	// panelTabsScroll is how far the bottom panel's tabs are scrolled
 	// sideways, where they do not fit.
-	panelTabsScroll ui.ScrollState
-	// mainW and mainH are the main window's size as it was last drawn,
-	// which the Layout page's thumbnail follows.
+	panelTabsScroll *ui.ScrollState
+	// mainW and mainH are the main window's size, which the Layout page's
+	// thumbnail follows.
 	mainW, mainH float32
 	// The left panel's page, and the tree of the Connections page
 	// (conntree.go).
@@ -199,10 +195,6 @@ type mainWin struct {
 	pwRemember bool  // "Remember password"
 	pwErr      error // why the last one did not work, or nil
 
-	// afterList is what a session row's menu asked for, as moving the
-	// session to another window, which runs once the list is built.
-	afterList func()
-
 	// Asking whether to close a session (closing.go).
 	askingCloseSession bool
 	// The System info popover.
@@ -214,12 +206,24 @@ type mainWin struct {
 	sendTo sendTarget
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// App is the state of the window.
+// App is the app as one window sees it: the main window in use, and the
+// state every window shares. Each window's view has one of its own
+// (App.handle), so that what it bound and the handlers it made find their
+// own window in use whenever they run; all of them share one core.
 type App struct {
-	// The main window in use, and all of them, the first one first
-	// (mainwin.go).
 	*mainWin
+	*core
+	// drawing is the panel row whose window the App is for (paneltab.go):
+	// nil for a main window's, and outside the views.
+	drawing *Session
+}
+
+// core is the state the windows share.
+type core struct {
+	// rev changes with the state, for the views to follow (state.go).
+	rev ui.Signal[struct{}]
+
+	// The main windows, the first one first (mainwin.go).
 	wins []*mainWin
 	// winCount counts the main windows opened after the first, which
 	// names their kinds.
@@ -254,9 +258,10 @@ type App struct {
 	// The Layout page's drag (options_layout.go).
 	layoutUI layoutPageState
 
-	// The pane sizes changed since they were saved, last at layoutAt.
+	// The pane sizes changed since they were saved: layoutTimer cancels
+	// the save that waits for the dividers to rest.
 	layoutDirty bool
-	layoutAt    time.Time
+	layoutTimer func()
 
 	saveHosts    func(*config.Store) error
 	saveSettings func(config.Settings) error
@@ -284,16 +289,15 @@ type App struct {
 
 	// The secondary windows that are open.
 	windows map[WindowKind]bool
-	// drawing is the panel row whose window's view is being built
-	// (paneltab.go): nil while the main window's, or none, is.
-	drawing *Session
+	// panels are the Apps of the panel windows' views (paneltab.go), by
+	// their rows, whose main window changes as their session moves.
+	panels map[*Session]*App
 
 	// The editor of remote files (fileeditor.go).
 	fe fileEditor
 
 	// The options window's page.
-	optionsNav      widgets.NavState
-	fileMenuOptions ui.ListState
+	optionsNav widgets.NavState
 	// The Check of the SSH agent's address on the General page (agent.go).
 	agentOptionCheck agentCheck
 	// Quitting: asking whether to, or told to go ahead.
@@ -345,11 +349,11 @@ type App struct {
 
 // New makes the app's state, with the hosts and settings saved on disk.
 func New(plat Platform) *App {
-	a := &App{
+	a := &App{mainWin: newMainWin(), core: &core{
 		plat:            plat,
 		passwords:       map[string]string{},
 		windows:         map[WindowKind]bool{},
-		mainWin:         newMainWin(),
+		panels:          map[*Session]*App{},
 		manager:         managerState{row: -1, win: WindowManager},
 		layout:          defaultArrangement,
 		sideWidth:       defaultSideWidth,
@@ -367,7 +371,7 @@ func New(plat Platform) *App {
 		importSources: allImportSources(),
 		home:          homeDir,
 		newRemote:     syncRemote,
-	}
+	}}
 	a.wins = []*mainWin{a.mainWin}
 	a.hosts, _ = config.LoadHosts()
 	a.keys, _ = config.LoadKeys()
@@ -379,7 +383,18 @@ func New(plat Platform) *App {
 	return a
 }
 
-func (a *App) post(fn func()) { a.plat.Post(fn) }
+// post runs fn on the UI thread, outside any window's view, and tells the
+// views the state changed: how goroutines change it.
+func (a *App) post(fn func()) {
+	a.plat.Post(func() {
+		a.outside(fn)
+		a.changed()
+	})
+}
+
+// Changed tells the app that something it asks the platform for changed,
+// as what the updater knows.
+func (a *App) Changed() { a.changed() }
 
 func (a *App) current() *Session {
 	if a.active >= 0 && a.active < len(a.sessions) {
@@ -391,29 +406,37 @@ func (a *App) current() *Session {
 // View builds the first main window.
 func (a *App) View() { a.viewOf(a.wins[0])() }
 
-// viewOf is the view of the main window w: View with w in use.
+// viewOf is the view of the main window w.
 func (a *App) viewOf(w *mainWin) func() {
-	return func() { a.in(w, func() { a.buildMain() }) }
+	return func() { a.handle(w).buildMain() }
 }
 
 // buildMain builds the main window in use.
 func (a *App) buildMain() {
-	defer a.stopUnseenPolls()
 	useTheme()
-	a.showNotices()
+	a.trackSize()
+	a.follow(a.showNotices)
 	a.shortcuts()
-	a.saveLayoutAtRest()
 	a.saveCmdTextAtRest()
 	a.syncTick()
-	a.leavePanelRow(-1)
-	a.retitlePanelWindows()
-	if a.fullScreen.on {
-		a.terminalArea()
-		a.dialogs()
-		return
-	}
-	a.mainWindow()
+	a.follow(func() {
+		if a.current().isPanelTab() {
+			a.leavePanelRow(-1)
+			a.changed()
+		}
+	})
+	a.follow(a.retitlePanelWindows)
+	a.follow(a.dropClosedTargets)
+	ui.Show(a.live(func() bool { return a.fullScreen.on }), a.terminalArea, a.mainWindow)
 	a.dialogs()
+}
+
+// trackSize keeps the window's size for the Layout page's thumbnail.
+func (a *App) trackSize() {
+	ui.Watch(ui.Current().Size().Get, func(size, _ ui.Size) {
+		a.mainW, a.mainH = size.Width, size.Height
+		a.changed()
+	})
 }
 
 // cycle selects the session d rows on, around the ends, over the panel
@@ -441,27 +464,31 @@ const (
 
 // bottomTab is a tab of the bottom panel: its label, and its page.
 type bottomTab struct {
-	label string
+	label func() string
 	page  func()
 }
 
 // bottomTabs are the bottom panel's tabs, by their constants.
 func (a *App) bottomTabs() []bottomTab {
-	transfersLabel := locales.TabTransfers()
-	if n := a.transfers.active(); n > 0 {
-		transfersLabel = locales.TabTransfersActive(n)
+	transfersLabel := func() string {
+		if n := a.transfers.active(); n > 0 {
+			return locales.TabTransfersActive(n)
+		}
+		return locales.TabTransfers()
 	}
-	tunnelsLabel := locales.TabTunnels()
-	if s := a.connSession(); s != nil && s.listening() > 0 {
-		tunnelsLabel = locales.TabTunnelsActive(s.listening())
+	tunnelsLabel := func() string {
+		if s := a.connSession(); s != nil && s.listening() > 0 {
+			return locales.TabTunnelsActive(s.listening())
+		}
+		return locales.TabTunnels()
 	}
 	return []bottomTab{
-		tabFiles:     {locales.TabFiles(), a.filePanel},
+		tabFiles:     {locales.TabFiles, a.filePanel},
 		tabTransfers: {transfersLabel, a.transferPanel},
 		tabTunnels:   {tunnelsLabel, a.tunnelPanel},
-		tabProcesses: {locales.TabProcesses(), a.processPanel},
-		tabNetwork:   {locales.TabNetwork(), a.networkPanel},
-		tabCommands:  {locales.TabCommands(), a.quickPanel},
+		tabProcesses: {locales.TabProcesses, a.processPanel},
+		tabNetwork:   {locales.TabNetwork, a.networkPanel},
+		tabCommands:  {locales.TabCommands, a.quickPanel},
 	}
 }
 
@@ -472,9 +499,16 @@ func (a *App) bottomPanel(tab *int) {
 	tabs := a.bottomTabs()
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 		a.panelTabRow(tabs, tab, false)
-		if *tab >= 0 && *tab < len(tabs) {
-			tabs[*tab].page()
+		// The page is the session's: another session's is made anew.
+		type shown struct {
+			tab int
+			s   *Session
 		}
+		ui.DynamicOn(a.live(func() shown { return shown{*tab, a.connSession()} }), func(at shown) {
+			if at.tab >= 0 && at.tab < len(tabs) {
+				tabs[at.tab].page()
+			}
+		})
 	})
 }
 
@@ -560,7 +594,7 @@ func (a *App) closeRow(s *Session) {
 	}
 	a.transfers.cancelSession(s)
 	s.disconnect()
-	a.sessions = slices.Delete(a.sessions, i, i+1)
+	a.sessions = slices.Delete(slices.Clone(a.sessions), i, i+1)
 	if a.active >= len(a.sessions) || a.active > i {
 		a.active--
 	}

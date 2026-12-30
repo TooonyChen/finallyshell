@@ -1,8 +1,6 @@
 package app
 
 import (
-	"strconv"
-
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -96,27 +94,39 @@ func (a *App) allSessions() []*Session {
 	return out
 }
 
-// chosenSessions are the sessions chosen, in the list's order. Those
-// closed drop out of the set; with none left, the target is the current
-// session again.
+// chosenSessions are the sessions chosen, in the list's order.
 func (a *App) chosenSessions() []*Session {
 	st := &a.sendTo
 	var out []*Session
-	seen := map[int64]bool{}
 	for _, s := range a.targetSessions() {
 		if st.chosen[s.ID] {
-			out, seen[s.ID] = append(out, s), true
+			out = append(out, s)
 		}
 	}
+	return out
+}
+
+// dropClosedTargets takes the sessions that closed out of the sessions
+// chosen; with none left, the target is the current session again.
+func (a *App) dropClosedTargets() {
+	st := &a.sendTo
+	open := map[int64]bool{}
+	for _, s := range a.targetSessions() {
+		open[s.ID] = true
+	}
+	n := len(st.chosen)
 	for id := range st.chosen {
-		if !seen[id] {
+		if !open[id] {
 			delete(st.chosen, id)
 		}
 	}
-	if st.mode == targetChosen && len(out) == 0 && st.picking == "" {
+	mode := st.mode
+	if mode == targetChosen && len(st.chosen) == 0 && st.picking == "" {
 		a.setTarget(targetCurrent)
 	}
-	return out
+	if len(st.chosen) != n || st.mode != mode {
+		a.changed()
+	}
 }
 
 // sendTargets are the sessions a send from cur, the session the Commands
@@ -196,36 +206,35 @@ func (a *App) targetLabel() string {
 // of check boxes there.
 func (a *App) targetMenu(m *ui.Menu, anchor string) {
 	mode := a.sendTo.mode
-	m.Item(locales.SendToCurrent()).Radio(mode == targetCurrent).OnClick(func() {
-		a.setTarget(targetCurrent)
-	})
-	m.Item(locales.SendToAll()).Radio(mode == targetAll).OnClick(func() {
-		a.setTarget(targetAll)
-	})
-	// TODO(mygo 1.0): this handler changes a.sendTo.picking, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-	m.Item(locales.SendToChoose()).Radio(mode == targetChosen).OnClick(func() {
-		a.sendTo.picking = anchor
-	})
+	m.Item(locales.SendToCurrent()).Radio(mode == targetCurrent).OnClick(a.on(func() { a.setTarget(targetCurrent) }))
+	m.Item(locales.SendToAll()).Radio(mode == targetAll).OnClick(a.on(func() { a.setTarget(targetAll) }))
+	m.Item(locales.SendToChoose()).Radio(mode == targetChosen).OnClick(a.on(func() { a.sendTo.picking = anchor }))
 }
 
 // warnTarget colors a target control in the warning color while the
 // target is not the current session.
 func (a *App) warnTarget(e ui.Element) {
-	if a.sendTo.mode != targetCurrent {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		e.TextColor(style.Palette.Warning).Border(1, style.Palette.Warning).Background(style.Palette.Warning.Alpha(0.1))
-	}
+	e.Style(style.Dynamic(a.live(func() style.Attr {
+		if a.sendTo.mode == targetCurrent {
+			return style.Of()
+		}
+		return style.Of(style.TextColor(style.Palette.Warning), style.BorderWidth(1), style.BorderColor(style.Palette.Warning), style.Background(style.Palette.Warning.Alpha(0.1)))
+	})))
 }
 
 // quickTarget is a Send to drop-down of the Commands tab: its toolbar's,
 // anchor "quick", or its command editor's, "editor".
 func (a *App) quickTarget(anchor string) {
 	widgets.Muted(locales.SendTo()).Style(style.SingleLine(true), style.NoShrink(true))
-	b := ui.MenuButton(a.targetLabel(), func(m *ui.Menu) { a.targetMenu(m, anchor) }).Style(style.NoShrink(true))
-	a.warnTarget(b)
-	a.targetPicker(b, anchor)
+	// The button is given its label once: a box around it is what the
+	// popover holds on to as the label changes.
+	box := ui.Row().Style(style.NoShrink(true)).Children(func() {
+		ui.DynamicOn(a.live(a.targetLabel), func(label string) {
+			b := ui.MenuButton(label, func(m *ui.Menu) { a.targetMenu(m, anchor) }).Style(style.NoShrink(true))
+			a.warnTarget(b)
+		})
+	})
+	a.targetPicker(box, anchor)
 }
 
 // targetPicker is Choose sessions' popover below anchor, when it is the
@@ -234,110 +243,82 @@ func (a *App) quickTarget(anchor string) {
 // the target stays what it was.
 func (a *App) targetPicker(anchor ui.Element, id string) {
 	st := &a.sendTo
-	if st.picking != id {
-		return
-	}
-	open := true
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	ui.Popover(anchor, &open, func() {
-		ui.Column().Style(style.Width(280), style.Gap(4)).Children(func() {
-			widgets.Muted(locales.SendTo()).Style(style.FontSize(12), style.Padding(0, 4))
-			sessions := a.targetSessions()
-			if len(sessions) == 0 {
-				widgets.Muted(locales.SendToNoSessions()).Style(style.Padding(4))
-				return
-			}
-			ui.ScrollView().Style(style.MaxHeight(300), style.Gap(2)).Children(func() {
-				for _, s := range sessions {
-					a.pickerRow(s)
-				}
-			})
-		})
-	})
-	if !open {
+	open := a.bind(func() bool { return st.picking == id }, func(on bool) {
+		if on {
+			return
+		}
 		st.picking = ""
 		if st.mode == targetChosen && len(a.chosenSessions()) == 0 {
 			a.setTarget(targetCurrent)
 		}
-	}
+	})
+	ui.Popover(anchor, open, func(ui.Element) {
+		ui.Column().Style(style.Width(280), style.Gap(4)).Children(func() {
+			widgets.Muted(locales.SendTo()).Style(style.FontSize(12), style.Padding(0, 4))
+			sessions := a.live(a.targetSessions)
+			ui.Show(func() bool { return len(sessions()) == 0 }, func() {
+				widgets.Muted(locales.SendToNoSessions()).Style(style.Padding(4))
+			}, func() {
+				ui.ScrollView().Style(style.MaxHeight(300), style.Gap(2)).Children(func() {
+					ui.For(sessions, func(s *Session) int64 { return s.ID }, a.pickerRow)
+				})
+			})
+		})
+	})
 }
 
 // pickerRow is s's row of the popover; a click on it, as on its box,
 // checks it or unchecks it.
 func (a *App) pickerRow(s *Session) {
 	st := &a.sendTo
-	on := st.mode == targetChosen && st.chosen[s.ID]
-	was := on
-	row := ui.Row().Key("pick-"+strconv.FormatInt(s.ID, 10)).Style(style.Gap(8), style.Padding(4, 6), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(style.Palette.SurfaceHover)
-	}
-	row.Children(func() {
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		ui.Checkbox(&on, "").Label(locales.SendToTip(s.label())).Style(style.NoShrink(true))
-		sessionMark(s, false)
-		ui.Text(s.label()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+	on := a.bind(func() bool { return st.mode == targetChosen && st.chosen[s.ID] }, func(on bool) {
+		if st.mode != targetChosen || st.chosen == nil {
+			st.chosen = map[int64]bool{}
+		}
+		if on {
+			st.chosen[s.ID] = true
+		} else {
+			delete(st.chosen, s.ID)
+		}
+		st.mode, st.confirmed = targetChosen, false
 	})
-	// TODO(mygo 1.0): this handler changes on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-	row.OnClick(func() {
-		on = !on
+	ui.Row().Style(style.Gap(8), style.Padding(4, 6), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(style.Palette.SurfaceHover))).
+		OnClick(func() { on.Set(!on.Peek()) }).Children(func() {
+		ui.Checkbox(on, "").Label(a.live(func() string { return locales.SendToTip(s.label()) })).Style(style.NoShrink(true))
+		sessionMark(a, s, nil)
+		ui.Text(a.live(s.label)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
-	if on == was {
-		return
-	}
-	if st.mode != targetChosen {
-		st.chosen = map[int64]bool{}
-	}
-	if st.chosen == nil {
-		st.chosen = map[int64]bool{}
-	}
-	if on {
-		st.chosen[s.ID] = true
-	} else {
-		delete(st.chosen, s.ID)
-	}
-	st.mode, st.confirmed = targetChosen, false
 }
 
 // sendAskDialog is the question before the first send to a new target:
 // the sessions it goes to, Send and Cancel.
 func (a *App) sendAskDialog() {
-	q := a.sendTo.ask
-	if q == nil || q.in != a.drawing && a.isOpen(q.in) {
-		return
-	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	a.dialog(func() *sendAsk {
+		q := a.sendTo.ask
+		if q == nil || q.in != a.drawing && a.isOpen(q.in) {
+			return nil
+		}
+		return q
+	}, func(*sendAsk) { a.sendTo.ask = nil }, func(q *sendAsk, _ ui.Element) {
 		ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
 			ui.Text(locales.SendToConfirm(len(q.sessions))).Style(style.FontSize(16), style.FontWeight(style.Bold))
 			ui.ScrollView().Style(style.MaxHeight(240), style.Gap(4), style.Padding(8), style.Radius(6), style.Background(colors.note)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, s := range q.sessions {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-						sessionMark(s, false)
-						ui.Text(s.label()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
-						widgets.Muted(s.target()).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+						sessionMark(a, s, nil)
+						ui.Text(a.live(s.label)).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+						widgets.Muted(a.live(s.target)).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 					})
 				}
 			})
 			widgets.Muted(locales.SendToConfirmNote()).Style(style.FontSize(12))
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes a.sendTo.ask, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				ui.Button(locales.Cancel()).OnClick(func() {
-					a.sendTo.ask = nil
-				})
-				ui.PrimaryButton(locales.QuickSend()).AutoFocus().OnClick(func() {
+				ui.Button(locales.Cancel()).OnClick(a.on(func() { a.sendTo.ask = nil }))
+				ui.PrimaryButton(locales.QuickSend()).AutoFocus().OnClick(a.on(func() {
 					a.sendTo.ask = nil
 					q.send()
-				})
+				}))
 			})
 		})
 	})
-	if !open {
-		a.sendTo.ask = nil
-	}
 }
