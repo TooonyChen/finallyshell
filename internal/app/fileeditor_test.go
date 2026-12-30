@@ -944,7 +944,7 @@ func TestFileEditorKeepsLineEndings(t *testing.T) {
 	a.openRemoteFile(f.s, filepath.Join(f.dir, "progress.log"))
 	pl := f.tab(t, "progress.log")
 	w := f.window(t)
-	if pl.modified() || !w.HasText("CR") || pl.lineEndings().only() != "\r" || pl.code.Buffer.LineCount() != 5 {
+	if pl.modified() || !w.HasText("CR") || pl.lineEnding() != "\r" || pl.code.Buffer.LineCount() != 5 {
 		t.Fatalf("modified %v, lines %d; texts %q", pl.modified(), pl.code.Buffer.LineCount(), w.Texts())
 	}
 	saveShot(t, w, "editor-cr-endings.png")
@@ -992,12 +992,12 @@ func TestFileEditorKeepsLineEndings(t *testing.T) {
 	// Choosing an ending converts every line; choosing another does not
 	// take a mixed file back to as it was.
 	pick(w, locales.EditorMixedEndings(), "LF")
-	if !mi.modified() || mi.lineEndings().only() != "\n" {
-		t.Fatalf("LF: modified %v, ends %+v", mi.modified(), mi.lineEndings())
+	if !mi.modified() || mi.lineEnding() != "\n" {
+		t.Fatalf("LF: modified %v, ending %q", mi.modified(), mi.lineEnding())
 	}
 	pick(w, "LF", "CRLF")
-	if !mi.modified() || mi.lineEndings().only() != "\r\n" {
-		t.Errorf("CRLF: modified %v, ends %+v", mi.modified(), mi.lineEndings())
+	if !mi.modified() || mi.lineEnding() != "\r\n" {
+		t.Errorf("CRLF: modified %v, ending %q", mi.modified(), mi.lineEnding())
 	}
 	w.Key(ui.Cmd, ui.KeyS)
 	f.saved(t, mi)
@@ -1014,5 +1014,48 @@ func TestFileEditorKeepsLineEndings(t *testing.T) {
 	w.Frame()
 	if got := bufferText(mi.code.Buffer); got != mixed || mi.modified() || !w.HasText(locales.EditorMixedEndings()) {
 		t.Errorf("reloaded %q, modified %v", got, mi.modified())
+	}
+}
+
+func TestFileEditorLineEndingStatus(t *testing.T) {
+	for _, tc := range []struct{ text, ending string }{
+		{"", "\n"}, {"one line", "\n"}, {"a\nb\n", "\n"},
+		{"a\rb\r", "\r"}, {"a\r\nb\r\n", "\r\n"}, {"a\rb\nc\r\n", ""},
+	} {
+		buf := editor.NewBuffer(tc.text)
+		tab := editTab{code: &editor.State{Buffer: buf}}
+		check := func(want string) {
+			t.Helper()
+			if got := tab.lineEnding(); got != want {
+				t.Fatalf("opened %q, now %q: ending %q, want %q", tc.text, buf.String(), got, want)
+			}
+		}
+		check(tc.ending)
+		buf.Edit(editor.Edit{End: buf.Len(), Text: "x"})
+		check("\n")
+		buf.Undo()
+		check(tc.ending)
+		buf.Redo()
+		check("\n")
+	}
+}
+
+// BenchmarkFileEditorRefresh measures the first status refresh after an
+// edit. Invalidate the cache each time to leave the edit itself untimed.
+func BenchmarkFileEditorRefresh(b *testing.B) {
+	for _, tc := range []struct{ name, line string }{
+		{"LF", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"},
+		{"mixed", "abcdefghijklmno\nabcdefghijklmno\r\n"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			buf := editor.NewBuffer(strings.Repeat(tc.line, (4<<20)/len(tc.line)))
+			tab := editTab{code: &editor.State{Buffer: buf}}
+			buf.Edit(editor.Edit{Text: "x"})
+			b.ReportAllocs()
+			for b.Loop() {
+				tab.modKnown = false
+				tab.refresh()
+			}
+		})
 	}
 }

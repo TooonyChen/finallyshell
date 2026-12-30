@@ -408,7 +408,7 @@ func (a *App) editorStatusBar(t *editTab) {
 		})
 		// The ending all lines have (CR too, which the menu does not
 		// offer), or mixed; choosing one converts every line.
-		ending := t.lineEndings().only()
+		ending := t.lineEnding()
 		menu(endingName(ending), locales.EditorLineEndings(), func(m *ui.Menu) {
 			for _, e := range []string{"\n", "\r\n"} {
 				// TODO(mygo 1.0): this handler changes t.modKnown, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function

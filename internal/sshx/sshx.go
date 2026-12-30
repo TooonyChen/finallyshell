@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"finallyshell/internal/config"
@@ -105,9 +106,19 @@ func hostKeyCallback(opts Options) (ssh.HostKeyCallback, error) {
 		return nil, err
 	}
 	f.Close()
-	check, err := knownhosts.New(path)
-	if err != nil {
+	// A file that does not parse fails the dial before it starts.
+	if _, err := knownhosts.New(path); err != nil {
 		return nil, err
+	}
+	// The file is read again at each key exchange: the server sends its
+	// key again when it rekeys, and a key the user trusted since the
+	// dial, on this connection or another, is in the file by then.
+	check := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		check, err := knownhosts.New(path)
+		if err != nil {
+			return err
+		}
+		return check(hostname, remote, key)
 	}
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 		err := check(hostname, remote, key)
@@ -133,6 +144,11 @@ func hostKeyCallback(opts Options) (ssh.HostKeyCallback, error) {
 		}
 		knownHostsMu.Lock()
 		defer knownHostsMu.Unlock()
+		// Another connection's question about the same key may have been
+		// answered first.
+		if check(hostname, remote, key) == nil {
+			return nil
+		}
 		out, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 		if err != nil {
 			return err
@@ -219,6 +235,9 @@ func Dial(h *config.Host, opts Options) (*ssh.Client, error) {
 	// Timeout is the TCP connection's: logging in has none, as an agent
 	// may wait for the user to approve each signature.
 	cfg := &ssh.ClientConfig{User: h.User, Auth: auth, HostKeyCallback: hk, Timeout: 15 * time.Second}
+	if opts.KeepAlive.Interval > 0 {
+		opts.KeepAlive.received = new(atomic.Bool)
+	}
 	client, err := dialRoute(h, opts, cfg)
 	if agentLogin != nil {
 		err = agentLogin.refused(err)

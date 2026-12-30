@@ -453,7 +453,7 @@
   "optionKeepAliveBefore": "每隔",
   "optionKeepAliveAfter": "秒发送一次保活消息",
   "optionKeepAliveLabel": "保活间隔（秒）",
-  "optionKeepAliveNote": "防止空闲的连接被路由器、防火墙和代理断开。连续三次没有回应时，会话显示“连接已断开”。设为 0 关闭保活。修改后新建的连接生效。",
+  "optionKeepAliveNote": "防止空闲的连接被路由器、防火墙和代理断开。连续三次超时且没有收到数据时，会话显示“连接已断开”。设为 0 关闭保活。修改后新建的连接生效。",
   "mouseSelection": "选择",
   "optionCopyOnSelect": "选中即复制",
   "optionCopyOnSelectNote": "用鼠标选中的文字自动复制到剪贴板。",
