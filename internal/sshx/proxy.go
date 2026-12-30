@@ -106,11 +106,13 @@ func dialRoute(h *config.Host, opts Options, cfg *ssh.ClientConfig) (*ssh.Client
 	addr := net.JoinHostPort(h.Addr, strconv.Itoa(h.PortOr22()))
 	p := config.ProxyOf(h)
 	if p == nil {
-		return ssh.Dial("tcp", addr, cfg)
+		p = &config.ProxyConfig{}
 	}
 	var conn net.Conn
 	var err error
 	switch p.Kind {
+	case config.ProxyNone:
+		conn, err = net.DialTimeout("tcp", addr, cfg.Timeout)
 	case config.ProxySOCKS5:
 		conn, err = dialSOCKS5(p, opts.ProxyPassword, addr, cfg.Timeout)
 	case config.ProxyHTTP:
@@ -138,6 +140,9 @@ func dialRoute(h *config.Host, opts Options, cfg *ssh.ClientConfig) (*ssh.Client
 	}
 	if err != nil {
 		return nil, err
+	}
+	if opts.KeepAlive.received != nil {
+		conn = keepAliveConn{conn, opts.KeepAlive.received}
 	}
 	c, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg) // closes conn when it fails
 	if err != nil {
