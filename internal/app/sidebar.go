@@ -48,7 +48,7 @@ func (a *App) serverView(s *Session) {
 			ui.Text("IP "+ip).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if s != nil {
-				cp := ui.Text(locales.Copy()).Style(style.TextColor(theme.Accent), style.Cursor(style.CursorPointer))
+				cp := ui.Text(locales.Copy()).Style(style.TextColor(style.Palette.Accent), style.Cursor(style.CursorPointer))
 				cp.OnClick(func() {
 					c.WriteClipboard(ip)
 				})
@@ -151,7 +151,7 @@ func netRow(tx, rx float64, label, tip string, menu func(m *ui.Menu)) {
 
 func latencyRow(latency string) {
 	ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-		ui.Text(latency).Style(style.TextColor(theme.Accent))
+		ui.Text(latency).Style(style.TextColor(style.Palette.Accent))
 		ui.Spacer()
 		widgets.Muted(locales.Latency())
 	})
@@ -418,7 +418,7 @@ func rowName(name string, active bool) ui.Element {
 
 func rowSubColor(active bool) style.Color {
 	if active {
-		return theme.AccentText.Alpha(0.8)
+		return style.Palette.AccentText.Alpha(0.8)
 	}
-	return theme.TextMuted
+	return style.Palette.TextMuted
 }

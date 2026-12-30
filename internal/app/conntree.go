@@ -183,8 +183,8 @@ func leftPageSwitch(page *int, labels ...string) ui.Element {
 	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 	track := parts.Group.Label(locales.LeftPanelPages()).MinWidth(0).Shrink(1).
-		AlignItems(style.Stretch).Padding(theme.Space(0.5)).Gap(theme.Space(0.5)).
-		Radius(theme.Radius).Background(theme.Surface).Border(1, theme.Border)
+		AlignItems(style.Stretch).Padding(space(0.5)).Gap(space(0.5)).
+		Radius(theme.Radius).Background(style.Palette.Surface).Border(1, style.Palette.Border)
 	track.Children(func() {
 		for i, label := range labels {
 			// TODO(mygo 1.0): .Segment() takes no index in 1.0: the first call makes segment 0, the next segment 1, so call it in their order (it was i)
@@ -193,15 +193,15 @@ func leftPageSwitch(page *int, labels ...string) ui.Element {
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			s := parts.Segment().MinWidth(0).Shrink(1).Padding(theme.Space(1), theme.Space(2)).
-				Radius(max(theme.Radius-theme.Space(0.5), 0)).TextColor(theme.Text)
+			s := parts.Segment().MinWidth(0).Shrink(1).Padding(space(1), space(2)).
+				Radius(max(theme.Radius-space(0.5), 0)).TextColor(style.Palette.Text)
 			switch {
 			case i == *page && theme.Dark:
-				s.Background(theme.SurfacePressed).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, 0.12))
+				s.Background(style.Palette.SurfacePressed).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, 0.12))
 			case i == *page:
-				s.Background(theme.Background).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, 0.12))
+				s.Background(style.Palette.Background).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, 0.12))
 			case s.Hovered():
-				s.Background(theme.SurfaceHover)
+				s.Background(style.Palette.SurfaceHover)
 			}
 			s.Children(func() { ui.Text(label).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)) })
 		}
@@ -236,7 +236,7 @@ func (a *App) connectionPage() {
 		a.connTreeView(m, &later)
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if m.saveErr != nil {
-			ui.Text(m.saveErr()).Style(style.TextColor(theme.Danger), style.FontSize(12), style.Padding(0, 6))
+			ui.Text(m.saveErr()).Style(style.TextColor(style.Palette.Danger), style.FontSize(12), style.Padding(0, 6))
 		}
 	})
 	for _, fn := range later {
@@ -293,14 +293,14 @@ func (a *App) connTreeRow(m *managerState, it managerItem, r ui.OutlineRow, drop
 		}
 		into = f.ID
 	}
-	color, muted := theme.Text, theme.TextMuted
+	color, muted := style.Palette.Text, style.Palette.TextMuted
 	if m.isChosen(it) {
-		color, muted = theme.AccentText, theme.AccentText.Alpha(0.75)
+		color, muted = style.Palette.AccentText, style.Palette.AccentText.Alpha(0.75)
 	}
 	row := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(5), style.Align(style.Center), style.Padding(4, 8, 4, 4), style.Radius(4))
 	if it == m.over {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.Accent.Alpha(0.14))
+		row.Background(style.Palette.Accent.Alpha(0.14))
 	}
 	drop(row, it, into)
 	// A list choosing one row does not choose it on a right-click: the

@@ -324,9 +324,9 @@ func (a *App) managerView() {
 			ui.Spacer()
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if m.saveErr != nil {
-				ui.Text(m.saveErr()).Style(style.TextColor(theme.Danger), style.SingleLine(true), style.MinWidth(0))
+				ui.Text(m.saveErr()).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.MinWidth(0))
 			} else if m.notice != nil {
-				ui.Text(m.notice()).Style(style.TextColor(theme.TextMuted), style.SingleLine(true), style.MinWidth(0))
+				ui.Text(m.notice()).Style(style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.MinWidth(0))
 			}
 		})
 	})
@@ -353,7 +353,7 @@ func (a *App) managerToolbar() {
 			toolText := func(icon, label, short string) ui.Element {
 				b := ui.Button("").Label(label).Tooltip(label)
 				return b.Children(func() {
-					ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(theme.TextMuted))
+					ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(style.Palette.TextMuted))
 					if short != "" {
 						ui.Text(short).Style(style.SingleLine(true))
 					}
@@ -660,7 +660,7 @@ func (a *App) managerTable(later *[]func()) {
 	table := ui.OutlineTable(&m.tree, managerColumns(), t.roots(), t.children, func(it managerItem, col int) {
 		chosen := m.isChosen(it)
 		// The cell's padding included, for drops to land on the row.
-		padY, padX := theme.Space(1.5), theme.Space(2.5)
+		padY, padX := space(1.5), space(2.5)
 		cell := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.AlignSelf(style.Stretch), style.Margin(-padY, -padX, -padY, 0), style.Padding(padY, padX, padY, 0))
 		if col > 0 {
 			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
@@ -669,7 +669,7 @@ func (a *App) managerTable(later *[]func()) {
 		}
 		if it == m.over && it != (managerItem{}) {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cell.Background(theme.Accent.Alpha(0.14))
+			cell.Background(style.Palette.Accent.Alpha(0.14))
 		}
 		if !it.isHost() {
 			f := a.hosts.Folder(it.folder)
@@ -690,14 +690,14 @@ func (a *App) managerTable(later *[]func()) {
 			return
 		}
 		dropZone(cell, it, a.folderOf(h))
-		color := theme.Text
+		color := style.Palette.Text
 		if h.Deleted() {
-			color = theme.TextMuted
+			color = style.Palette.TextMuted
 			if chosen {
-				color = theme.AccentText.Alpha(0.75)
+				color = style.Palette.AccentText.Alpha(0.75)
 			}
 		} else if chosen {
-			color = theme.AccentText
+			color = style.Palette.AccentText
 		}
 		cell.Children(func() {
 			text := func(s string) {
@@ -727,7 +727,7 @@ func (a *App) managerTable(later *[]func()) {
 		if h.Deleted() {
 			cell.Tooltip(locales.DeletedAt(h.DeletedAt.Local().Format("2006-01-02 15:04")))
 		}
-	}).Style(style.Grow(1), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(4))
+	}).Style(style.Grow(1), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(4))
 	dropZone(table, managerItem{}, m.filter)
 	m.over = over
 	table.Children(func() {

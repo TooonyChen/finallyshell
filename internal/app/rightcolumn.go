@@ -54,7 +54,7 @@ func (a *App) hiddenPanelStrip() {
 	c := ui.Current()
 	t := c.Theme()
 	// TODO(mygo 1.0): .PaddingY(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Padding(t.Space(1), 2, t.Space(1), 2), s.Align(s.Center), s.Background(theme.Background), s.BorderColor(colors.line), s.BorderWidth(0, 0, 0, 1)).
+	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Padding(t.Space(1), 2, t.Space(1), 2), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(colors.line), s.BorderWidth(0, 0, 0, 1)).
 		ContextMenu(a.bottomPanelMenu).Children(func() {
 		a.bottomPanelButton()
 	})
@@ -63,7 +63,7 @@ func (a *App) hiddenPanelStrip() {
 // hiddenRightMainArea is the main area while the panel on the right is
 // hidden: the terminal, and the strip on its right.
 func (a *App) hiddenRightMainArea() {
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(theme.Background)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() { a.terminalArea() })
 		a.hiddenPanelStrip()
 	})

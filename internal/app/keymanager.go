@@ -113,7 +113,7 @@ func (a *App) keyManagerView() {
 						ui.Spacer()
 						ui.Text(keyBits(key)).Style(s.SingleLine(true))
 					}
-				}).Style(s.Grow(1), s.MinHeight(0), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(4))
+				}).Style(s.Grow(1), s.MinHeight(0), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4))
 				table.Children(func() {
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if len(keys) == 0 {
@@ -152,13 +152,13 @@ func (a *App) keyManagerView() {
 				}
 			})
 		})
-		ui.Row().Style(s.Gap(12), s.Padding(10, 16), s.Align(s.Center), s.BorderColor(theme.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Gap(12), s.Padding(10, 16), s.Align(s.Center), s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case k.err != nil:
-				ui.Text(k.err()).Style(s.TextColor(theme.Danger), s.Grow(1), s.MinWidth(0))
+				ui.Text(k.err()).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
 			case a.secretsUnavailable():
-				ui.Text(locales.KeysNoStore(storeName())).Style(s.TextColor(theme.Danger), s.FontSize(12), s.Grow(1), s.MinWidth(0))
+				ui.Text(locales.KeysNoStore(storeName())).Style(s.TextColor(s.Palette.Danger), s.FontSize(12), s.Grow(1), s.MinWidth(0))
 			default:
 				widgets.Muted(locales.KeysStoredNote(storeName())).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0))
 			}
@@ -177,7 +177,7 @@ func (a *App) keyDetail(key *config.SSHKey) {
 		if key == nil {
 			return
 		}
-		muted := theme.TextMuted
+		muted := s.Palette.TextMuted
 		ui.Text(shortFingerprint(key.Fingerprint)).Style(s.Font(monoFamily), s.FontSize(12), s.TextColor(muted), s.SingleLine(true)).
 			Tooltip(key.Fingerprint)
 		dot := func() { ui.Text("·").Style(s.TextColor(muted)) }

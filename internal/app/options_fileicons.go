@@ -48,7 +48,7 @@ func (a *App) fileIconsPage() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.loaded && st.key == chosen && st.fallback != nil {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-				ui.Icon(icons.Get("triangle-alert")).Style(s.FontSize(13), s.TextColor(theme.Warning))
+				ui.Icon(icons.Get("triangle-alert")).Style(s.FontSize(13), s.TextColor(s.Palette.Warning))
 				widgets.Muted(a.iconThemeFallbackText()).Style(s.FontSize(12))
 			})
 		}
@@ -109,7 +109,7 @@ func (a *App) fileIconsPage() {
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.installErr != nil {
-			ui.Text(installErrorText(st.installErr)).Style(s.FontSize(12), s.TextColor(theme.Danger))
+			ui.Text(installErrorText(st.installErr)).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
 		}
 		widgets.Muted(locales.FileIconsNote()).Style(s.FontSize(12))
 	})
@@ -134,7 +134,7 @@ func (a *App) iconThemeRow(chosen *string, key, label, detail string, remove fun
 // fileIconsPreview shows the icons of previewNames in the chosen theme,
 // as the file panel does.
 func (a *App) fileIconsPreview() {
-	ui.Row().Style(s.Wrap(true), s.GapX(14), s.GapY(6), s.Padding(10, 12), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(6), s.Background(theme.Background)).Children(func() {
+	ui.Row().Style(s.Wrap(true), s.GapX(14), s.GapY(6), s.Padding(10, 12), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6), s.Background(s.Palette.Background)).Children(func() {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, p := range previewNames {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {

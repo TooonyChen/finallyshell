@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -170,7 +171,7 @@ func TestConnectFromPage(t *testing.T) {
 	if tab.status != statusConnected {
 		t.Fatal(describeError(tab.err))
 	}
-	if c, ok := a.sessionDot(a.hosts.Host("web-2")); !ok || c != theme.Success {
+	if c, ok := a.sessionDot(a.hosts.Host("web-2")); !ok || c != style.Palette.Success {
 		t.Errorf("dot %v %v", c, ok)
 	}
 	if _, ok := a.sessionDot(a.hosts.Host("web-1")); ok {

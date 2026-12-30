@@ -168,7 +168,7 @@ func sessionMark(s *Session, active bool) {
 	}
 	color := s.statusColor(theme)
 	if active {
-		color = theme.AccentText
+		color = style.Palette.AccentText
 	}
 	ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -188,7 +188,7 @@ func localUnavailable() {
 // muted line, no stats, no polling.
 func localMonitor() {
 	ui.Row().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6), style.Align(style.Center)).Children(func() {
-		ui.Icon(icons.Get("laptop")).Style(style.FontSize(14), style.TextColor(theme.TextMuted))
+		ui.Icon(icons.Get("laptop")).Style(style.FontSize(14), style.TextColor(style.Palette.TextMuted))
 		widgets.Muted(locales.LocalTerminal()).Style(style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 	})
 }

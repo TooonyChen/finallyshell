@@ -148,7 +148,7 @@ func (a *App) lookPreviewTheme(palette bool, th *terminal.Theme) {
 		{{Text: "tester@web-1", Color: pal[10], Weight: bold}, {Text: ":", Color: fg}, {Text: "~/deploy", Color: pal[12], Weight: bold}, {Text: "$ ", Color: fg}, {Text: "█", Color: orDefault(th.Cursor, fg)}},
 	}
 	ui.Text(locales.LookPreview()).Style(style.FontWeight(style.Bold), style.Padding(6, 0, 0, 0))
-	a.terminalBackdropColor(6, th.Background).Style(style.BorderWidth(1), style.BorderColor(theme.Border), style.Padding(8, 10)).Children(func() {
+	a.terminalBackdropColor(6, th.Background).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Padding(8, 10)).Children(func() {
 		ui.Column().Style(style.Gap(10)).Children(func() {
 			ui.Column().Children(func() {
 				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

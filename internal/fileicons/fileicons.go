@@ -22,9 +22,9 @@ package fileicons
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	// Icon is a file icon: an image, or a character of a font.
 )
 
+// Icon is a file icon: an image, or a character of a font.
 type Icon struct {
 	// ID is the theme's name for the icon, from its iconDefinitions.
 	ID string

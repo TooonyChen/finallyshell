@@ -321,7 +321,7 @@ func (a *App) fileDialogView(d *fileDialog) {
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil {
-			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
+			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

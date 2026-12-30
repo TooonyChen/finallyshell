@@ -29,7 +29,7 @@ func (a *App) backgroundPage() {
 		ui.Field(locales.BackgroundImage(), func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 				// TODO(mygo 1.0): .Background(a.termColors().Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Width(96), style.Height(60), style.NoShrink(true), style.Radius(4), style.BorderWidth(1), style.BorderColor(theme.Border), style.Background(a.termColors().Background), style.Overflow(style.Clip), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Box().Style(style.Width(96), style.Height(60), style.NoShrink(true), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(a.termColors().Background), style.Overflow(style.Clip), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if img := a.backgroundImage(); img != nil {
 						ui.Image(img).Fit(ui.Cover).Style(style.Width(96), style.Height(60))
@@ -75,7 +75,7 @@ func (a *App) backgroundPage() {
 				pctText := ui.Textf("%.0f%%", a.backgroundOpacity()*100).Style(style.Width(40))
 				if a.settings.TermBackground == "" {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					pctText.TextColor(theme.TextMuted)
+					pctText.TextColor(style.Palette.TextMuted)
 				}
 			})
 		}).Description(locales.BackgroundOpacityHint())

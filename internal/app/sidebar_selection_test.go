@@ -31,7 +31,7 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					}
 					tt := ui.NewTester(func() {
 						useTheme()
-						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(theme.Background)).Children(func() {
+						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
 							ui.Column().Style(s.Width(320), s.NoShrink(true)).Children(func() { a.sessionPanel() })
 							ui.Column().Style(s.Grow(1), s.Padding(16)).Children(func() {
 								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
@@ -64,8 +64,8 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 							if !row.Selected {
 								t.Fatalf("focus transfer cleared the selection of %s", name)
 							}
-							if got := pixel(tt, int(row.Bounds.X+3), int(row.Bounds.Y+row.Bounds.H/2), 1); !sameColor(got, theme.Accent) {
-								t.Fatalf("selected row %s background %v, want accent %v", name, got, theme.Accent)
+							if got := pixel(tt, int(row.Bounds.X+3), int(row.Bounds.Y+row.Bounds.H/2), 1); !sameColor(got, s.Palette.Accent) {
+								t.Fatalf("selected row %s background %v, want accent %v", name, got, s.Palette.Accent)
 							}
 						}
 					}

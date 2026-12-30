@@ -63,23 +63,23 @@ func agentCheckView(ck *agentCheck) {
 		})
 	case !ck.done:
 	case ck.err != nil:
-		ui.Text(describeError(ck.err)).Style(s.TextColor(theme.Danger)).Selectable()
+		ui.Text(describeError(ck.err)).Style(s.TextColor(s.Palette.Danger)).Selectable()
 	case len(ck.keys) == 0:
-		ui.Text(locales.ErrAgentNoKeys(ck.addr)).Style(s.TextColor(theme.Danger)).Selectable()
+		ui.Text(locales.ErrAgentNoKeys(ck.addr)).Style(s.TextColor(s.Palette.Danger)).Selectable()
 	default:
-		ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(6), s.Background(theme.Surface), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
+		ui.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 			msg := locales.AgentConnectedAt(len(ck.keys), ck.addr)
 			if name := agentName(ck.addr); name != "" {
 				msg = locales.AgentConnectedNamed(len(ck.keys), name)
 			}
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-				ui.Text("✓").Style(s.TextColor(theme.Success))
-				ui.Text(msg).Style(s.TextColor(theme.Success), s.Grow(1), s.MinWidth(0))
+				ui.Text("✓").Style(s.TextColor(s.Palette.Success))
+				ui.Text(msg).Style(s.TextColor(s.Palette.Success), s.Grow(1), s.MinWidth(0))
 			})
 			for i, k := range ck.keys {
 				ui.Row().Key(i).Style(s.Gap(10), s.Align(s.Baseline)).Children(func() {
 					ui.Text(k.Type).Style(s.Font("monospace"), s.SingleLine(true), s.NoShrink(true))
-					ui.Text(shortFingerprint(k.Fingerprint)).Style(s.Font("monospace"), s.TextColor(theme.TextMuted), s.SingleLine(true), s.NoShrink(true)).
+					ui.Text(shortFingerprint(k.Fingerprint)).Style(s.Font("monospace"), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true)).
 						Tooltip(k.Fingerprint)
 					ui.Text(k.Comment).Style(s.Font("monospace"), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				})
@@ -190,8 +190,8 @@ func (a *App) agentOption() {
 
 // knownAgentsTable is the table of common agents' addresses.
 func knownAgentsTable() {
-	ui.Column().Style(s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
-		ui.Row().Style(s.Gap(10), s.Padding(5, 10), s.Background(theme.Surface)).Children(func() {
+	ui.Column().Style(s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Padding(5, 10), s.Background(s.Palette.Surface)).Children(func() {
 			widgets.Muted(locales.AgentTableApp()).Style(s.FontSize(12), s.Width(96), s.NoShrink(true))
 			widgets.Muted(locales.AgentTableAddress()).Style(s.FontSize(12), s.Grow(1))
 		})

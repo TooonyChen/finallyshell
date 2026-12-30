@@ -160,12 +160,12 @@ func (a *App) syncPage() {
 // syncStatus says what sync is doing, did last, or lacks.
 func (a *App) syncStatus(ready bool) {
 	st := &a.sync
-	text, color := "", theme.TextMuted
+	text, color := "", style.Palette.TextMuted
 	switch {
 	case st.running:
 		text = locales.SyncRunning()
 	case st.err != nil:
-		text, color = syncErrorText(st.err), theme.Danger
+		text, color = syncErrorText(st.err), style.Palette.Danger
 	case !ready && st.loaded:
 		text = locales.SyncIncomplete()
 	case st.done != nil || !st.state.At.IsZero():

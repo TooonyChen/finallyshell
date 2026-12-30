@@ -235,7 +235,7 @@ func (a *App) centerAndRight(m *mainLayout) {
 		return
 	}
 	right := func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 			a.columnBlocks(m.rightTop, m.rightBottom, m.hasRT, m.hasRB, &a.rightMonitorPct, m.rightPct, defaultRightMonitorPct, m.rightLimits, true)
 		})
 	}

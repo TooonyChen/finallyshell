@@ -215,7 +215,7 @@ func (a *App) warnTarget(e ui.Element) {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		e.TextColor(theme.Warning).Border(1, theme.Warning).Background(theme.Warning.Alpha(0.1))
+		e.TextColor(style.Palette.Warning).Border(1, style.Palette.Warning).Background(style.Palette.Warning.Alpha(0.1))
 	}
 }
 
@@ -272,7 +272,7 @@ func (a *App) pickerRow(s *Session) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.SurfaceHover)
+		row.Background(style.Palette.SurfaceHover)
 	}
 	row.Children(func() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it

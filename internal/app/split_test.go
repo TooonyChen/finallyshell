@@ -180,7 +180,7 @@ func TestSplitDividersMoveWithArrows(t *testing.T) {
 		if d.vertical {
 			back, forth = ui.KeyUp, ui.KeyDown
 		}
-		step := theme.Space(2.5)
+		step := space(2.5)
 		tt.Key(0, forth)
 		if got := d.dips(); !near(got, before+step) {
 			t.Errorf("%s: %v moved it from %.1f to %.1f, want %.1f", d.name, forth, before, got, before+step)

@@ -9,8 +9,7 @@ import (
 // The app has a light and a dark look, and shows the one of the system's
 // appearance, or the one the user chose in Options › General, which
 // forces the app's appearance (options_appearance.go). Each window picks
-// its look at the start of each frame (useTheme), from the appearance
-// MyGo gives the frame.
+// its look as it opens (useTheme), and follows the appearance MyGo gives it.
 
 // newTheme is MyGo's theme t made compact, with fonts that cover Chinese.
 func newTheme(t *ui.Theme) *ui.Theme {
@@ -26,25 +25,32 @@ var (
 	darkTheme  = newTheme(ui.DarkTheme())
 )
 
-// theme and colors are the theme and the palette of the window being
-// built. useTheme sets them at the start of each window's frame; every
-// window builds on the UI thread, one at a time, and all show the same
-// appearance.
-var (
-	theme  = lightTheme
-	colors = &lightColors
-)
+// theme is the theme of the appearance the windows show: every window
+// follows the same one. It is for what is not a view, as the colors a
+// program in a terminal is told. Views take their colors from
+// style.Palette and colors, which follow the window's theme as they
+// paint, and ask isDark for the rest.
+var theme = lightTheme
 
-// useTheme gives the frame c builds the app's theme for its appearance,
-// and makes it, with its palette, theme and colors.
+// useTheme gives the window being made the app's themes, and has theme
+// follow its appearance.
 func useTheme() {
 	c := ui.Current()
-	theme, colors = lightTheme, &lightColors
-	if c.Theme().Dark {
-		theme, colors = darkTheme, &darkColors
-	}
-	c.SetTheme(theme)
+	c.SetThemes(lightTheme, darkTheme)
+	ui.Watch(isDark, func(dark, _ bool) {
+		theme = lightTheme
+		if dark {
+			theme = darkTheme
+		}
+	})
 }
+
+// isDark tells whether the window shows the dark theme, followed where a
+// binding asks.
+func isDark() bool { return ui.Current().Theme().Dark }
+
+// space is n units of the themes' spacing, the same in both.
+func space(n float32) float32 { return lightTheme.Space(n) }
 
 // palette is the app's colors besides its theme's, for one appearance.
 type palette struct {
@@ -79,6 +85,36 @@ type palette struct {
 	// activeLine is the line with the caret in the file editor, and
 	// lineNumber its line numbers.
 	activeLine, lineNumber s.Color
+}
+
+// colors are the app's colors in the window's appearance, each picked as
+// it paints.
+var colors = pairPalettes(&lightColors, &darkColors)
+
+func pairPalettes(l, d *palette) *palette {
+	return &palette{
+		sidebar:       s.LightDark(l.sidebar, d.sidebar),
+		line:          s.LightDark(l.line, d.line),
+		rowLine:       s.LightDark(l.rowLine, d.rowLine),
+		frame:         s.LightDark(l.frame, d.frame),
+		procTable:     s.LightDark(l.procTable, d.procTable),
+		diskTable:     s.LightDark(l.diskTable, d.diskTable),
+		procHead:      s.LightDark(l.procHead, d.procHead),
+		procHeadText:  s.LightDark(l.procHeadText, d.procHeadText),
+		cpu:           s.LightDark(l.cpu, d.cpu),
+		mem:           s.LightDark(l.mem, d.mem),
+		swap:          s.LightDark(l.swap, d.swap),
+		tx:            s.LightDark(l.tx, d.tx),
+		rx:            s.LightDark(l.rx, d.rx),
+		tableHead:     s.LightDark(l.tableHead, d.tableHead),
+		note:          s.LightDark(l.note, d.note),
+		dangerBanner:  s.LightDark(l.dangerBanner, d.dangerBanner),
+		warningBanner: s.LightDark(l.warningBanner, d.warningBanner),
+		problemText:   s.LightDark(l.problemText, d.problemText),
+		warningText:   s.LightDark(l.warningText, d.warningText),
+		activeLine:    s.LightDark(l.activeLine, d.activeLine),
+		lineNumber:    s.LightDark(l.lineNumber, d.lineNumber),
+	}
 }
 
 var lightColors = palette{
@@ -157,9 +193,9 @@ func newCodeTheme(t *ui.Theme, p *palette) *editor.Theme {
 	return th
 }
 
-// codeTheme is the file editor's colors in the window being built.
+// codeTheme is the file editor's colors in the window's appearance.
 func codeTheme() *editor.Theme {
-	if theme.Dark {
+	if isDark() {
 		return codeThemes[1]
 	}
 	return codeThemes[0]

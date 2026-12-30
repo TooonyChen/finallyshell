@@ -182,7 +182,7 @@ func (a *App) traceView(s *Session, t *netTab) {
 		switch {
 		case r.Done && r.Err != nil:
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
-				ui.Text(traceErrorText(r.Err)).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0))
+				ui.Text(traceErrorText(r.Err)).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0))
 				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if canTrace(s) && !errors.Is(r.Err, monitor.ErrNoTraceTool) && ui.Button(locales.Retry()).Clicked() {
 					a.runTrace(s, tr)
@@ -249,13 +249,13 @@ func (a *App) traceView(s *Session, t *netTab) {
 func nextTraceMissing(r monitor.TraceResult) {
 	c := ui.Current()
 	ui.Row().Key("nexttrace").Style(style.Padding(5, 8, 5, 10), style.Gap(8), style.Align(style.Center), style.Background(colors.note), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.TextMuted), style.NoShrink(true))
+		ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 		text := locales.NextTraceMissing()
 		if r.Tool != "" {
 			text = locales.NextTraceMissingFallback(r.Tool)
 		}
 		ui.Text(text).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(text)
-		ui.Text(monitor.NextTraceInstall).Style(style.Font("monospace"), style.FontSize(12), style.SingleLine(true), style.Padding(2, 6), style.Radius(4), style.Background(theme.Background), style.Shrink(1), style.MinWidth(0)).Selectable()
+		ui.Text(monitor.NextTraceInstall).Style(style.Font("monospace"), style.FontSize(12), style.SingleLine(true), style.Padding(2, 6), style.Radius(4), style.Background(style.Palette.Background), style.Shrink(1), style.MinWidth(0)).Selectable()
 
 		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
 			c.WriteClipboard(monitor.NextTraceInstall)
@@ -340,7 +340,7 @@ func (a *App) traceDialogs() {
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.bad {
-				ui.Text(locales.TraceInvalid()).Style(style.TextColor(theme.Danger))
+				ui.Text(locales.TraceInvalid()).Style(style.TextColor(style.Palette.Danger))
 			}
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function

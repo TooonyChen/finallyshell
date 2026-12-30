@@ -1,5 +1,6 @@
 // Package widgets holds small controls the app's views share. They keep
 // no state of their own and take their colors from the window's theme.
+// What changes in them is given as a function, which they follow.
 package widgets
 
 import (
@@ -12,83 +13,78 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// iconBox is the box of an IconButton, tinted while the pointer is on it.
+var iconBox = style.Of(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center),
+	style.Radius(5), style.NoShrink(true), style.Hover(style.Background(style.Palette.Text.Alpha(0.07))))
+
 // IconButton is a small square button showing an icon, named by label,
-// which is also its tooltip. Ask Clicked on what it returns.
-func IconButton(icon, label string) ui.Element {
-	return IconButtonBadge(icon, label, 0)
+// which is also its tooltip.
+func IconButton[V ui.StringValue](icon string, label V) ui.Element {
+	return IconButtonBadge(icon, label, nil)
 }
 
 // ToggleIconButton is an IconButton that stays pressed while on, as a
-// toggle button: tinted with the accent then. Ask Clicked on what it
-// returns, and flip the value.
-func ToggleIconButton(icon, label string, on bool) ui.Element {
-	b := ui.Box().Key(icon+"|"+label).Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Radius(5), style.NoShrink(true)).Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label)
-	color := style.Palette.TextMuted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Accent.Alpha(0.16))
-		color = style.Palette.Accent
-	case b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Text.Alpha(0.07))
-	}
-	b.Children(func() {
-		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(color))
+// toggle button: tinted with the accent then. Its handler flips the value.
+func ToggleIconButton[V ui.StringValue](icon string, label V, on func() bool) ui.Element {
+	return ui.Box().Key(icon).Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label).
+		Style(iconBox, style.Dynamic(func() style.Attr {
+			if on() {
+				tint := style.Background(style.Palette.Accent.Alpha(0.16))
+				return style.Of(tint, style.Hover(tint))
+			}
+			return style.Of()
+		})).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(func() style.Color {
+			if on() {
+				return style.Palette.Accent
+			}
+			return style.Palette.TextMuted
+		}))
 	})
-	return b
 }
 
-// IconButtonBadge is an IconButton with count in a small badge at its
-// top right corner, none for 0.
-func IconButtonBadge(icon, label string, count int) ui.Element {
-	b := ui.Box().Key(icon+"|"+label).Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Radius(5), style.NoShrink(true)).Role(ui.RoleButton).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Text.Alpha(0.07))
-	}
-	b.Children(func() {
+// IconButtonBadge is an IconButton with what count returns in a small
+// badge at its top right corner, none for 0 or a nil count.
+func IconButtonBadge[V ui.StringValue](icon string, label V, count func() int) ui.Element {
+	return ui.Box().Key(icon).Style(iconBox).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
 		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(style.Palette.TextMuted))
-		if count > 0 {
-			text := strconv.Itoa(count)
-			if count > 99 {
-				text = "99+"
-			}
-			ui.Text(text).Style(style.FontSize(9), style.FontWeight(style.Bold), style.TextColor(style.Palette.AccentText), style.Background(style.Palette.Accent), style.MinWidth(13), style.Height(13), style.Radius(6.5), style.Padding(0, 3, 0, 3), style.TextAlign(style.Center), style.Position(style.Absolute), style.Top(-3), style.Right(-4), style.ZIndex(1)).AccessHidden(true)
+		if count == nil {
+			return
 		}
+		ui.Show(func() bool { return count() > 0 }, func() {
+			ui.Text(func() string {
+				if n := count(); n <= 99 {
+					return strconv.Itoa(n)
+				}
+				return "99+"
+			}).Style(style.FontSize(9), style.FontWeight(style.Bold), style.TextColor(style.Palette.AccentText), style.Background(style.Palette.Accent), style.MinWidth(13), style.Height(13), style.Radius(6.5), style.Padding(0, 3, 0, 3), style.TextAlign(style.Center), style.Position(style.Absolute), style.Top(-3), style.Right(-4), style.ZIndex(1)).AccessHidden(true)
+		})
 	})
-	return b
 }
 
 // Muted is text in the theme's secondary color.
-func Muted(s string) ui.Element {
+func Muted[V ui.StringValue](s V) ui.Element {
 	return ui.Text(s).Style(style.TextColor(style.Palette.TextMuted))
 }
 
-// chartColors are the colors of the bars and charts around what they
-// show, for the window's theme: the track and the outline of a bar, and
-// the outline of a chart, which is filled with the theme's background.
-func chartColors(t *ui.Theme) (track, barBorder, chartBorder style.Color) {
-	if t.Dark {
-		return style.Hex("#2a2a2f"), style.Hex("#3f3f46"), style.Hex("#2e2e33")
-	}
-	return style.Hex("#e5e7eb"), style.Hex("#d1d5db"), style.Hex("#e5e7eb")
-}
+// The colors of the bars and charts around what they show: the track and
+// the outline of a bar, and the outline of a chart, which is filled with
+// the theme's background.
+var (
+	barTrack    = style.LightDark(style.Hex("#e5e7eb"), style.Hex("#2a2a2f"))
+	barBorder   = style.LightDark(style.Hex("#d1d5db"), style.Hex("#3f3f46"))
+	chartBorder = style.LightDark(style.Hex("#e5e7eb"), style.Hex("#2e2e33"))
+)
 
 // UsageBar is a labeled bar filled to frac, from 0 to 1, with text over
 // it, as FinalShell's CPU and memory bars.
-func UsageBar(label string, frac float64, text string, fill style.Color) {
-	c := ui.Current()
-	frac = math.Max(0, math.Min(1, frac))
-	track, border, _ := chartColors(c.Theme())
+func UsageBar(label string, frac func() float64, text func() string, fill style.Color) {
 	ui.Row().Style(style.Gap(6)).Children(func() {
 		ui.Text(label).Style(style.Width(34), style.NoShrink(true), style.SingleLine(true))
-		// TODO(mygo 1.0): .Background(track) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Grow(1), style.Height(18), style.Background(track), style.BorderWidth(1), style.BorderColor(border), style.Overflow(style.Clip)).Children(func() {
-			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(float32(frac*100))), style.Background(fill))
+		ui.Box().Style(style.Grow(1), style.Height(18), style.Background(barTrack), style.BorderWidth(1), style.BorderColor(barBorder), style.Overflow(style.Clip)).Children(func() {
+			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(func() style.Length {
+				return style.Percent(float32(math.Max(0, math.Min(1, frac())) * 100))
+			}), style.Background(fill))
 			ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.ZIndex(1)).Children(func() {
 				ui.Text(text).Style(style.FontSize(12), style.SingleLine(true))
 			})
@@ -96,30 +92,32 @@ func UsageBar(label string, frac float64, text string, fill style.Color) {
 	})
 }
 
-// Sparkline draws series as bars side by side, the newest on the right,
-// in a box room for n samples wide, labeled with the largest value.
-func Sparkline(n int, series [][]float64, colors []style.Color, format func(float64) string) {
-	c := ui.Current()
-	peak := 0.0
-	for _, s := range series {
-		for _, v := range s {
-			peak = math.Max(peak, v)
+// Sparkline draws what series returns as bars side by side, the newest on
+// the right, in a box with room for n samples, labeled with the largest
+// value.
+func Sparkline(n int, series func() [][]float64, colors []style.Color, format func(float64) string) {
+	peakOf := func(series [][]float64) float64 {
+		peak := 0.0
+		for _, s := range series {
+			for _, v := range s {
+				peak = math.Max(peak, v)
+			}
 		}
+		return peak
 	}
-	t := c.Theme()
-	_, _, border := chartColors(t)
-	// TODO(mygo 1.0): .Border(border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Box().Style(style.Height(46), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(border)).Draw(func(p *ui.Painter, r ui.Rect) {
+	var shown [][]float64
+	chart := ui.Box().Style(style.Height(46), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(chartBorder)).Draw(func(p *ui.Painter, r ui.Rect) {
+		peak := peakOf(shown)
 		if peak <= 0 {
 			return
 		}
 		step := (r.W - 2) / float32(n)
-		for si, s := range series {
+		for si, s := range shown {
 			for i, v := range s {
 				x := r.X + 1 + float32(n-len(s)+i)*step
 				h := float32(v/peak) * (r.H - 4)
 				w := max(step*0.6, 1)
-				if len(series) > 1 {
+				if len(shown) > 1 {
 					w = max(step*0.4, 1)
 					x += float32(si) * step * 0.45
 				}
@@ -127,9 +125,11 @@ func Sparkline(n int, series [][]float64, colors []style.Color, format func(floa
 			}
 		}
 	}).Children(func() {
-		// TODO(mygo 1.0): .Background(style.Palette.Background.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(format(peak)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Top(1), style.Left(1), style.Padding(0, 3), style.Radius(3), style.Background(style.Palette.
-			Background.Alpha(0.85)), style.ZIndex(1))
+		ui.Text(func() string { return format(peakOf(series())) }).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Top(1), style.Left(1), style.Padding(0, 3), style.Radius(3), style.Background(style.Palette.Background.Alpha(0.85)), style.ZIndex(1))
+	})
+	ui.Effect(func() {
+		shown = series()
+		chart.Repaint()
 	})
 }
 
@@ -142,7 +142,7 @@ func Field(label string, fn func()) {
 }
 
 // StatusDot is a small colored circle.
-func StatusDot(color style.Color) ui.Element {
+func StatusDot[V style.ColorValue](color V) ui.Element {
 	return ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(color), style.NoShrink(true))
 }
 
@@ -151,11 +151,7 @@ func StatusDot(color style.Color) ui.Element {
 // its last folder.
 func MiddleEllipsis(s string, width, size float32) string {
 	c := ui.Current()
-	fits := func(t string) bool {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, _ := c.MeasureText(0, ui.Span{Text: t, Style: style.FontSize(size)})
-		return w <= width
-	}
+	fits := func(t string) bool { return c.ShapeText(t, style.FontSize(size), 0).Width <= width }
 	if fits(s) {
 		return s
 	}
@@ -180,14 +176,16 @@ func MiddleEllipsis(s string, width, size float32) string {
 // leaves, shortened by its middle (MiddleEllipsis) to the width the box
 // had in the last frame. Style the box with what it returns; padding
 // goes on the text, as pad DIPs on each side.
-func MiddleText(s string, size, pad float32) ui.Element {
+func MiddleText(s func() string, size, pad float32) ui.Element {
 	box := ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip))
-	text := s
-	if w := box.Bounds().W - 2*pad - 1; w > 0 {
-		text = MiddleEllipsis(s, w, size)
-	}
-	box.Children(func() {
-		ui.Text(text).Style(style.FontSize(size), style.SingleLine(true), style.Padding(0, pad, 0, pad))
+	width := box.Size()
+	return box.Children(func() {
+		ui.Text(func() string {
+			text := s()
+			if w := width.Get().Width - 2*pad - 1; w > 0 {
+				return MiddleEllipsis(text, w, size)
+			}
+			return text
+		}).Style(style.FontSize(size), style.SingleLine(true), style.Padding(0, pad, 0, pad))
 	})
-	return box
 }

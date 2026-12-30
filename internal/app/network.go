@@ -312,7 +312,7 @@ func (a *App) netToolbar(s *Session) {
 			widgets.Muted(locales.ProcOnlyLinux())
 		case ns.err != nil:
 			msg := locales.NetListFailed(describeProcError(ns.err))
-			ui.Text(msg).Style(style.TextColor(theme.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
+			ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
 		case s.status == statusConnected && !ns.loaded:
 			ui.Spinner().Label(locales.ProcReading())
 			widgets.Muted(locales.ProcReading())
@@ -513,17 +513,17 @@ func (a *App) netTabs(s *Session) {
 						MinWidth(0).Shrink(1).Tooltip(t.label()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 					selected := i == ns.tab
 					if selected {
-						tab.Background(theme.Background)
+						tab.Background(style.Palette.Background)
 					}
 					hovered := tab.Hovered()
 					tab.Children(func() {
 						if selected {
-							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
+							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(style.Palette.Accent))
 						}
 						name := ui.Text(t.label()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5))
 						if !selected {
 							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							name.TextColor(theme.TextMuted)
+							name.TextColor(style.Palette.TextMuted)
 						}
 						if procTabClose(hovered || selected) {
 							closed = i

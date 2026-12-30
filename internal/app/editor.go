@@ -333,10 +333,10 @@ func (a *App) editorView() {
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		widgets.NavPages(&ed.nav, pages).Style(style.Grow(1), style.MinHeight(0))
-		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(theme.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ed.saveErr != nil {
-				ui.Text(ed.saveErr()).Style(style.TextColor(theme.Danger), style.Grow(1), style.MinWidth(0))
+				ui.Text(ed.saveErr()).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 			} else {
 				ui.Spacer()
 			}

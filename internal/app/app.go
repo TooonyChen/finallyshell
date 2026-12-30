@@ -470,7 +470,7 @@ func (a *App) bottomTabs() []bottomTab {
 // window, a panel window's own in it.
 func (a *App) bottomPanel(tab *int) {
 	tabs := a.bottomTabs()
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 		a.panelTabRow(tabs, tab, false)
 		if *tab >= 0 && *tab < len(tabs) {
 			tabs[*tab].page()

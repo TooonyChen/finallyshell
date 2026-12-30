@@ -54,7 +54,7 @@ func (a *App) filePermissionsView(d *fileDialog) {
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil {
-			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
+			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if !d.perms.loaded && ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).Clicked() {
 				a.loadFilePermissions(d)
@@ -81,9 +81,9 @@ func filePermissionGroups(d *fileDialog) {
 	actions := [...]string{locales.PermissionRead(), locales.PermissionWrite(), locales.PermissionExecute()}
 	for i, group := range groups {
 		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(3)).Padding(11, 10, 7).
+		ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(3)).Padding(11, 10, 7).
 			Role(ui.RoleGroup).Label(group).Children(func() {
-			ui.Text(group).Style(style.FontWeight(style.Bold), style.Padding(0, 4), style.Background(theme.Background), style.Attach(
+			ui.Text(group).Style(style.FontWeight(style.Bold), style.Padding(0, 4), style.Background(style.Palette.Background), style.Attach(
 				style.AnchorTopStart, style.AnchorStart), style.Left(8))
 			for j, action := range actions {
 				bit := fs.FileMode(0o400 >> (i*len(actions) + j))

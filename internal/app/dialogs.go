@@ -84,7 +84,7 @@ func (a *App) passwordView() {
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pwErr != nil {
-			ui.Text(describeError(a.pwErr)).Style(style.TextColor(theme.Danger))
+			ui.Text(describeError(a.pwErr)).Style(style.TextColor(style.Palette.Danger))
 		}
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.pwText in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
@@ -155,7 +155,7 @@ func (a *App) nameConflictView(q *replaceQuestion) {
 	}
 	ui.Column().Style(style.Width(460), style.Gap(12)).Children(func() {
 		ui.Text(locales.NameConflictTitle(len(q.items), q.dir)).Style(style.FontSize(16), style.FontWeight(style.Bold), style.MaxLines(3))
-		ui.ScrollView().Style(style.MaxHeight(196), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6)).Children(func() {
+		ui.ScrollView().Style(style.MaxHeight(196), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6)).Children(func() {
 			ui.Column().Style(style.Padding(4, 0, 4, 0)).Children(func() {
 				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, it := range q.items {

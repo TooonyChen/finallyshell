@@ -204,21 +204,21 @@ func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected bool) {
 		ui.Text(tunnelTarget(t)).Style(style.SingleLine(true))
 	case 3:
 		ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
-			color, text := theme.TextMuted, locales.TunnelStopped()
+			color, text := style.Palette.TextMuted, locales.TunnelStopped()
 			switch {
 			case run.starting:
-				color, text = theme.Warning, locales.TunnelStarting()
+				color, text = style.Palette.Warning, locales.TunnelStarting()
 			case run.fwd != nil:
-				color, text = theme.Success, locales.TunnelListening()
+				color, text = style.Palette.Success, locales.TunnelListening()
 			case run.err != nil:
-				color, text = theme.Danger, describeTunnelError(run.err)
+				color, text = style.Palette.Danger, describeTunnelError(run.err)
 			}
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				widgets.StatusDot(color)
 				st := ui.Text(text).Style(style.MaxLines(2), style.Shrink(1), style.MinWidth(0)).Tooltip(text)
 				if run.err != nil && !run.starting {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					st.TextColor(theme.Danger)
+					st.TextColor(style.Palette.Danger)
 				}
 			})
 			if run.fwd != nil {

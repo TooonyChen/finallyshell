@@ -416,7 +416,7 @@ func keyFileDir(path string) string {
 // keyInfoLine says what a key is: "ED25519 · 256 bits · protected by a
 // passphrase".
 func keyInfoLine(info sshx.KeyInfo) {
-	muted := theme.TextMuted
+	muted := style.Palette.TextMuted
 	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 		parts := []string{info.Type}
 		if info.Bits > 0 {
@@ -498,18 +498,18 @@ func (a *App) keyDialogView() {
 					}
 				}
 			})
-			// TODO(mygo 1.0): .Background(theme.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(theme.Accent.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Row().Style(style.Gap(8), style.Padding(10, 12), style.Radius(6), style.Background(theme.Accent.Alpha(0.08)), style.BorderWidth(1), style.BorderColor(theme.Accent.Alpha(0.25)), style.Align(style.Start)).Children(func() {
-				ui.Icon(icons.Get("info")).Style(style.FontSize(14), style.TextColor(theme.Accent))
-				ui.Text(locales.KeyImportNote(storeName())).Style(style.FontSize(12), style.TextColor(theme.Accent), style.Grow(1), style.MinWidth(0))
+			// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Border(style.Palette.Accent.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(style.Gap(8), style.Padding(10, 12), style.Radius(6), style.Background(style.Palette.Accent.Alpha(0.08)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.25)), style.Align(style.Start)).Children(func() {
+				ui.Icon(icons.Get("info")).Style(style.FontSize(14), style.TextColor(style.Palette.Accent))
+				ui.Text(locales.KeyImportNote(storeName())).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.Grow(1), style.MinWidth(0))
 			})
 		})
-		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(theme.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case d.saveErr != nil:
-				ui.Text(d.saveErr()).Style(style.TextColor(theme.Danger), style.Grow(1), style.MinWidth(0))
+				ui.Text(d.saveErr()).Style(style.TextColor(style.Palette.Danger), style.Grow(1), style.MinWidth(0))
 			case d.busy:
 				ui.Spinner()
 				ui.Spacer()

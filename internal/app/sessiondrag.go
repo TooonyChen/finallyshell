@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -69,8 +70,8 @@ func (a *App) placeRow(row ui.Element, i int) {
 			return
 		}
 		// As the line of MyGo's own lists: a dot at the start.
-		p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 4, H: 2}, theme.Accent, 1)
-		p.Fill(ui.Rect{X: r.X, Y: y - 4, W: 8, H: 8}, theme.Accent, 4)
+		p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 4, H: 2}, style.Palette.Accent, 1)
+		p.Fill(ui.Rect{X: r.X, Y: y - 4, W: 8, H: 8}, style.Palette.Accent, 4)
 	})
 }
 
@@ -91,11 +92,11 @@ func (a *App) dragRow(row ui.Element, s *Session, active bool) {
 		row.Style(ui.LiveOpacity(0.4))
 		if active {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(theme.Accent)
+			row.Background(style.Palette.Accent)
 		} else {
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(theme.Surface).Border(1, theme.Border)
+			row.Background(style.Palette.Surface).Border(1, style.Palette.Border)
 		}
 	}
 	// TODO(mygo 1.0): DragMissed() is gone: use .OnDragMissed(func(at ui.Point) { … })

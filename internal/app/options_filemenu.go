@@ -53,7 +53,7 @@ func (a *App) fileMenusPage() {
 		}
 		a.moveFileMenuItem(order, rows[from[0]].index, before)
 	}
-	ui.Column().Style(s.Height(320), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(s.Height(320), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
 		ui.List(list, len(rows), func(i int) {
 			row := rows[i]
 			line := ui.Row().Style(s.Padding(5, 9), s.Gap(8), s.Align(s.Center))
@@ -70,12 +70,12 @@ func (a *App) fileMenusPage() {
 				}
 			})
 			line.Children(func() {
-				ui.Icon(icons.Get("grip-vertical")).Style(s.FontSize(14), s.TextColor(theme.TextMuted))
+				ui.Icon(icons.Get("grip-vertical")).Style(s.FontSize(14), s.TextColor(s.Palette.TextMuted))
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if row.id == fileMenuSeparator {
 					line.Focusable().Label(locales.SftpMenuSeparator())
 					widgets.Muted(locales.SftpMenuSeparator())
-					ui.Box().Style(s.Height(1), s.Grow(1), s.Background(theme.Border))
+					ui.Box().Style(s.Height(1), s.Grow(1), s.Background(s.Palette.Border))
 					return
 				}
 				action := fileActions[row.id]

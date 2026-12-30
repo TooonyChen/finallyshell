@@ -92,7 +92,7 @@ func (a *App) moveTarget(e ui.Element, s *Session, to string) bool {
 func moveHighlight(e ui.Element) {
 	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	e.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
+	e.Border(2, style.Palette.Accent).Background(style.Palette.Accent.Alpha(0.06))
 }
 
 // folderCell builds the cell of a folder row of the file table: it fills
@@ -119,7 +119,7 @@ func (a *App) folderCell(s *Session, e remotefs.Entry, col int, content func()) 
 		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		cell.Background(theme.Accent.Alpha(0.12)).BorderWidth(2, 0, 2, 0).BorderColor(theme.Accent)
+		cell.Background(style.Palette.Accent.Alpha(0.12)).BorderWidth(2, 0, 2, 0).BorderColor(style.Palette.Accent)
 	}
 	cell.Children(content)
 }
@@ -291,7 +291,7 @@ func (a *App) moveReportDialog() {
 					for _, x := range r.failed {
 						ui.Column().Style(style.Gap(2)).Children(func() {
 							ui.Text(x.name).Style(style.FontWeight(style.Bold), style.MaxLines(2))
-							ui.Text(moveErrorText(x.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
+							ui.Text(moveErrorText(x.err)).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
 						})
 					}
 				})

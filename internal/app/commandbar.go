@@ -128,13 +128,13 @@ func historyKey(goos string) keyCombo {
 func (a *App) commandBar(s *Session) {
 	b := &s.bar
 	live := barLive(s)
-	row := ui.Row().Key("command-bar").Style(style.Padding(4, 8), style.Gap(6), style.Align(style.Center), style.Background(theme.Background), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0))
+	row := ui.Row().Key("command-bar").Style(style.Padding(4, 8), style.Gap(6), style.Align(style.Center), style.Background(style.Palette.Background), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0))
 	var input ui.Element
 	var button bool // History clicked
 	row.Children(func() {
 		// The icon says what the bar is for: it has no placeholder, but
 		// for which pane it sends to while the session has several.
-		ui.Icon(icons.Get("terminal")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
+		ui.Icon(icons.Get("terminal")).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep b.text in a *ui.Signal and pass it
 		input = ui.TextInput(&b.text).Style(style.Grow(1), style.MinWidth(0)).Label(locales.CmdBarLabel()).Disabled(!live)
 		placeholder := ""
@@ -629,15 +629,15 @@ func (a *App) barPopover(s *Session, row ui.Element) {
 		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
 		panel.AttachTo(row, style.AnchorTopLeft, style.AnchorBottomLeft).Margin(0, 0, 2, 0).Left(popupInset).
 			Width(panelW).Padding(4).Gap(2).
-			Background(theme.Background).Border(1, theme.Border).Radius(6).
+			Background(style.Palette.Background).Border(1, style.Palette.Border).Radius(6).
 			Shadow(0, 4, 16, 0, style.RGBA(0, 0, 0, 0.25)).Label(view.title)
 		a.popupHeader(s, view)
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case len(view.items) == 0 && view.err != "":
-			ui.Text(view.err).Style(style.TextColor(theme.Danger), style.Padding(6, 8))
+			ui.Text(view.err).Style(style.TextColor(style.Palette.Danger), style.Padding(6, 8))
 		case len(view.items) == 0 && !view.loading:
-			ui.Text(locales.CmdBarNoMatches()).Style(style.TextColor(theme.TextMuted), style.Padding(6, 8))
+			ui.Text(locales.CmdBarNoMatches()).Style(style.TextColor(style.Palette.TextMuted), style.Padding(6, 8))
 		case b.popup == popupHistory:
 			a.historyRows(s, view)
 		case len(view.items) > 0:
@@ -654,7 +654,7 @@ func (a *App) barPopover(s *Session, row ui.Element) {
 // lists, and the keys, or Clear list in the history.
 func (a *App) popupHeader(s *Session, view popupContent) {
 	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(2, 6)).Children(func() {
-		ui.Text(view.title).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		ui.Text(view.title).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if view.loading {
 			ui.Spinner().Style(style.FontSize(11))
 		}
@@ -663,10 +663,10 @@ func (a *App) popupHeader(s *Session, view popupContent) {
 		if s.bar.popup == popupHistory {
 			hint = locales.CmdBarHistoryHint()
 		}
-		ui.Text(hint).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.SingleLine(true), style.NoShrink(true))
+		ui.Text(hint).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.NoShrink(true))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.bar.popup == popupHistory && len(view.items) > 0 {
-			clear := ui.Text(locales.CmdBarClearList()).Style(style.FontSize(12), style.TextColor(theme.Accent), style.Cursor(style.CursorPointer), style.NoShrink(true))
+			clear := ui.Text(locales.CmdBarClearList()).Style(style.FontSize(12), style.TextColor(style.Palette.Accent), style.Cursor(style.CursorPointer), style.NoShrink(true))
 			clear.OnClick(func() {
 				a.clearHostHistory(s)
 			})
@@ -692,7 +692,7 @@ func (a *App) gridRows(s *Session, view popupContent) {
 	ui.List(&b.list, n, func(r int) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if r == rows {
-			ui.Text(locales.CmdBarMore(view.more)).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(4, 8))
+			ui.Text(locales.CmdBarMore(view.more)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(4, 8))
 			return
 		}
 		ui.Row().Children(func() {
@@ -709,9 +709,9 @@ func (a *App) gridCell(s *Session, view popupContent, i int) {
 	it := view.items[i]
 	on := i == b.sel
 	cell := ui.Row().Style(style.Width(popupCellWidth), style.Gap(6), style.Align(style.Center), style.Padding(3, 6), style.Radius(4))
-	text := theme.Text
+	text := style.Palette.Text
 	if it.hidden {
-		text = theme.TextMuted
+		text = style.Palette.TextMuted
 	}
 	if it.bad {
 		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
@@ -722,8 +722,8 @@ func (a *App) gridCell(s *Session, view popupContent, i int) {
 	}
 	if on {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		cell.Background(theme.Accent)
-		text = theme.AccentText
+		cell.Background(style.Palette.Accent)
+		text = style.Palette.AccentText
 	}
 	cell.Children(func() {
 		if b.popup == popupPaths {
@@ -758,10 +758,10 @@ func (a *App) historyRows(s *Session, view popupContent) {
 		row := ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer))
 		if on && b.field < 0 {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(theme.Accent)
+			row.Background(style.Palette.Accent)
 		} else if on {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(theme.Selection)
+			row.Background(style.Palette.Selection)
 		}
 		field := -1 // a field clicked
 		row.Children(func() {
@@ -770,7 +770,7 @@ func (a *App) historyRows(s *Session, view popupContent) {
 				t := ui.Text(it.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Padding(0, 3))
 				if on {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.AccentText)
+					t.TextColor(style.Palette.AccentText)
 				}
 				return
 			}
@@ -783,7 +783,7 @@ func (a *App) historyRows(s *Session, view popupContent) {
 					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					t.Background(theme.Accent).TextColor(theme.AccentText).Shrink(0)
+					t.Background(style.Palette.Accent).TextColor(style.Palette.AccentText).Shrink(0)
 				} else {
 					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Ellipsis is an attribute now: put s.Ellipsis(…) in the element's Style, given a signal or a function of the state

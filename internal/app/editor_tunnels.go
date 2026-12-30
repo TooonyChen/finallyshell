@@ -115,9 +115,9 @@ func (a *App) tunnelsPage(ed *connEditor) {
 	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 	table := ui.Table(&te.table, tunnelColumns(), len(list), func(row, col int) {
 		t := &list[row]
-		muted := theme.TextMuted
+		muted := style.Palette.TextMuted
 		if row == te.row {
-			muted = theme.AccentText.Alpha(0.8)
+			muted = style.Palette.AccentText.Alpha(0.8)
 		}
 		switch col {
 		case 0:
@@ -127,7 +127,7 @@ func (a *App) tunnelsPage(ed *connEditor) {
 				ui.Text(t.ListenAddr()).Style(style.SingleLine(true))
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if !config.IsLoopback(t.ListenHost) {
-					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.Warning)).Tooltip(publicWarning(t.Kind))
+					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(style.Palette.Warning)).Tooltip(publicWarning(t.Kind))
 				}
 			})
 		case 2:
@@ -145,7 +145,7 @@ func (a *App) tunnelsPage(ed *connEditor) {
 				te.list[row].Disabled = !on
 			}
 		}
-	}).Style(style.Height(220), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6))
+	}).Style(style.Height(220), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6))
 	table.Children(func() {
 		if len(list) == 0 {
 			widgets.Muted(locales.TunnelsEmpty()).Style(style.Padding(36, 12))
@@ -382,9 +382,9 @@ func (te *tunnelEditor) dialogView() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.listenHost in a *ui.Signal and pass it
 					input(ui.TextInput(&f.listenHost).Style(style.Width(200)))
 				}).Error(errs[fieldListenHost])
-				// TODO(mygo 1.0): .Background(theme.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Row().Style(style.Gap(8), style.Padding(8, 10), style.Radius(6), style.Background(theme.Warning.Alpha(0.12))).Children(func() {
-					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(15), style.TextColor(theme.Warning))
+				// TODO(mygo 1.0): .Background(style.Palette.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Gap(8), style.Padding(8, 10), style.Radius(6), style.Background(style.Palette.Warning.Alpha(0.12))).Children(func() {
+					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(15), style.TextColor(style.Palette.Warning))
 					ui.Text(publicWarning(f.kind)).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
 				})
 			}

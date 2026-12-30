@@ -27,7 +27,7 @@ func (a *App) fileEditorView() {
 	}
 	a.fileEditorKeys()
 	t := fe.current()
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 		a.editorTabStrip()
 		a.editorToolbar(t)
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -121,19 +121,19 @@ func (a *App) editorTabStrip() {
 					MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 				selected := i == fe.sel
 				if selected {
-					tab.Background(theme.Background).BorderWidth(2, 1, 0, 0).BorderColor(colors.line).
+					tab.Background(style.Palette.Background).BorderWidth(2, 1, 0, 0).BorderColor(colors.line).
 						Padding(5, 6, 6, 12)
 				}
 				hovered := tab.Hovered()
 				tab.Children(func() {
 					if selected {
-						ui.Box().Style(style.Position(style.Absolute), style.Top(-2), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
+						ui.Box().Style(style.Position(style.Absolute), style.Top(-2), style.Left(0), style.Right(0), style.Height(2), style.Background(style.Palette.Accent))
 					}
-					ui.Icon(icons.Get("file-text")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
+					ui.Icon(icons.Get("file-text")).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 					name := ui.Text(t.name()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					if !selected {
 						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						name.TextColor(theme.TextMuted)
+						name.TextColor(style.Palette.TextMuted)
 					}
 					a.tabCloseButton(t, hovered || selected)
 				})
@@ -151,16 +151,16 @@ func (a *App) tabCloseButton(t *editTab, show bool) {
 	over := b.Hovered()
 	if over {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(theme.Text.Alpha(0.08))
+		b.Background(style.Palette.Text.Alpha(0.08))
 	}
 	b.Children(func() {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case t.modified() && !over:
-			// TODO(mygo 1.0): .Background(theme.Text.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(theme.Text.Alpha(0.6)))
+			// TODO(mygo 1.0): .Background(style.Palette.Text.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(style.Palette.Text.Alpha(0.6)))
 		case show || over:
-			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 	})
 	b.OnClick(func() {
@@ -201,7 +201,7 @@ func (a *App) editorToolbar(t *editTab) {
 		wrap := widgets.IconButton("wrap-text", locales.EditorSoftWrap())
 		if a.fe.wrap {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			wrap.Background(theme.Accent.Alpha(0.14))
+			wrap.Background(style.Palette.Accent.Alpha(0.14))
 		}
 		// TODO(mygo 1.0): this handler changes a.fe.wrap, a.fe.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		wrap.OnClick(func() {
@@ -235,11 +235,11 @@ func (a *App) editorBanners(t *editTab) {
 		})
 	}
 	if a.sftpFor(t) == nil {
-		banner(colors.dangerBanner, theme.Danger, "unplug", locales.EditorDisconnected(t.host), nil)
+		banner(colors.dangerBanner, style.Palette.Danger, "unplug", locales.EditorDisconnected(t.host), nil)
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if t.notUTF8 && t.enc == encUTF8 {
-		banner(colors.warningBanner, theme.Warning, "triangle-alert", locales.EditorNotUTF8(), func() {
+		banner(colors.warningBanner, style.Palette.Warning, "triangle-alert", locales.EditorNotUTF8(), func() {
 			// TODO(mygo 1.0): this handler changes a.fe.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.EditorReopenAs(string(encGB18030))).OnClick(func() {
 				a.setEncoding(t, encGB18030)
@@ -270,7 +270,7 @@ func (a *App) editorNotice(t *editTab) {
 				widgets.Muted(locales.EditorProgress(formatSize(t.done), formatSize(t.total))).Style(style.FontSize(12))
 			}
 		case tabTooLarge:
-			ui.Icon(icons.Get("file-text")).Style(style.FontSize(40), style.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("file-text")).Style(style.FontSize(40), style.TextColor(style.Palette.TextMuted))
 			ui.Text(locales.EditorTooLarge(t.name(), formatSize(t.total))).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			widgets.Muted(locales.EditorTooLargeBody(formatSize(maxEditSize)))
 			ui.Row().Style(style.Gap(8)).Children(func() {
@@ -283,7 +283,7 @@ func (a *App) editorNotice(t *editTab) {
 				})
 			})
 		case tabBinary:
-			ui.Icon(icons.Get("file")).Style(style.FontSize(40), style.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("file")).Style(style.FontSize(40), style.TextColor(style.Palette.TextMuted))
 			ui.Text(locales.EditorBinary(t.name())).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			widgets.Muted(locales.EditorBinaryBody())
 			ui.Row().Style(style.Gap(8)).Children(func() {
@@ -293,7 +293,7 @@ func (a *App) editorNotice(t *editTab) {
 				a.openWithAppButton(t, true)
 			})
 		case tabFailed:
-			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(36), style.TextColor(theme.Danger))
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(36), style.TextColor(style.Palette.Danger))
 			ui.Text(locales.EditorCannotOpen(t.name(), fileErrText(t.err, t.host))).Style(style.FontSize(15), style.TextAlign(style.Center))
 			ui.Row().Style(style.Gap(8)).Children(func() {
 				ui.Button(locales.ScCloseTab()).OnClick(func() {
@@ -312,7 +312,7 @@ func (a *App) editorNotice(t *editTab) {
 				widgets.Muted(locales.EditorOpeningWithApp())
 			})
 		case t.openErr != nil:
-			ui.Text(locales.EditorOpenWithAppFailed(fileErrText(t.openErr, t.host))).Style(style.TextColor(theme.Danger))
+			ui.Text(locales.EditorOpenWithAppFailed(fileErrText(t.openErr, t.host))).Style(style.TextColor(style.Palette.Danger))
 		case t.openedWith != "":
 			widgets.Muted(locales.EditorOpenedWithApp(t.openedWith)).Style(style.FontSize(12)).Selectable()
 		}
@@ -359,21 +359,21 @@ func (a *App) editorStatusBar(t *editTab) {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case t.saving:
-				small(locales.EditorSaving()).TextColor(theme.TextMuted)
+				small(locales.EditorSaving()).TextColor(style.Palette.TextMuted)
 			case t.saveErr != nil:
-				ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(theme.Danger))
-				small(locales.EditorSaveFailed(fileErrText(t.saveErr, t.host))).TextColor(theme.Danger).Selectable()
+				ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(style.Palette.Danger))
+				small(locales.EditorSaveFailed(fileErrText(t.saveErr, t.host))).TextColor(style.Palette.Danger).Selectable()
 			case t.state == tabReady && a.sftpFor(t) == nil:
-				small(locales.EditorNotConnected()).TextColor(theme.Danger)
+				small(locales.EditorNotConnected()).TextColor(style.Palette.Danger)
 			case !t.savedAt.IsZero() && !t.modified():
-				small(locales.EditorSaved()).TextColor(theme.Success)
+				small(locales.EditorSaved()).TextColor(style.Palette.Success)
 			}
 		})
 		if t.state != tabReady {
 			return
 		}
 		item := func(s, label string) ui.Element {
-			return small(s).TextColor(theme.TextMuted).Padding(1, 6).Tooltip(label)
+			return small(s).TextColor(style.Palette.TextMuted).Padding(1, 6).Tooltip(label)
 		}
 		lang := locales.EditorPlainText()
 		if l := t.code.Buffer.Language(); l != nil {
@@ -389,7 +389,7 @@ func (a *App) editorStatusBar(t *editTab) {
 		menu := func(s, label string, build func(m *ui.Menu)) {
 			b := item(s, label).Role(ui.RoleButton).Radius(4)
 			if b.Hovered() {
-				b.Background(theme.Text.Alpha(0.07))
+				b.Background(style.Palette.Text.Alpha(0.07))
 			}
 			b.Menu(build)
 		}

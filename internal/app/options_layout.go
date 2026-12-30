@@ -104,8 +104,8 @@ func (a *App) layoutHintLine() {
 			return
 		}
 		text := layoutDropText(a.layout, st.drag, st.over)
-		ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Background(theme.Accent)).Children(func() {
-			ui.Text(text).Style(style.TextColor(theme.AccentText), style.FontSize(12.5), style.SingleLine(true))
+		ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Background(style.Palette.Accent)).Children(func() {
+			ui.Text(text).Style(style.TextColor(style.Palette.AccentText), style.FontSize(12.5), style.SingleLine(true))
 		}).Role(ui.RoleStatus).Label(text)
 	})
 }
@@ -188,12 +188,12 @@ func (a *App) layoutThumbnail() {
 	l := a.layout
 	g := a.thumbGeometryFor(l, st.dragging)
 	// TODO(mygo 1.0): .Width(g.w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.Width(g.w), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6), style.Overflow(style.Clip), style.Background(theme.Background)).
+	ui.Column().Style(style.Width(g.w), style.NoShrink(true), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6), style.Overflow(style.Clip), style.Background(style.Palette.Background)).
 		Role(ui.RoleGroup).Label(locales.OptionsLayout()).Children(func() {
-		ui.Row().Style(style.Height(thumbBarHeight), style.Gap(3), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.Background(colors.sidebar), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Style(style.Height(thumbBarHeight), style.Gap(3), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			for range 3 {
-				// TODO(mygo 1.0): .Background(theme.TextMuted.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Width(5), style.Height(5), style.Radius(2.5), style.Background(theme.TextMuted.Alpha(0.5)))
+				// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(5), style.Height(5), style.Radius(2.5), style.Background(style.Palette.TextMuted.Alpha(0.5)))
 			}
 		})
 		// TODO(mygo 1.0): .Height(g.h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -201,7 +201,7 @@ func (a *App) layoutThumbnail() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if g.left > 0 {
 				// TODO(mygo 1.0): .Width(g.left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Column().Key("left").Style(style.Width(g.left), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(theme.Border), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+				ui.Column().Key("left").Style(style.Width(g.left), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0)).Children(func() {
 					a.thumbColumn(l, slotLeftTop, slotLeftBottom, g.leftPct, g.h)
 				})
 			}
@@ -222,14 +222,14 @@ func (a *App) layoutThumbnail() {
 						// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 						// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-						e.Grow(1).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border)
+						e.Grow(1).BorderWidth(1, 0, 0, 0).BorderColor(style.Palette.Border)
 					})
 				}
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if g.right > 0 {
 				// TODO(mygo 1.0): .Width(g.right) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Column().Key("right").Style(style.Width(g.right), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 0, 1)).Children(func() {
+				ui.Column().Key("right").Style(style.Width(g.right), style.NoShrink(true), style.Background(colors.sidebar), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 0, 1)).Children(func() {
 					a.thumbColumn(l, slotRightTop, slotRightBottom, g.rightPct, g.h)
 				})
 			}
@@ -251,7 +251,7 @@ func (a *App) thumbColumn(l arrangement, top, bottom config.Slot, pct, h float32
 				// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-				e.Height(h*pct/100).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border)
+				e.Height(h*pct/100).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(style.Palette.Border)
 			} else {
 				// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 				e.Grow(1)
@@ -307,13 +307,13 @@ func (a *App) thumbCell(l arrangement, s config.Slot, size func(e ui.Element)) {
 		hovered := st.over == s
 		// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		over.Border(2, theme.Accent).BorderStyle(style.Dashed)
+		over.Border(2, style.Palette.Accent).BorderStyle(style.Dashed)
 		_, taken := l.at(s)
 		label := ""
 		switch {
 		case l[d] == s:
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			over.Background(theme.Background)
+			over.Background(style.Palette.Background)
 			label = locales.LayoutOriginalPlace()
 		case !taken:
 			label = slotName(s)
@@ -321,11 +321,11 @@ func (a *App) thumbCell(l arrangement, s config.Slot, size func(e ui.Element)) {
 		if hovered {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .BorderStyle is an attribute now: put s.BorderStyle(…) in the element's Style, given a signal or a function of the state
-			over.BorderStyle(style.Solid).Background(theme.Accent.Alpha(0.22))
+			over.BorderStyle(style.Solid).Background(style.Palette.Accent.Alpha(0.22))
 		}
 		over.Children(func() {
 			if label != "" {
-				ui.Text(label).Style(style.TextColor(theme.Accent), style.FontSize(12), style.SingleLine(true))
+				ui.Text(label).Style(style.TextColor(style.Palette.Accent), style.FontSize(12), style.SingleLine(true))
 			}
 		})
 	})
@@ -364,7 +364,7 @@ func (a *App) thumbBlock(b block) {
 	st := &a.layoutUI
 	bg := colors.sidebar
 	if b == blockPanel {
-		bg = theme.Background
+		bg = style.Palette.Background
 	}
 	el := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Padding(5, thumbPadX), style.Gap(4), style.Background(bg), style.Overflow(style.Clip), style.Cursor(style.CursorGrab)).Drag(layoutDrag{b}).Role(ui.RoleGroup).Label(blockName(b)).Tooltip(blockName(b))
 	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
@@ -375,16 +375,16 @@ func (a *App) thumbBlock(b block) {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		el.Rotate(-2).Shadow(0, 4, 14, 0, style.RGB(0, 0, 0).Alpha(0.25)).Border(1, theme.Accent)
+		el.Rotate(-2).Shadow(0, 4, 14, 0, style.RGB(0, 0, 0).Alpha(0.25)).Border(1, style.Palette.Accent)
 	}
 	el.Children(func() {
 		ui.Row().Style(style.Gap(thumbGripGap), style.Align(style.Center)).Children(func() {
-			ui.Icon(icons.Get("grip-vertical")).Style(style.FontSize(thumbGripSize), style.Width(thumbGripSize), style.NoShrink(true), style.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("grip-vertical")).Style(style.FontSize(thumbGripSize), style.Width(thumbGripSize), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 			ui.Text(blockShortName(b)).Style(style.FontSize(thumbNameSize), style.SingleLine(true))
 		})
 		bar := func(w float32, color style.Color, h float32) {
-			// TODO(mygo 1.0): .Background(theme.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Row().Style(style.Width(style.Fill), style.Height(h), style.Radius(h/2), style.Background(theme.TextMuted.Alpha(0.15))).Children(func() {
+			// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(style.Width(style.Fill), style.Height(h), style.Radius(h/2), style.Background(style.Palette.TextMuted.Alpha(0.15))).Children(func() {
 				ui.Box().Style(style.Width(w), style.Height(h), style.Radius(h/2), style.Background(color))
 			})
 		}
@@ -397,24 +397,24 @@ func (a *App) thumbBlock(b block) {
 			// TODO(mygo 1.0): .Background(colors.cpu.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(style.Fill), style.Height(16), style.Radius(2), style.Background(colors.cpu.Alpha(0.35)))
 		case blockSessions:
-			ui.Box().Style(style.Width(style.Fill), style.Height(8), style.Radius(2), style.Background(theme.Accent))
+			ui.Box().Style(style.Width(style.Fill), style.Height(8), style.Radius(2), style.Background(style.Palette.Accent))
 			for range 3 {
-				// TODO(mygo 1.0): .Background(theme.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Width(style.Fill), style.Height(6), style.Radius(2), style.Background(theme.TextMuted.Alpha(0.15)))
+				// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(style.Fill), style.Height(6), style.Radius(2), style.Background(style.Palette.TextMuted.Alpha(0.15)))
 			}
 		case blockPanel:
 			ui.Row().Style(style.Gap(6), style.Overflow(style.Clip)).Children(func() {
 				for i, name := range panelTabNames {
-					t := ui.Text(name()).Style(style.FontSize(10), style.SingleLine(true), style.NoShrink(true), style.TextColor(theme.TextMuted))
+					t := ui.Text(name()).Style(style.FontSize(10), style.SingleLine(true), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 					if i == 0 {
 						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						t.TextColor(theme.Accent)
+						t.TextColor(style.Palette.Accent)
 					}
 				}
 			})
 			for range 2 {
-				// TODO(mygo 1.0): .Background(theme.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(2), style.Background(theme.TextMuted.Alpha(0.15)))
+				// TODO(mygo 1.0): .Background(style.Palette.TextMuted.Alpha(0.15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(2), style.Background(style.Palette.TextMuted.Alpha(0.15)))
 			}
 		}
 	})
@@ -508,13 +508,13 @@ func (a *App) layoutPresetRow() {
 			if on {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				b.Border(1, theme.Accent).Background(theme.Accent.Alpha(0.08))
+				b.Border(1, style.Palette.Accent).Background(style.Palette.Accent.Alpha(0.08))
 			}
 			b.Children(func() {
 				t := ui.Text(p.name()).Style(style.FontSize(layoutPresetSize), style.SingleLine(true))
 				if on {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.Accent)
+					t.TextColor(style.Palette.Accent)
 				}
 			})
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too

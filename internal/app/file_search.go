@@ -152,11 +152,11 @@ func (a *App) fileSearchField(s *Session) {
 	// Its padding and gaps are a little tighter than a text input's, for
 	// the room it has in a narrow panel.
 	// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Row().Key("file-search").Style(style.Align(style.Center), style.Gap(4), style.Padding(t.Space(1.5), 6), style.Radius(t.Radius), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border), style.Cursor(style.CursorText), style.Grow(fileSearchGrow), style.MaxWidth(fileSearchWidth), style.MinWidth(fileSearchMinWidth))
+	box := ui.Row().Key("file-search").Style(style.Align(style.Center), style.Gap(4), style.Padding(t.Space(1.5), 6), style.Radius(t.Radius), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Cursor(style.CursorText), style.Grow(fileSearchGrow), style.MaxWidth(fileSearchWidth), style.MinWidth(fileSearchMinWidth))
 	var in ui.Element
 	clear := false
 	box.Children(func() {
-		ui.Icon(icons.Get("search")).Style(style.FontSize(13), style.TextColor(theme.TextMuted), style.NoShrink(true))
+		ui.Icon(icons.Get("search")).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep fs.text in a *ui.Signal and pass it
 		in = ui.TextInputBase(&fs.text).
 			Placeholder(locales.SearchFiles()).Style(style.Grow(1), style.MinWidth(0)).
@@ -168,9 +168,9 @@ func (a *App) fileSearchField(s *Session) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if x.Hovered() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				x.Background(theme.Text.Alpha(0.07))
+				x.Background(style.Palette.Text.Alpha(0.07))
 			}
-			x.Children(func() { ui.Icon(icons.Get("x")).Style(style.FontSize(11), style.TextColor(theme.TextMuted)) })
+			x.Children(func() { ui.Icon(icons.Get("x")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)) })
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			clear = x.Clicked()
 		}
@@ -179,10 +179,10 @@ func (a *App) fileSearchField(s *Session) {
 	switch {
 	case in.Focused():
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		box.Border(1, theme.Accent)
+		box.Border(1, style.Palette.Accent)
 	case box.Hovered():
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		box.Border(1, theme.Border.Mix(theme.Text, 0.25))
+		box.Border(1, style.Palette.Border.Mix(style.Palette.Text, 0.25))
 	}
 	if fs.focus {
 		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()

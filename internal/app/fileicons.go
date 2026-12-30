@@ -128,8 +128,8 @@ func (a *App) entryIcon(e remotefs.Entry) {
 	ui.Box().Style(s.NoShrink(true)).Children(func() {
 		a.fileIcon(e.Name, e.IsDir(), false, false)
 		if e.Link {
-			ui.Box().Style(s.Position(s.Absolute), s.Left(-2), s.Bottom(-1), s.Width(10), s.Height(10), s.Align(s.Center), s.Justify(s.Center), s.Background(theme.Background), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(2)).Children(func() {
-				ui.Icon(icons.Get("arrow-up-right")).Style(s.FontSize(9), s.TextColor(theme.Text))
+			ui.Box().Style(s.Position(s.Absolute), s.Left(-2), s.Bottom(-1), s.Width(10), s.Height(10), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(2)).Children(func() {
+				ui.Icon(icons.Get("arrow-up-right")).Style(s.FontSize(9), s.TextColor(s.Palette.Text))
 			})
 		}
 	})
@@ -144,7 +144,7 @@ func drawFileIcon(ic *fileicons.Icon, dir bool) {
 		case ic == nil && dir:
 			ui.Icon(icons.Get("folder")).Style(s.FontSize(14), s.TextColor(folderColor))
 		case ic == nil:
-			ui.Icon(icons.Get("file")).Style(s.FontSize(14), s.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("file")).Style(s.FontSize(14), s.TextColor(s.Palette.TextMuted))
 		case ic.Image != nil:
 			ui.Image(ic.Image).Style(s.Width(16), s.Height(16))
 		default:

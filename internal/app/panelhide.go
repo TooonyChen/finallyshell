@@ -58,7 +58,7 @@ func (a *App) openBottomTab(tab int) {
 // collapsedMainArea is the main area while the bottom panel is collapsed:
 // the terminal over the panel's row of tabs.
 func (a *App) collapsedMainArea() {
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() { a.terminalArea() })
 		a.panelTabRow(a.bottomTabs(), &a.bottomTab, true)
 	})

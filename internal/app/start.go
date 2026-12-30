@@ -167,7 +167,7 @@ func (a *App) startPage(tab *Session) {
 	if tab != nil {
 		st, key = &tab.start, startKey{tab.ID}
 	}
-	ui.Column().Key(key).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+	ui.Column().Key(key).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 		if len(a.hosts.Live()) == 0 {
 			a.startEmpty(tab)
 			return
@@ -183,7 +183,7 @@ func (a *App) startPage(tab *Session) {
 // hosts of another client. A local terminal opens from it too, in tab.
 func (a *App) startEmpty(tab *Session) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12)).Children(func() {
-		ui.Icon(icons.Get("server")).Style(style.FontSize(40), style.TextColor(theme.TextMuted))
+		ui.Icon(icons.Get("server")).Style(style.FontSize(40), style.TextColor(style.Palette.TextMuted))
 		ui.Text(locales.NoHostsTitle()).Style(style.FontSize(16))
 		widgets.Muted(locales.NoHostsBody()).Style(style.TextAlign(style.Center), style.MaxWidth(480))
 		ui.Column().Style(style.Gap(8), style.Width(200)).Children(func() {
@@ -257,10 +257,10 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			connect = rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host
 		})
 	})
-	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6), style.Overflow(style.Clip)).Children(func() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6), style.Overflow(style.Clip)).Children(func() {
 		// The list pads its rows by 4 more.
-		ui.Row().Style(style.Gap(12), style.Padding(6, 16), style.Background(colors.tableHead), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			quickColumns(theme.TextMuted, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
+		ui.Row().Style(style.Gap(12), style.Padding(6, 16), style.Background(colors.tableHead), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			quickColumns(style.Palette.TextMuted, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
 		})
 		st.list.Selected = &st.row
 		st.list.Key = func(i int) any {
@@ -281,12 +281,12 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			h := rows[i].host
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h == nil {
-				ui.Text(rows[i].header.String()).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(theme.TextMuted), style.Padding(8, 12, 4, 12), style.Background(theme.Background))
+				ui.Text(rows[i].header.String()).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(style.Palette.TextMuted), style.Padding(8, 12, 4, 12), style.Background(style.Palette.Background))
 				return
 			}
-			color := theme.Text
+			color := style.Palette.Text
 			if i == st.row {
-				color = theme.AccentText
+				color = style.Palette.AccentText
 			}
 			row := ui.Row().Style(style.Gap(12), style.Padding(7, 12), style.Cursor(style.CursorPointer), style.Align(style.Center))
 			row.OnClick(func() {

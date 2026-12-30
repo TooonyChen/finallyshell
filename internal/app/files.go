@@ -326,7 +326,7 @@ func (a *App) filePanel() {
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.err != nil {
-			ui.Text(fileErrorText(f.err)).Style(style.TextColor(theme.Danger), style.Padding(4, 10))
+			ui.Text(fileErrorText(f.err)).Style(style.TextColor(style.Palette.Danger), style.Padding(4, 10))
 		}
 		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
@@ -346,7 +346,7 @@ func (a *App) dropZone(e ui.Element, s *Session, dir string) {
 	if e.FileDragOver() && dir != "" {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		e.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
+		e.Border(2, style.Palette.Accent).Background(style.Palette.Accent.Alpha(0.06))
 	}
 }
 
@@ -462,11 +462,11 @@ func (a *App) fileTable(s *Session) {
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if hint := f.moveHint; hint != "" {
-			ui.Text(locales.DropToMove(hint)).Style(style.Padding(6, 12), style.Radius(6), style.Background(theme.Accent), style.TextColor(theme.AccentText), style.Attach(
+			ui.Text(locales.DropToMove(hint)).Style(style.Padding(6, 12), style.Radius(6), style.Background(style.Palette.Accent), style.TextColor(style.Palette.AccentText), style.Attach(
 
 				style.AnchorBottom, style.AnchorBottom), style.Bottom(12))
 		} else if over {
-			ui.Text(locales.DropToUpload(f.cwd)).Style(style.Padding(6, 12), style.Radius(6), style.Background(theme.Accent), style.TextColor(theme.AccentText), style.Attach(
+			ui.Text(locales.DropToUpload(f.cwd)).Style(style.Padding(6, 12), style.Radius(6), style.Background(style.Palette.Accent), style.TextColor(style.Palette.AccentText), style.Attach(
 
 				style.AnchorBottom, style.AnchorBottom), style.Bottom(12))
 		}
@@ -485,14 +485,14 @@ func (a *App) fileCell(f *fileState, e remotefs.Entry, col int) {
 			name := ui.Text(e.Name).Style(style.SingleLine(true))
 			if e.Broken && !chosen {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				name.TextColor(theme.Danger)
+				name.TextColor(style.Palette.Danger)
 			}
 			if e.Target != "" {
 				// As ls -l shows it; cut before the name.
 				target := ui.Text("→ "+e.Target).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				if !chosen {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					target.TextColor(theme.TextMuted)
+					target.TextColor(style.Palette.TextMuted)
 				}
 			}
 		})

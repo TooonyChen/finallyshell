@@ -216,7 +216,7 @@ func (a *App) downloadsBody() {
 				a.transferRow(t)
 			}
 		})
-		ui.Row().Style(style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderColor(theme.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			if n := q.active(); n > 0 {
 				widgets.Muted(locales.TransfersUnderWay(n)).Style(style.FontSize(12))
 			}
@@ -232,7 +232,7 @@ func (a *App) downloadsBody() {
 // shortened in the middle to fit, to change and to open.
 func (a *App) downloadFolderLine() {
 	dir := a.downloadDir()
-	ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Icon(icons.Get("folder")).Style(style.FontSize(14), style.TextColor(folderColor), style.NoShrink(true))
 		widgets.MiddleText(dir, 12.5, 0).Tooltip(dir)
 		smallButton(locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).OnClick(func() {
@@ -255,7 +255,7 @@ func (a *App) transfersPage() {
 		ui.Text(locales.OptionsDownloads()).Style(style.FontWeight(style.Bold))
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.DownloadFolder()).Style(style.NoShrink(true))
-			widgets.MiddleText(a.downloadDir(), theme.FontSize, 8).Style(style.Padding(4, 0, 4, 0), style.Radius(4), style.BorderWidth(1), style.BorderColor(theme.Border), style.Background(colors.sidebar)).Tooltip(a.downloadDir())
+			widgets.MiddleText(a.downloadDir(), theme.FontSize, 8).Style(style.Padding(4, 0, 4, 0), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(colors.sidebar)).Tooltip(a.downloadDir())
 			ui.Button(locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).OnClick(func() {
 				a.chooseDownloadDir(WindowOptions)
 			})

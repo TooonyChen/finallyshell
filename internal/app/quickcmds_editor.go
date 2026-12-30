@@ -185,7 +185,7 @@ func (a *App) quickEditorView() {
 		ui.Row().Style(s.Gap(8), s.Padding(10, 20, 16, 20), s.Align(s.Center)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ed.saveErr != nil {
-				ui.Text(locales.ErrSaveFailed(ed.saveErr.Error())).Style(s.TextColor(theme.Danger), s.Grow(1), s.MinWidth(0))
+				ui.Text(locales.ErrSaveFailed(ed.saveErr.Error())).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
 			} else {
 				ui.Spacer()
 			}

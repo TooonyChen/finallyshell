@@ -495,9 +495,9 @@ func (a *App) geoBar() {
 	if state == geoNoBar {
 		return
 	}
-	// TODO(mygo 1.0): .Background(theme.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Key("geo-bar").Style(style.Padding(5, 8, 5, 10), style.Gap(8), style.Align(style.Center), style.Background(theme.Accent.Alpha(0.08)), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		ui.Icon(icons.Get("map-pin")).Style(style.FontSize(14), style.TextColor(theme.Accent), style.NoShrink(true))
+	// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("geo-bar").Style(style.Padding(5, 8, 5, 10), style.Gap(8), style.Align(style.Center), style.Background(style.Palette.Accent.Alpha(0.08)), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Icon(icons.Get("map-pin")).Style(style.FontSize(14), style.TextColor(style.Palette.Accent), style.NoShrink(true))
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch state {
 		case geoAskV4, geoAskV6:
@@ -532,7 +532,7 @@ func (a *App) geoBar() {
 		case geoFailedBar:
 			d := a.geo.dl
 			msg := locales.GeoDownloadFailed(geoErrorText(d.err))
-			ui.Text(msg).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(msg)
+			ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(msg)
 			ui.Spacer()
 			// TODO(mygo 1.0): this handler changes a.geo.dl, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.Retry()).OnClick(func() {

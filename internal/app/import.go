@@ -261,7 +261,7 @@ func (a *App) importView() {
 					ui.Spinner()
 					widgets.Muted(locales.ImportLooking())
 				case st.err != nil:
-					ui.Text(a.importError(st)).Style(style.TextColor(theme.Danger), style.TextAlign(style.Center), style.MaxWidth(520))
+					ui.Text(a.importError(st)).Style(style.TextColor(style.Palette.Danger), style.TextAlign(style.Center), style.MaxWidth(520))
 					if st.path == "" { // the chooser failed: the top row has no button
 						ui.PrimaryButton(st.chooseLabel()).OnClick(func() {
 							a.readImport(st, true)
@@ -330,7 +330,7 @@ func (a *App) importSourceRow(st *importState) {
 			if st.source.Folder {
 				ui.Icon(icons.Get("folder")).Style(style.FontSize(15), style.TextColor(folderColor))
 			} else {
-				ui.Icon(icons.Get("file-text")).Style(style.FontSize(15), style.TextColor(theme.TextMuted))
+				ui.Icon(icons.Get("file-text")).Style(style.FontSize(15), style.TextColor(style.Palette.TextMuted))
 			}
 			ui.Text(tildePath(path, a.home(), runtime.GOOS)).Style(style.SingleLine(true), style.MinWidth(0), style.Grow(1)).Tooltip(path)
 		})
@@ -394,12 +394,12 @@ func (a *App) importTable(st *importState, statuses []importStatus) {
 	table := ui.Table(&st.list, cols, len(st.rows), func(row, col int) {
 		r, s := &st.rows[row], statuses[row]
 		h := r.e.Host
-		color := theme.Text
+		color := style.Palette.Text
 		if s.skipped() {
-			color = theme.TextMuted
+			color = style.Palette.TextMuted
 		}
 		if row == st.row {
-			color = theme.AccentText
+			color = style.Palette.AccentText
 		}
 		text := func(v string) ui.Element {
 			return ui.Text(v).Style(style.SingleLine(true), style.TextColor(color), style.MinWidth(0))
@@ -456,7 +456,7 @@ func (a *App) importTable(st *importState, statuses []importStatus) {
 			}
 			text(strings.Join(notes, locales.ListSeparator())).Tooltip(strings.Join(notes, "\n"))
 		}
-	}).Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(4))
+	}).Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(4))
 	table.Children(func() {
 		if len(st.rows) == 0 {
 			widgets.Muted(locales.ImportNothing()).Style(style.Padding(12))
@@ -493,7 +493,7 @@ func (a *App) importProblems(st *importState) {
 	}
 	ui.Column().Style(style.Gap(4), style.NoShrink(true)).Children(func() {
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 			widgets.Muted(locales.ImportProblems(failed, skipped)).Style(style.SingleLine(true), style.MinWidth(0))
 		})
 		ui.ScrollView().Style(style.MaxHeight(78)).Children(func() {
@@ -515,7 +515,7 @@ func (a *App) importTemplateButton(st *importState) {
 	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case st.saveErr != nil:
-		ui.Text(locales.TemplateSaveFailed(st.saveErr.Error())).Style(style.TextColor(theme.Danger), style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(st.saveErr.Error())
+		ui.Text(locales.TemplateSaveFailed(st.saveErr.Error())).Style(style.TextColor(style.Palette.Danger), style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(st.saveErr.Error())
 	case st.saved != "":
 		widgets.Muted(locales.TemplateSaved(tildePath(st.saved, a.home(), runtime.GOOS))).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(st.saved)
 	}

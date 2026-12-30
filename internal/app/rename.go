@@ -118,7 +118,7 @@ func (a *App) renameField(active bool) {
 	pad := float32(2)
 	// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep r.text in a *ui.Signal and pass it
 	// TODO(mygo 1.0): .Margin(-pad*2 - 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	in := ui.TextInputBase(&r.text).Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2), style.Margin(-pad-1, -pad*2-1), style.Radius(4), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Accent), style.TextColor(theme.Text)).
+	in := ui.TextInputBase(&r.text).Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2), style.Margin(-pad-1, -pad*2-1), style.Radius(4), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Accent), style.TextColor(style.Palette.Text)).
 		Label(locales.Rename())
 	if active {
 		// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state

@@ -273,7 +273,7 @@ func (a *App) procToolbar(s *Session) {
 			widgets.Muted(locales.ProcOnlyLinux())
 		case ps.err != nil:
 			msg := locales.ProcListFailed(describeProcError(ps.err))
-			ui.Text(msg).Style(style.TextColor(theme.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
+			ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
 		case s.status == statusConnected && !ps.loaded:
 			ui.Spinner().Label(locales.ProcReading())
 			// One line, cut short in a narrow column.
@@ -518,17 +518,17 @@ func (a *App) procDetails(s *Session) {
 						MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 					selected := i == ps.tab
 					if selected {
-						tab.Background(theme.Background)
+						tab.Background(style.Palette.Background)
 					}
 					hovered := tab.Hovered()
 					tab.Children(func() {
 						if selected {
-							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
+							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(style.Palette.Accent))
 						}
 						name := ui.Text(t.title()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5))
 						if !selected {
 							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							name.TextColor(theme.TextMuted)
+							name.TextColor(style.Palette.TextMuted)
 						}
 						if procTabClose(hovered || selected) {
 							closed = i
@@ -558,12 +558,12 @@ func procTabClose(show bool) bool {
 	over := b.Hovered()
 	if over {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(theme.Text.Alpha(0.08))
+		b.Background(style.Palette.Text.Alpha(0.08))
 	}
 	b.Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if show || over {
-			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
+			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 	})
 	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
@@ -583,7 +583,7 @@ func (a *App) procTabView(s *Session, t *procTab) {
 			return
 		case t.err != nil && t.d.PID == 0:
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
-				ui.Text(procDetailsError(t)).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0))
+				ui.Text(procDetailsError(t)).Style(style.TextColor(style.Palette.Danger), style.Shrink(1), style.MinWidth(0))
 				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if connected && ui.Button(locales.Retry()).Clicked() {
 					a.readProcTab(s, t)
@@ -635,7 +635,7 @@ func (a *App) procTabTools(s *Session, t *procTab) {
 		} else if t.err != nil && t.d.PID != 0 {
 			// Read before: the details stay, with why they are not new.
 			msg := procDetailsError(t)
-			ui.Text(msg).Style(style.TextColor(theme.Danger), style.FontSize(12), style.SingleLine(true), style.MaxWidth(320)).Tooltip(msg)
+			ui.Text(msg).Style(style.TextColor(style.Palette.Danger), style.FontSize(12), style.SingleLine(true), style.MaxWidth(320)).Tooltip(msg)
 		}
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if widgets.IconButton("copy", locales.Copy()).Clicked() && t.d.PID != 0 {
@@ -890,7 +890,7 @@ func (a *App) signalDialogView(d *signalDialog) {
 		ui.Text(body)
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil && !d.gone {
-			ui.Text(signalErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
+			ui.Text(signalErrorText(d.err)).Style(style.TextColor(style.Palette.Danger), style.MaxLines(3))
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

@@ -133,7 +133,7 @@ func (a *App) optionsView() {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		widgets.NavPages(&a.optionsNav, pages).Style(s.Grow(1), s.MinHeight(0))
-		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(theme.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.PrimaryButton(locales.Done()).OnClick(func() {
 				a.closeWindow(WindowOptions)
 			})

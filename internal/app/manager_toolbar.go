@@ -32,13 +32,13 @@ func themeTextWidth(s string) float32 {
 // managerToolbarNeed is the room the toolbar's buttons take, with the
 // margin: four with an icon and text, two with an icon alone.
 func managerToolbarNeed() float32 {
-	pad, gap, icon := 2*theme.Space(2.5), theme.Space(1.5), float32(15)
+	pad, gap, icon := 2*space(2.5), space(1.5), float32(15)
 	var w float32
 	for _, s := range []string{locales.NewConnection(), locales.NewFolder(), locales.Import(), locales.KeyManagerShort()} {
 		w += pad + icon + gap + themeTextWidth(s)
 	}
 	w += 2 * (pad + icon)
-	w += 5 * theme.Space(1) // between the buttons
+	w += 5 * space(1) // between the buttons
 	return w * managerToolbarMargin
 }
 
@@ -50,7 +50,7 @@ func managerSideWidths(rowW float32) (filter, search float32) {
 	if rowW <= 0 {
 		return managerFilterMax, managerSearchMax
 	}
-	box := themeTextWidth(locales.ShowDeleted()) + theme.Space(2) + 18 // the box and its gap
+	box := themeTextWidth(locales.ShowDeleted()) + space(2) + 18 // the box and its gap
 	spare := rowW - 2*10 - 3*10 - managerToolbarNeed() - box           // padding and gaps of the row
 	search = min(max(spare-managerFilterMax, managerSearchMin), managerSearchMax)
 	filter = min(max(spare-search, managerFilterMin), managerFilterMax)

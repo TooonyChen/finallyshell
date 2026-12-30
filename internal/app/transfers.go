@@ -503,7 +503,7 @@ func (a *App) transferRow(t *transferJob) {
 		if t.copyID != 0 {
 			detail = locales.CopyToClipboard() + " · " + t.sess.label()
 		}
-		ui.Icon(ic).Style(style.FontSize(16), style.TextColor(theme.TextMuted))
+		ui.Icon(ic).Style(style.FontSize(16), style.TextColor(style.Palette.TextMuted))
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			ui.Row().Style(style.Gap(8)).Children(func() {
 				ui.Text(t.name()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
@@ -528,12 +528,12 @@ func (a *App) transferRow(t *transferJob) {
 					t.currentLine()
 				}
 			case transferDone:
-				ui.Text(locales.TransferDone()).Style(style.FontSize(11.5), style.TextColor(theme.Success))
+				ui.Text(locales.TransferDone()).Style(style.FontSize(11.5), style.TextColor(style.Palette.Success))
 				skippedLinesOf(t.skipped)
 			case transferCanceled:
 				widgets.Muted(locales.TransferCanceled()).Style(style.FontSize(11.5))
 			case transferFailed:
-				ui.Text(locales.TransferFailed(transferErrorText(t.err))).Style(style.FontSize(11.5), style.TextColor(theme.Danger), style.MaxLines(2))
+				ui.Text(locales.TransferFailed(transferErrorText(t.err))).Style(style.FontSize(11.5), style.TextColor(style.Palette.Danger), style.MaxLines(2))
 			}
 		})
 		switch {

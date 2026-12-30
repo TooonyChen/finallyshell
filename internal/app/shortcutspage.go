@@ -75,7 +75,7 @@ func (a *App) shortcutsPageView() {
 			t := ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(s.SingleLine(true))
 			if row != p.row {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				t.TextColor(theme.TextMuted)
+				t.TextColor(s.Palette.TextMuted)
 			}
 		}
 	}).Style(s.Height(328))
@@ -130,7 +130,7 @@ func (a *App) captureDialog() {
 				text = cp.key.label(goos, act.digits)
 			}
 			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			field := ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border), s.Background(theme.Surface)).
+			field := ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface)).
 				Focusable().AutoFocus().Label(locales.ShortcutCaptureTitle(act.title())).
 				HandleInput(func(ev ui.InputEvent) bool {
 					// Escape alone closes the dialog; the modifiers alone
@@ -147,13 +147,13 @@ func (a *App) captureDialog() {
 				})
 			if field.Focused() {
 				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				field.Border(2, theme.Accent)
+				field.Border(2, s.Palette.Accent)
 			}
 			field.Children(func() {
 				t := ui.Text(text).Style(s.FontSize(16))
 				if !cp.taken {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.TextMuted)
+					t.TextColor(s.Palette.TextMuted)
 				}
 			})
 			problem := keyOK

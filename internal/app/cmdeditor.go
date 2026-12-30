@@ -174,7 +174,7 @@ func (a *App) cmdEditorToggle() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		t.TextColor(theme.Accent).Border(1, theme.Accent).Background(theme.Selection)
+		t.TextColor(style.Palette.Accent).Border(1, style.Palette.Accent).Background(style.Palette.Selection)
 	}
 	t.Children(func() {
 		ui.Icon(icons.Get("square-terminal")).Style(style.FontSize(13))
@@ -224,7 +224,7 @@ func (a *App) cmdEditorPane(s *Session, live bool) {
 	code.Label = locales.CmdEditor()
 	code.Placeholder = locales.CmdEditorPlaceholder()
 	buf := code.Buffer
-	ui.Column().Key("command-editor").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+	ui.Column().Key("command-editor").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
 		ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(locales.CmdEditor()).Style(style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			ui.Spacer()

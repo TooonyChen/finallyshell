@@ -116,8 +116,8 @@ func skippedLinesOf(s remotefs.SkippedLinks) {
 			tip = append(slices.Clip(tip[:maxTooltipNames]), "…")
 		}
 		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Tooltip(strings.Join(tip, "\n")).Children(func() {
-			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(theme.Warning), style.NoShrink(true))
-			ui.Text(text).Style(style.FontSize(11.5), style.TextColor(theme.Warning), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(style.Palette.Warning), style.NoShrink(true))
+			ui.Text(text).Style(style.FontSize(11.5), style.TextColor(style.Palette.Warning), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 	line(locales.ArchiveLinksOutside(len(s.Outside)), s.Outside)

@@ -252,7 +252,7 @@ func (a *App) quickGroups(store *config.QuickCommands) {
 				a.groupNameField()
 				return
 			}
-			add := ui.Row().Key("new-group").Style(style.Gap(4), style.Padding(6, 8), style.Align(style.Center), style.Cursor(style.CursorPointer), style.TextColor(theme.Accent)).Children(func() {
+			add := ui.Row().Key("new-group").Style(style.Gap(4), style.Padding(6, 8), style.Align(style.Center), style.Cursor(style.CursorPointer), style.TextColor(style.Palette.Accent)).Children(func() {
 				ui.Icon(icons.Get("plus")).Style(style.FontSize(13))
 				ui.Text(locales.QuickNewGroup()).Style(style.SingleLine(true))
 			})
@@ -287,10 +287,10 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup, a
 	if on {
 		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.Selection).TextColor(theme.Accent)
+		row.Background(style.Palette.Selection).TextColor(style.Palette.Accent)
 	} else if row.Hovered() {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.SurfaceHover)
+		row.Background(style.Palette.SurfaceHover)
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if g != nil {
@@ -311,7 +311,7 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup, a
 				if after {
 					y += r.H
 				}
-				p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 8, H: 2}, theme.Accent, 1)
+				p.Fill(ui.Rect{X: r.X + 4, Y: y - 1, W: r.W - 8, H: 2}, style.Palette.Accent, 1)
 			})
 		}
 		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
@@ -324,7 +324,7 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup, a
 		}
 		if _, over := ui.DragOver[quickDrag](row); over {
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			row.Border(1, theme.Accent)
+			row.Border(1, style.Palette.Accent)
 		}
 		if d, ok := ui.Drop[quickDrag](row); ok {
 			if cmd := store.Command(d.id); cmd != nil && cmd.Group != g.ID {
@@ -349,7 +349,7 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup, a
 			// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
 			t.Bold()
 		}
-		ui.Text(strconv.Itoa(count)).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.NoShrink(true))
+		ui.Text(strconv.Itoa(count)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 	})
 	// TODO(mygo 1.0): this handler changes q.group, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
@@ -630,7 +630,7 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, li
 	// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Gap(gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	btn := ui.Button("").Key(cmd.ID).Label(title).Description(cmd.Text).AccessDisabled(!live).
-		Style(style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Padding(t.Space(1.5), padX), style.Gap(gap), style.BorderWidth(border), style.BorderColor(theme.Border)).Drag(quickDrag{cmd.ID})
+		Style(style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Padding(t.Space(1.5), padX), style.Gap(gap), style.BorderWidth(border), style.BorderColor(style.Palette.Border)).Drag(quickDrag{cmd.ID})
 	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	switch {
 	case btn.Dragging():
@@ -644,7 +644,7 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, li
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if _, over := ui.DragOver[quickDrag](btn); over {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		btn.Border(border, theme.Accent)
+		btn.Border(border, style.Palette.Accent)
 	}
 	const (
 		previewFontSize = 12
@@ -686,9 +686,9 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, li
 		ui.Text(title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(nameShrink))
 		switch {
 		case badge != "":
-			ui.Text(badge).Style(style.FontSize(badgeFontSize), style.TextColor(theme.TextMuted), style.Padding(0, badgePadX), style.BorderWidth(border), style.BorderColor(theme.Border), style.Radius(3), style.SingleLine(true), style.NoShrink(true))
+			ui.Text(badge).Style(style.FontSize(badgeFontSize), style.TextColor(style.Palette.TextMuted), style.Padding(0, badgePadX), style.BorderWidth(border), style.BorderColor(style.Palette.Border), style.Radius(3), style.SingleLine(true), style.NoShrink(true))
 		case preview != "":
-			ui.Text(preview).Style(style.Font("monospace"), style.FontSize(previewFontSize), style.TextColor(theme.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+			ui.Text(preview).Style(style.Font("monospace"), style.FontSize(previewFontSize), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		}
 	})
 	quickCommandTooltip(btn, tip)

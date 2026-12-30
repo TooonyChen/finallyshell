@@ -155,7 +155,7 @@ func (a *App) sysInfoBody() {
 				widgets.Muted(locales.ReadingServerInfo())
 			})
 		case p.err != nil:
-			ui.Text(locales.SysInfoFailed(describeSysInfoError(p.err))).Style(style.TextColor(theme.Danger))
+			ui.Text(locales.SysInfoFailed(describeSysInfoError(p.err))).Style(style.TextColor(style.Palette.Danger))
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if p.s != nil && p.s.status == statusConnected && ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).Clicked() {
 				a.openSysInfo(p.s)

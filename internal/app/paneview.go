@@ -379,7 +379,7 @@ func (a *App) paneBox(s *Session, p *pane) {
 	}
 	moves := over != nil && !s.panes.stays(over, p, side)
 	moving := false // p is dragged, which its grip tells below
-	accent, bg, fg := theme.Accent, a.termColors().Background, a.termColors().Foreground
+	accent, bg, fg := style.Palette.Accent, a.termColors().Background, a.termColors().Foreground
 	box.DrawOver(func(pt *ui.Painter, r ui.Rect) {
 		switch {
 		case moving:
@@ -460,10 +460,10 @@ func (a *App) paneGrip(s *Session, p *pane, show bool) bool {
 			g.Style(ui.LiveOpacity(0)).Cursor(style.CursorGrabbing).Children(func() { a.paneCard(s, p) })
 			return
 		}
-		bg := theme.Accent.Alpha(0.6)
+		bg := style.Palette.Accent.Alpha(0.6)
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if g.Hovered() {
-			bg = theme.Accent
+			bg = style.Palette.Accent
 		}
 		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
@@ -496,7 +496,7 @@ func (a *App) paneCard(s *Session, p *pane) {
 	}
 	n := slices.Index(s.panes.panes(), p) + 1
 	// TODO(mygo 1.0): .Background(colors.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.Width(paneCardW), style.Gap(4), style.Padding(8, 12), style.Radius(6), style.Background(colors.Background), style.BorderWidth(2), style.BorderColor(theme.Accent), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 18, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)})).Children(func() {
+	ui.Column().Style(style.Width(paneCardW), style.Gap(4), style.Padding(8, 12), style.Radius(6), style.Background(colors.Background), style.BorderWidth(2), style.BorderColor(style.Palette.Accent), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 18, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)})).Children(func() {
 		// TODO(mygo 1.0): .TextColor(colors.Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(paneNumber(n)+"  "+title).Style(style.FontSize(13), style.TextColor(colors.Foreground), style.SingleLine(true), style.Ellipsis("…"))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -737,9 +737,9 @@ func paneBadge(s *Session, active bool) {
 		return
 	}
 	n := s.panes.count()
-	fg, bg := theme.TextMuted, theme.Border.Alpha(0.6)
+	fg, bg := style.Palette.TextMuted, style.Palette.Border.Alpha(0.6)
 	if active {
-		fg, bg = theme.AccentText, theme.AccentText.Alpha(0.22)
+		fg, bg = style.Palette.AccentText, style.Palette.AccentText.Alpha(0.22)
 	}
 	label := locales.PaneCount(n)
 	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

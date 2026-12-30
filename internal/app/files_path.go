@@ -26,17 +26,17 @@ func (a *App) filePathBar(s *Session) {
 	}
 
 	editing := f.pathEditing
-	border := theme.Border
+	border := style.Palette.Border
 	if editing {
-		border = theme.Accent
+		border = style.Palette.Accent
 	}
-	bar := ui.Row().Key("file-path").Style(style.Grow(filePathGrow), style.MinWidth(0), style.Height(30), style.Align(style.Center), style.Padding(0, 3, 0, 3), style.Radius(5), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(border))
+	bar := ui.Row().Key("file-path").Style(style.Grow(filePathGrow), style.MinWidth(0), style.Height(30), style.Align(style.Center), style.Padding(0, 3, 0, 3), style.Radius(5), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(border))
 	bar.Children(func() {
 		var restoreFocus bool
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if editing {
 			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep f.pathEdit in a *ui.Signal and pass it
-			in := ui.TextInputBase(&f.pathEdit).Key("path-input").Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 5, 0, 5), style.TextColor(theme.Text)).Label(locales.EditRemotePath()).AutoFocus()
+			in := ui.TextInputBase(&f.pathEdit).Key("path-input").Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 5, 0, 5), style.TextColor(style.Palette.Text)).Label(locales.EditRemotePath()).AutoFocus()
 			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 			// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
@@ -132,7 +132,7 @@ func (a *App) fileBreadcrumbs(s *Session) {
 	}
 	row.Children(func() {
 		separator := func() {
-			ui.Icon(icons.Get("chevron-right")).Style(style.FontSize(chevron), style.Width(chevron), style.NoShrink(true), style.TextColor(theme.TextMuted)).AccessHidden(true)
+			ui.Icon(icons.Get("chevron-right")).Style(style.FontSize(chevron), style.Width(chevron), style.NoShrink(true), style.TextColor(style.Palette.TextMuted)).AccessHidden(true)
 		}
 		if first > 0 {
 			more := ui.ButtonBase().Key("more-folders").Style(style.Width(overflow), style.Height(24), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(4)).
@@ -140,7 +140,7 @@ func (a *App) fileBreadcrumbs(s *Session) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if more.Hovered() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				more.Background(theme.Text.Alpha(0.07))
+				more.Background(style.Palette.Text.Alpha(0.07))
 			}
 			more.Children(func() { widgets.Muted("…").Style(style.FontSize(fontSize)) })
 			more.PopoverMenuButton(func(m *ui.Menu) {
@@ -164,7 +164,7 @@ func (a *App) fileBreadcrumbs(s *Session) {
 			if item.dir == s.files.cwd {
 				// TODO(mygo 1.0): .Width(item.width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Key(item.dir).Style(style.Width(item.width), style.MinWidth(0), style.Shrink(1), style.Padding(0, pad, 0, pad)).
-					Children(func() { label().TextColor(theme.Text) })
+					Children(func() { label().TextColor(style.Palette.Text) })
 				continue
 			}
 			// TODO(mygo 1.0): .Size(item.width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -173,12 +173,12 @@ func (a *App) fileBreadcrumbs(s *Session) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if b.Hovered() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				b.Background(theme.Text.Alpha(0.07))
+				b.Background(style.Palette.Text.Alpha(0.07))
 			}
 			if a.moveTarget(b, s, item.dir) {
 				moveHighlight(b)
 			}
-			b.Children(func() { label().TextColor(theme.TextMuted) })
+			b.Children(func() { label().TextColor(style.Palette.TextMuted) })
 			b.OnClick(func() {
 				a.openDir(s, item.dir)
 			})

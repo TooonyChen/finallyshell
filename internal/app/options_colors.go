@@ -81,7 +81,7 @@ func (a *App) colorsPage() {
 	st.themeList.Selected = &row
 	st.themeList.Key = func(i int) any { return names[i] }
 	st.themeList.Label = func(i int) string { return names[i] }
-	ui.Column().Style(s.Height(184), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(s.Height(184), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
 		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 		ui.List(&st.themeList, len(names), func(i int) {
 			a.themeRow(names[i], i == row, follow && !st.themeDark)
@@ -119,9 +119,9 @@ func (a *App) colorsPage() {
 // themeRow is the row of the theme name in the list: its name, and its
 // background with its first eight colors.
 func (a *App) themeRow(name string, chosen, light bool) {
-	color := theme.Text
+	color := s.Palette.Text
 	if chosen {
-		color = theme.AccentText
+		color = s.Palette.AccentText
 	}
 	ui.Row().Style(s.Gap(10), s.Padding(4, 8), s.Align(s.Center)).Children(func() {
 		ui.Text(name).Style(s.SingleLine(true), s.TextColor(color), s.Grow(1), s.MinWidth(0))
@@ -138,7 +138,7 @@ func (a *App) themeRow(name string, chosen, light bool) {
 			return
 		}
 		// TODO(mygo 1.0): .Background(th.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(s.Gap(2), s.Padding(3), s.Radius(4), s.Background(th.Background), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
+		ui.Row().Style(s.Gap(2), s.Padding(3), s.Radius(4), s.Background(th.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(th.Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("Aa").Style(s.FontSize(11), s.TextColor(th.Foreground), s.Padding(0, 4, 0, 2))
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
