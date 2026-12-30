@@ -171,7 +171,6 @@ func TestEditorNewFromManager(t *testing.T) {
 	}
 	typeInto(t, tt, locales.FieldUser(), "deploy")
 	typeInto(t, tt, locales.FieldPassword(), "pw")
-	redraws := p.redraws
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -191,8 +190,8 @@ func TestEditorNewFromManager(t *testing.T) {
 		t.Errorf("saved %s", *saved)
 	}
 	// The manager behind shows it, chosen.
-	if p.redraws == redraws || !a.windowOpen(WindowManager) {
-		t.Errorf("redraws %d, manager %v", p.redraws-redraws, a.windowOpen(WindowManager))
+	if !a.windowOpen(WindowManager) {
+		t.Error("no manager")
 	}
 	manager := p.show(t, WindowManager)
 	a.changed()

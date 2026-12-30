@@ -507,7 +507,7 @@ func TestManagerSoftDeleteAndRestore(t *testing.T) {
 }
 
 func TestManagerDeleteForever(t *testing.T) {
-	a, p, tt := openTestManager(t)
+	a, _, tt := openTestManager(t)
 	saved := savedHosts(a)
 	a.passwords["old"] = "pw"
 	a.manager.showDeleted = true
@@ -535,7 +535,7 @@ func TestManagerDeleteForever(t *testing.T) {
 	if _, ok := a.passwords["old"]; ok {
 		t.Error("its password is kept")
 	}
-	if p.redraws == 0 || slices.Contains(shown(a), "  old-box") {
+	if slices.Contains(shown(a), "  old-box") || tt.HasText("old-box") {
 		t.Errorf("rows %q", shown(a))
 	}
 

@@ -233,7 +233,6 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	typeInto(t, ed, locales.FieldName(), "just-added")
 	typeInto(t, ed, locales.FieldHost(), "fresh.example.com")
 	typeInto(t, ed, locales.FieldPassword(), "pw")
-	redraws := p.redraws
 	a.changed()
 	if err := ed.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
@@ -245,11 +244,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	if h == nil || h.Name != "just-added" || time.Since(h.CreatedAt) > time.Minute || !h.LastConnectedAt.IsZero() {
 		t.Fatalf("host %+v", h)
 	}
-	if p.redraws == redraws {
-		t.Error("the main window was not redrawn")
-	}
-	a.changed()
-	tt.Frame()
+	tt.Frame() // the main window follows by itself
 	shownInOrder(t, tt, "backup", locales.OtherHosts(), "just-added", "new-app")
 
 	// Duplicated, the copy is newer still.

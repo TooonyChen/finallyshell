@@ -97,7 +97,7 @@ func (a *App) bind[T comparable](get func() T, set func(v T)) *ui.Signal[T] {
 			return
 		}
 		set(v)
-		sig.Set(get())
+		sig.Set(ui.Untrack(get))
 		a.changed()
 	})
 	return sig
@@ -120,7 +120,7 @@ func (a *App) setting[T comparable](p *T) *ui.Signal[T] {
 // dismisses the dialog, with Escape or a press outside, and lets it go.
 func (a *App) dialog[T comparable](get func() T, close func(v T), view func(v T, panel ui.Element)) {
 	item := a.bind(get, func(v T) {
-		if was, none := get(), *new(T); v == none && was != none {
+		if was, none := ui.Untrack(get), *new(T); v == none && was != none {
 			close(was)
 		}
 	})
@@ -227,7 +227,7 @@ func (a *App) trimmed(get func() string, set func(v string)) *ui.Signal[string] 
 		}
 	})
 	ui.Watch(sig.Get, func(v, _ string) {
-		if v = strings.TrimSpace(v); v != get() {
+		if v = strings.TrimSpace(v); v != ui.Untrack(get) {
 			set(v)
 			a.changed()
 		}

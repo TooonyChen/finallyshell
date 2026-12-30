@@ -417,6 +417,7 @@ func (a *App) viewOf(w *mainWin) func() {
 // buildMain builds the main window in use.
 func (a *App) buildMain() {
 	useTheme()
+	reserveElements()
 	a.trackSize()
 	a.follow(a.showNotices)
 	a.shortcuts()

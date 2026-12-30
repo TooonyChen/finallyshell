@@ -445,13 +445,16 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 		if *d.size <= d.def {
 			t.Errorf("%s: dragged 40 DIPs, size %v", d.name, *d.size)
 		}
-	}
-	if len(saved) != 0 {
-		t.Errorf("saved %d times while dragging", len(saved))
-	}
-	tt.Advance(time.Second)
-	if len(saved) != 1 {
-		t.Fatalf("saved %d times once the dividers rested", len(saved))
+		// Each rests before the next is dragged: every move of the pointer
+		// takes a frame's time, and finding the next one takes many.
+		if len(saved) != 0 {
+			t.Errorf("%s: saved %d times while dragging", d.name, len(saved))
+		}
+		tt.Advance(time.Second)
+		if len(saved) != 1 {
+			t.Fatalf("%s: saved %d times once the divider rested", d.name, len(saved))
+		}
+		saved = nil
 	}
 	got := config.LoadSettings()
 	b := New(a.plat)

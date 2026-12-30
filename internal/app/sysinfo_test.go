@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"finallyshell/internal/monitor"
 	"finallyshell/locales"
@@ -42,13 +43,14 @@ func newFakeSysInfo(a *App) *fakeSysInfo {
 	return f
 }
 
-// next is the read the app started last.
+// next is the read the app started last, whose goroutine may be yet to
+// run.
 func (f *fakeSysInfo) next(t *testing.T) sysInfoRead {
 	t.Helper()
 	select {
 	case r := <-f.reads:
 		return r
-	default:
+	case <-time.After(5 * time.Second):
 		t.Fatal("no read started")
 	}
 	return sysInfoRead{}

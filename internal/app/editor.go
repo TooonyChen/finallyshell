@@ -401,7 +401,7 @@ func (f editorForm) sshPage() {
 					a.agentField(ed)
 				case config.AuthKey:
 					a.keySelectField(ed)
-					ui.Show(a.live(ed.key.file), func() {
+					ui.Show(a.live(func() bool { return ed.key.file() }), func() {
 						ui.Field(locales.FieldKeyFile(), func() {
 							ui.Row().Style(style.Gap(8)).Children(func() {
 								f.input(&ed.keyPath).Placeholder("~/.ssh/id_ed25519").Style(style.Grow(1), style.MinWidth(0))

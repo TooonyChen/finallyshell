@@ -15,7 +15,6 @@ import (
 type fakeWindows struct {
 	windows map[WindowKind]*fakeWindow
 	focused []WindowKind // FocusWindow's calls
-	redraws int
 	// bounds and order are where a test put windows on the screen, and
 	// their order front first (place).
 	bounds map[WindowKind]fakeBounds
@@ -60,6 +59,9 @@ func (p *fakeWindows) userClose(kind WindowKind) bool {
 		return false
 	}
 	p.CloseWindow(kind)
+	if w.tt != nil {
+		w.tt.Close() // what its view made goes with it
+	}
 	return true
 }
 
@@ -79,8 +81,6 @@ func (p *fakeWindows) CloseWindow(kind WindowKind) {
 	delete(p.windows, kind)
 	w.closed()
 }
-
-func (p *fakeWindows) Redraw() { p.redraws++ }
 
 // fakeBounds is where a test put a window on the screen: the whole
 // window and its content.
@@ -285,15 +285,15 @@ func TestOptionsWindowChangesLanguage(t *testing.T) {
 	}
 	saveShot(t, tt, "options-en.png")
 
-	redraws := p.redraws
 	if err := tt.Click("简体中文"); err != nil {
 		t.Fatal(err)
 	}
 	if a.settings.Language != "zh-Hans" || p.locale != "zh-Hans" || config.LoadSettings().Language != "zh-Hans" {
 		t.Fatalf("language %q, shown %q", a.settings.Language, p.locale)
 	}
-	if p.redraws == redraws {
-		t.Error("the other windows were not redrawn")
+	mainWin.Frame()
+	if !mainWin.HasText("连接") {
+		t.Errorf("the main window did not follow; texts %q", mainWin.Texts())
 	}
 	if got := p.windows[WindowOptions].spec.Title(); got != "选项" {
 		t.Errorf("title %q", got)
