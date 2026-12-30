@@ -41,14 +41,14 @@ func chooseSplit(t *testing.T, tt *ui.Tester, item ...string) {
 // in the focused pane's terminal.
 func TestSplitButton(t *testing.T) {
 	a, p, s, tt, srv := paneHost(t, followHome(t), false)
-	info, ok := tt.Access(locales.CmdBarSplit())
+	info, ok := tt.AccessNamed(locales.CmdBarSplit())
 	if !ok || info.Disabled {
 		t.Fatalf("the Split button: %+v, found %v", info, ok)
 	}
-	if bar, _ := tt.Access(locales.CmdBarLabel()); info.Bounds.X < bar.Bounds.X+bar.Bounds.W {
+	if bar, _ := tt.AccessNamed(locales.CmdBarLabel()); info.Bounds.X < bar.Bounds.X+bar.Bounds.W {
 		t.Error("the Split button is not after the input")
 	}
-	if hist, ok := tt.Access(locales.CmdBarHistory()); !ok || info.Bounds.X < hist.Bounds.X+hist.Bounds.W {
+	if hist, ok := tt.AccessNamed(locales.CmdBarHistory()); !ok || info.Bounds.X < hist.Bounds.X+hist.Bounds.W {
 		t.Error("the Split button is not after History")
 	}
 
@@ -76,6 +76,7 @@ func TestSplitButton(t *testing.T) {
 	chooseSplit(t, tt, locales.SplitRight())
 	untilPanes(t, p, s, 2)
 	second := s.pane()
+	a.changed()
 	tt.Frame()
 	tt.Type("a")
 	untilInput(t, p, srv, "", "a")
@@ -94,6 +95,7 @@ func TestSplitButton(t *testing.T) {
 	if s.panes.root.pct != 50 {
 		t.Errorf("equalized: %.1f%%", s.panes.root.pct)
 	}
+	a.changed()
 	tt.Type("b")
 	untilInput(t, p, srv, "", "a", "b")
 	chooseSplit(t, tt, locales.ZoomPane())
@@ -120,22 +122,25 @@ func TestSplitButton(t *testing.T) {
 	// Disconnected, the button is disabled.
 	s.disconnect()
 	s.status, s.err = statusClosed, nil
+	a.changed()
 	tt.Frame()
-	if info, ok := tt.Access(locales.CmdBarSplit()); !ok || !info.Disabled {
+	if info, ok := tt.AccessNamed(locales.CmdBarSplit()); !ok || !info.Disabled {
 		t.Errorf("the Split button of a closed session: %+v, found %v", info, ok)
 	}
 
 	// A new tab has no command bar; with the bar turned off there is no
 	// button.
 	a.NewTab()
+	a.changed()
 	tt.Frame()
-	if _, ok := tt.Access(locales.CmdBarSplit()); ok {
+	if _, ok := tt.AccessNamed(locales.CmdBarSplit()); ok {
 		t.Error("a new tab shows the Split button")
 	}
 	a.active = slices.Index(a.sessions, s)
 	a.settings.NoCommandBar = true
+	a.changed()
 	tt.Frame()
-	if _, ok := tt.Access(locales.CmdBarSplit()); ok {
+	if _, ok := tt.AccessNamed(locales.CmdBarSplit()); ok {
 		t.Error("the Split button shows with the command bar off")
 	}
 }
@@ -146,6 +151,7 @@ func TestSplitButtonLocal(t *testing.T) {
 	a.openLocal(nil)
 	s := a.current()
 	untilScreen(t, p, s, "ready")
+	a.changed()
 	tt.Frame()
 	chooseSplit(t, tt, locales.SplitRight())
 	untilPanes(t, p, s, 2)
@@ -164,6 +170,7 @@ func TestSplitButtonScreenshots(t *testing.T) {
 		p.SetLocale(lang)
 		tt.SetLocale(lang)
 		s.pane().term.Feed([]byte("root@web-1:/srv/app# "))
+		a.changed()
 		tt.Frame()
 		splitMenu(t, tt)
 		saveShot(t, tt, "split-button-one-"+lang+".png")
@@ -173,7 +180,8 @@ func TestSplitButtonScreenshots(t *testing.T) {
 		ps := s.panes.panes()
 		ps[0].term.Feed([]byte("\x1b[2J\x1b[Hroot@web-1:/srv/app# docker compose ps\r\nNAME          STATUS\r\napp-web-1     Up 6 days\r\napp-db-1      Up 6 days\r\nroot@web-1:/srv/app# "))
 		ps[1].term.Feed([]byte("root@web-1:~# tail -f access.log\r\n\"GET /health\" 200\r\n\"GET /api/me\" 200\r\n"))
-		tt.ClickAt(paneAt(t, a, tt, s, ps[0]))
+		a.changed()
+		tt.ClickAt(pt(paneAt(t, a, tt, s, ps[0])))
 		tt.Frame()
 		splitMenu(t, tt)
 		saveShot(t, tt, "split-button-"+lang+".png")

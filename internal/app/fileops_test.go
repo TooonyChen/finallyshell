@@ -33,7 +33,7 @@ func (f *editorFixture) exists(name string) bool {
 // menu right-clicks the row of name and chooses item from its menu.
 func (f *editorFixture) menu(t *testing.T, name string, item ...string) {
 	t.Helper()
-	f.tt.RightClickAt(rowCenter(t, f.tt, name))
+	f.tt.RightClickAt(pt(rowCenter(t, f.tt, name)))
 	if err := f.tt.ChooseMenuItem(item...); err != nil {
 		t.Fatalf("%s: %v; menu %q", name, err, f.tt.Menu())
 	}
@@ -45,7 +45,7 @@ func (f *editorFixture) menu(t *testing.T, name string, item ...string) {
 func (f *editorFixture) treeMenu(t *testing.T, p, item string) {
 	t.Helper()
 	f.showInTree(t, p)
-	f.tt.RightClickAt(treeRowCenter(t, f.tt, p))
+	f.tt.RightClickAt(pt(treeRowCenter(t, f.tt, p)))
 	if err := f.tt.ChooseMenuItem(item); err != nil {
 		t.Fatalf("%s: %v; menu %q", p, err, f.tt.Menu())
 	}
@@ -87,7 +87,7 @@ func (f *editorFixture) showInTree(t *testing.T, p string) {
 	tree := &f.s.files.tree
 	for i := range tree.Rows() {
 		if tree.Item(i) == p {
-			tree.List.ScrollIntoView(i)
+			f.s.files.treeList.ScrollTo(i, 0)
 			f.tt.Frame()
 			f.tt.Frame()
 			return
@@ -106,6 +106,7 @@ func TestFileQuickDeleteOption(t *testing.T) {
 	tt.CloseMenu()
 	a.openOptions()
 	options := f.p.show(t, WindowOptions)
+	a.changed()
 	if err := options.Click(locales.OptionsFileManager()); err != nil {
 		t.Fatal(err)
 	}
@@ -171,6 +172,7 @@ func TestFileQuickDeleteOption(t *testing.T) {
 
 	a.openOptions()
 	options = f.p.show(t, WindowOptions)
+	a.changed()
 	if err := options.Click(locales.OptionConfirmSftpQuickDelete()); err != nil {
 		t.Fatal(err)
 	}
@@ -226,6 +228,7 @@ func TestFileDeleteShortcutHint(t *testing.T) {
 				a.fileDeleteMenu(m, &Session{}, true, true, func(bool) {})
 			})
 		}, 520, 240)
+		a.changed()
 		tt.SetLocale("zh-Hans")
 		if err := tt.RightClick("app.yaml"); err != nil {
 			t.Fatal(err)
@@ -236,7 +239,7 @@ func TestFileDeleteShortcutHint(t *testing.T) {
 			if !ok || tt.HasText(keyLabel) {
 				t.Fatalf("expected Delete submenu without a shortcut hint: %q", tt.Texts())
 			}
-			tt.Move(parent.X+parent.W/2, parent.Y+parent.H/2)
+			tt.MoveTo(pt(parent.X+parent.W/2, parent.Y+parent.H/2))
 			label = locales.SftpRegularDelete()
 		}
 		item, itemOK := tt.Find(label)
@@ -276,6 +279,7 @@ func TestFileOpsInTable(t *testing.T) {
 	// A taken name: the dialog says so and stays, and nothing changes.
 	f.menu(t, "config.yaml", locales.Rename())
 	a.fileDlg.name = "deploy.sh"
+	a.changed()
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -289,6 +293,7 @@ func TestFileOpsInTable(t *testing.T) {
 	saveShot(t, tt, "file-rename-taken-en.png")
 	// A name with a slash is refused before it goes to the server.
 	a.fileDlg.name = "a/b"
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
@@ -323,7 +328,7 @@ func TestFileOpsInTable(t *testing.T) {
 	}
 
 	// F2 renames the row chosen.
-	tt.ClickAt(rowCenter(t, tt, "legacy.ini"))
+	tt.ClickAt(pt(rowCenter(t, tt, "legacy.ini")))
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
 	if a.fileDlg == nil || a.fileDlg.op != opRename || a.fileDlg.old != "legacy.ini" {
@@ -337,7 +342,7 @@ func TestFileOpsInTable(t *testing.T) {
 
 	// Delete asks, for a folder with what it holds, and deletes.
 	os.WriteFile(filepath.Join(f.dir, "logs", "app.log"), []byte("x"), 0o644)
-	tt.ClickAt(rowCenter(t, tt, "logs"))
+	tt.ClickAt(pt(rowCenter(t, tt, "logs")))
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
 	if a.fileDlg == nil || a.fileDlg.op != opDelete || !tt.HasText(locales.DeleteFileTitle("logs")) || !tt.HasText(locales.DeleteFoldersBody(1)) {
@@ -360,6 +365,7 @@ func TestFileOpsInTable(t *testing.T) {
 	s.files.chosen.Add("notes.md")
 	s.files.chosen.Add("big.log")
 	f.menu(t, "notes.md", locales.Delete())
+	a.changed()
 	if !tt.HasText(locales.DeleteFilesTitle(2)) || !tt.HasText(locales.DeleteFilesBody(2)) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
@@ -372,6 +378,7 @@ func TestFileOpsInTable(t *testing.T) {
 	// A delete that fails half way asks again for what is left: here
 	// ghost isn't there, so the first try removes legacy.ini and fails.
 	a.deleteFiles(s, f.dir, []string{"legacy.ini", "ghost"}, false, false)
+	a.changed()
 	tt.Frame()
 	tt.Click(locales.Delete())
 	f.settled(t)
@@ -397,7 +404,7 @@ func TestFileOpsInTable(t *testing.T) {
 	saveShot(t, tt, "file-rename-zh.png")
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	tt.ClickAt(rowCenter(t, tt, "deploy.sh"))
+	tt.ClickAt(pt(rowCenter(t, tt, "deploy.sh")))
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
 	if !tt.HasText("删除“deploy.sh”？") || !tt.HasText("将从服务器上删除，无法撤销。") {
@@ -425,6 +432,7 @@ func TestFileOpsInTree(t *testing.T) {
 	if a.fileDlg == nil || a.fileDlg.dir != filepath.Join(f.dir, "srv") {
 		t.Fatalf("dialog %+v", a.fileDlg)
 	}
+	a.changed()
 	tt.Type("cache")
 	tt.Key(0, ui.KeyEnter)
 	f.settled(t)
@@ -450,6 +458,7 @@ func TestFileOpsInTree(t *testing.T) {
 	a.openDir(s, filepath.Join(f.dir, "service", "www"))
 	f.settled(t)
 	f.treeMenu(t, filepath.Join(f.dir, "service"), locales.Rename())
+	a.changed()
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("svc")
 	tt.Key(0, ui.KeyEnter)
@@ -465,7 +474,8 @@ func TestFileOpsInTree(t *testing.T) {
 	a.settings.SFTPQuickDelete = true
 	dir := filepath.Join(f.dir, "svc")
 	f.showInTree(t, dir)
-	tt.RightClickAt(treeRowCenter(t, tt, dir))
+	a.changed()
+	tt.RightClickAt(pt(treeRowCenter(t, tt, dir)))
 	if tt.HasText(locales.Delete()) {
 		t.Fatal("the folder tree drew the context menu inside the window")
 	}
@@ -481,6 +491,7 @@ func TestFileOpsInTree(t *testing.T) {
 	}
 	a.settings.SFTPQuickDelete = false
 	f.treeMenu(t, filepath.Join(f.dir, "svc"), locales.Delete())
+	a.changed()
 	if !tt.HasText(locales.DeleteFileTitle("svc")) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
@@ -493,7 +504,7 @@ func TestFileOpsInTree(t *testing.T) {
 
 	// The root has no Rename or Delete.
 	f.showInTree(t, "/")
-	tt.RightClickAt(treeRowCenter(t, tt, "/"))
+	tt.RightClickAt(pt(treeRowCenter(t, tt, "/")))
 	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || slices.Contains(menu, locales.Delete()) || !slices.Contains(menu, locales.NewFolder()) {
 		t.Errorf("menu of /: %q", menu)
 	}

@@ -131,7 +131,7 @@ func TestDropSide(t *testing.T) {
 // on the window.
 func paneSpot(t *testing.T, a *App, tt *ui.Tester, s *Session, q *pane, fx, fy float32) (x, y float32) {
 	t.Helper()
-	bar, ok := tt.Access(locales.CmdBarLabel())
+	bar, ok := tt.AccessNamed(locales.CmdBarLabel())
 	if !ok {
 		t.Fatal("no command bar")
 	}
@@ -146,7 +146,7 @@ func gripOf(t *testing.T, a *App, tt *ui.Tester, s *Session, q *pane) (x, y floa
 	t.Helper()
 	x, _ = paneSpot(t, a, tt, s, q, 0.5, 0)
 	_, y0 := paneSpot(t, a, tt, s, q, 0.5, 0)
-	tt.Move(x+30, y0+14) // in the strip, off the grip
+	tt.MoveTo(pt(x+30, y0+14)) // in the strip, off the grip
 	tt.Frame()
 	g, ok := tt.Find(locales.PaneGrip())
 	if !ok {
@@ -159,9 +159,9 @@ func gripOf(t *testing.T, a *App, tt *ui.Tester, s *Session, q *pane) (x, y floa
 func dragGrip(t *testing.T, a *App, tt *ui.Tester, s *Session, q *pane, x, y float32) {
 	t.Helper()
 	gx, gy := gripOf(t, a, tt, s, q)
-	tt.Press(gx, gy)
+	tt.Press(pt(gx, gy), 0)
 	for i := float32(1); i <= 5; i++ {
-		tt.Move(gx+(x-gx)*i/5, gy+(y-gy)*i/5)
+		tt.MoveTo(pt(gx+(x-gx)*i/5, gy+(y-gy)*i/5))
 	}
 	tt.Frame()
 }
@@ -179,7 +179,8 @@ func TestDragPane(t *testing.T) {
 
 	// One pane: no grip.
 	x, y := paneSpot(t, a, tt, s, first, 0.5, 0)
-	tt.Move(x+30, y+14)
+	a.changed()
+	tt.MoveTo(pt(x+30, y+14))
 	tt.Frame()
 	if _, ok := tt.Find(locales.PaneGrip()); ok {
 		t.Fatal("a grip with one pane")
@@ -198,7 +199,8 @@ func TestDragPane(t *testing.T) {
 	}
 
 	// Off the strip, no grip.
-	tt.Move(paneSpot(t, a, tt, s, ps[2], 0.5, 0.5))
+	a.changed()
+	tt.MoveTo(pt(paneSpot(t, a, tt, s, ps[2], 0.5, 0.5)))
 	tt.Frame()
 	if _, ok := tt.Find(locales.PaneGrip()); ok {
 		t.Fatal("a grip in the middle of a pane")
@@ -211,7 +213,7 @@ func TestDragPane(t *testing.T) {
 		t.Fatal("not dragging pane 3")
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Release(x, y)
+	tt.Release(pt(x, y))
 	tt.Frame()
 	if got := shape(s.panes.root, names); got != "r(1,d(2,3))" || a.moving != nil {
 		t.Fatalf("after Esc: %s", got)
@@ -220,7 +222,7 @@ func TestDragPane(t *testing.T) {
 	// Onto itself: nothing.
 	x, y = paneSpot(t, a, tt, s, ps[2], 0.2, 0.5)
 	dragGrip(t, a, tt, s, ps[2], x, y)
-	tt.Release(x, y)
+	tt.Release(pt(x, y))
 	tt.Frame()
 	if got := shape(s.panes.root, names); got != "r(1,d(2,3))" {
 		t.Fatalf("dropped on itself: %s", got)
@@ -241,10 +243,11 @@ func TestDragPane(t *testing.T) {
 			t.Fatalf("put back: %s", shape(s.panes.root, names))
 		}
 		s.panes.focus = ps[1]
+		a.changed()
 		tt.Frame()
 		x, y = paneSpot(t, a, tt, s, ps[0], tc.fx, tc.fy)
 		dragGrip(t, a, tt, s, ps[2], x, y)
-		tt.Release(x, y)
+		tt.Release(pt(x, y))
 		tt.Frame()
 		if got := shape(s.panes.root, names); got != tc.tree {
 			t.Errorf("dropped at (%.1f, %.1f) of pane 1: %s, want %s", tc.fx, tc.fy, got, tc.tree)
@@ -262,7 +265,7 @@ func TestDragPane(t *testing.T) {
 		t.Fatalf("picks %v, want %v; shells %d", got, pickBefore, srv.Shells())
 	}
 	// Each shell still takes what is sent to its pane.
-	tt.ClickAt(paneSpot(t, a, tt, s, ps[1], 0.5, 0.5))
+	tt.ClickAt(pt(paneSpot(t, a, tt, s, ps[1], 0.5, 0.5)))
 	typeInBar(t, tt, "two")
 	untilInput(t, p, srv, "", "two\r", "")
 
@@ -270,11 +273,11 @@ func TestDragPane(t *testing.T) {
 	tt.SetClipboard("")
 	x, y = paneSpot(t, a, tt, s, ps[0], 0, 0)
 	cell := float32(4) // past the padding, in the first row
-	tt.Press(x+8, y+cell+6)
+	tt.Press(pt(x+8, y+cell+6), 0)
 	for i := float32(1); i <= 5; i++ {
-		tt.Move(x+8+i*30, y+cell+6)
+		tt.MoveTo(pt(x+8+i*30, y+cell+6))
 	}
-	tt.Release(x+160, y+cell+6)
+	tt.Release(pt(x+160, y+cell+6))
 	tt.Frame()
 	k := a.shortcut(scCopy)
 	tt.Key(k.Mods, k.Key)
@@ -289,7 +292,7 @@ func TestDragPane(t *testing.T) {
 	tt.Frame()
 	gx, gy := gripOf(t, a, tt, s, ps[0])
 	before := srv.ShellInput(0)
-	tt.ClickAt(gx+40, gy)
+	tt.ClickAt(pt(gx+40, gy))
 	tt.Frame()
 	deadline := time.Now().Add(5 * time.Second)
 	p.until(t, "the mouse report", func() bool {
@@ -301,7 +304,7 @@ func TestDragPane(t *testing.T) {
 
 	// Zoomed, no grip.
 	press(tt, a, scZoomPane)
-	tt.Move(gx+30, gy+8)
+	tt.MoveTo(pt(gx+30, gy+8))
 	tt.Frame()
 	if _, ok := tt.Find(locales.PaneGrip()); ok {
 		t.Error("a grip while zoomed")
@@ -317,12 +320,13 @@ func TestSwapPaneKeys(t *testing.T) {
 	ps := s.panes.panes()
 	names := map[*pane]string{ps[0]: "1", ps[1]: "2"}
 	a.settings.Shortcuts.MovePaneLeft = "Ctrl+Shift+Left"
+	a.changed()
 	tt.Frame() // the window takes the keys of its last frame
 	press(tt, a, scMovePaneLeft)
 	if got := shape(s.panes.root, names); got != "r(2,1)" || s.pane() != ps[1] {
 		t.Fatalf("after the key: %s, focus %s", got, names[s.pane()])
 	}
-	tt.RightClickAt(rowCenter(t, tt, "web-1"))
+	tt.RightClickAt(pt(rowCenter(t, tt, "web-1")))
 	if err := tt.ChooseMenuItem(locales.MovePane(), locales.MovePaneRight()); err != nil {
 		t.Fatal(err)
 	}
@@ -344,12 +348,13 @@ func TestMovedPaneFollowsItsShell(t *testing.T) {
 	press(tt, a, scSplitRight)
 	untilPanes(t, p, s, 2)
 	ps := s.panes.panes()
+	a.changed()
 	p.until(t, "the shells' folders", func() bool { return ps[0].shell.dir == home+"/a" && ps[1].shell.dir == home+"/b" })
 
 	// The second pane onto the left of the first.
 	x, y := paneSpot(t, a, tt, s, ps[0], 0.1, 0.5)
 	dragGrip(t, a, tt, s, ps[1], x, y)
-	tt.Release(x, y)
+	tt.Release(pt(x, y))
 	tt.Frame()
 	if got := s.panes.panes(); !slices.Equal(got, []*pane{ps[1], ps[0]}) {
 		t.Fatal("not moved")
@@ -360,7 +365,7 @@ func TestMovedPaneFollowsItsShell(t *testing.T) {
 	p.until(t, "the panel in b", func() bool { return s.files.cwd == home+"/b" && !s.files.loading })
 	// A command in each shell reads its folder again: each pane keeps its
 	// own.
-	tt.ClickAt(paneSpot(t, a, tt, s, ps[0], 0.5, 0.5))
+	tt.ClickAt(pt(paneSpot(t, a, tt, s, ps[0], 0.5, 0.5)))
 	typeInBar(t, tt, "pwd")
 	p.until(t, "the panel in a", func() bool { return s.files.cwd == home+"/a" && !s.files.loading })
 	settle(p, 300*time.Millisecond)
@@ -388,11 +393,12 @@ func TestDragPaneScreenshots(t *testing.T) {
 		ps[0].term.Feed([]byte("root@web-1:/srv/app# docker compose up -d\r\n[+] Running 3/3\r\n \x1b[32m✔\x1b[0m Container app-web-1  \x1b[36mStarted\x1b[0m\r\nroot@web-1:/srv/app# "))
 		ps[1].term.Feed([]byte("root@web-1:~# tail -f /var/log/nginx/access.log\r\n10.0.0.7 - - [10/Nov 09:41:02] \"GET /health\" 200\r\n10.0.0.9 - - [10/Nov 09:41:05] \"POST /login\" 302\r\n"))
 		ps[2].term.Feed([]byte("  PID USER      CPU% MEM%  Command\r\n 7267 tomcat    33.4 46.2  java -jar app.jar\r\n  812 mysql      1.7  2.9  mysqld\r\n"))
-		tt.ClickAt(paneSpot(t, a, tt, s, ps[1], 0.5, 0.5))
+		a.changed()
+		tt.ClickAt(pt(paneSpot(t, a, tt, s, ps[1], 0.5, 0.5)))
 		tt.Frame()
 
 		gx, gy := gripOf(t, a, tt, s, ps[1])
-		tt.Move(gx, gy)
+		tt.MoveTo(pt(gx, gy))
 		tt.Frame()
 		saveShot(t, tt, "pane-grip-"+lang+".png")
 
@@ -400,12 +406,12 @@ func TestDragPaneScreenshots(t *testing.T) {
 		dragGrip(t, a, tt, s, ps[1], x, y)
 		tt.Frame()
 		saveShot(t, tt, "pane-drag-"+lang+".png")
-		tt.Release(x, y)
+		tt.Release(pt(x, y))
 		tt.Frame()
 		if got := s.panes.panes(); !slices.Equal(got, []*pane{ps[0], ps[1], ps[2]}) || s.panes.root.first.pane != nil {
 			t.Fatalf("%s: not moved", lang)
 		}
-		tt.Move(paneSpot(t, a, tt, s, ps[2], 0.5, 0.6))
+		tt.MoveTo(pt(paneSpot(t, a, tt, s, ps[2], 0.5, 0.6)))
 		tt.Frame()
 		saveShot(t, tt, "pane-dropped-"+lang+".png")
 	}

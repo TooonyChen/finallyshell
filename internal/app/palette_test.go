@@ -35,6 +35,7 @@ func TestAppearanceOption(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	for _, s := range []string{locales.OptionsAppearance(), locales.AppearanceSystem(), locales.AppearanceLight(), locales.AppearanceDark(), locales.AppearanceNote()} {
 		if !tt.HasText(s) {
 			t.Errorf("the General page has no %q", s)
@@ -130,6 +131,7 @@ func TestDarkAppearance(t *testing.T) {
 	// A child window builds dark too.
 	a.openOptions()
 	opts := p.show(t, WindowOptions)
+	a.changed()
 	opts.SetDark(true)
 	opts.Frame()
 	if got := pixel(opts, 400, 300, 2); !sameColor(got, darkTheme.Background) {

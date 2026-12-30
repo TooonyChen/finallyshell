@@ -127,6 +127,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				// The command editor beside the buttons, two lines
 				// selected (cmdeditor_test.go).
 				a.quickUI.box.shown = true
+				a.changed()
 				tt.Frame()
 				setCmdText(a, tt, cmdDemo[lang])
 				selectLines(a, tt, 2, 3)
@@ -168,6 +169,7 @@ func TestReadmeScreenshots(t *testing.T) {
 					a.connTree.tree.Open.Add(managerItem{folder: f})
 				}
 				a.setLeftPage(leftConnections)
+				a.changed()
 				tt.Frame()
 				if !tt.HasText("Databases") || !tt.HasText("db-2") {
 					t.Errorf("no tree; texts %q", tt.Texts())

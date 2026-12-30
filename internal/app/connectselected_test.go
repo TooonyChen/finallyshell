@@ -45,7 +45,7 @@ func TestConnectSelected(t *testing.T) {
 						tt.Advance(time.Second) // ordinary clicks are separate from double-clicks
 					}
 					x, y := center(name)
-					tt.ClickAtWith(mods, x, y)
+					clickAtWith(tt, mods, pt(x, y))
 					tt.Frame()
 				}
 				click(0, "web-1")
@@ -68,7 +68,7 @@ func TestConnectSelected(t *testing.T) {
 				if enter {
 					tt.Key(0, ui.KeyEnter)
 				} else {
-					tt.RightClickAt(center("web-1"))
+					tt.RightClickAt(pt(center("web-1")))
 					tt.Frame()
 					if len(a.selectedHosts(m)) != 2 {
 						t.Fatal("right-click lost the selection")
@@ -89,19 +89,20 @@ func TestConnectSelected(t *testing.T) {
 func TestSelectedConnectionsStayWithinVisibleSelection(t *testing.T) {
 	a, _, tt := connPageApp(t, "en")
 	m := &a.connTree
-	tt.ClickAt(connRow(t, tt, "web-1"))
+	tt.ClickAt(pt(connRow(t, tt, "web-1")))
 	x, y := connRow(t, tt, "raspberry")
-	tt.ClickAtWith(ui.Shift, x, y)
+	clickAtWith(tt, ui.Shift, pt(x, y))
 	tt.Frame()
 	if len(a.selectedHosts(m)) != 3 { // web-1, web-2, raspberry; no implicit folder contents
 		t.Fatal("range included connections outside the selected rows")
 	}
-	m.tree.Open.Remove(managerItem{folder: "prod"})
+	m.tree.Open.Delete(managerItem{folder: "prod"})
+	a.changed()
 	tt.Frame()
 	if hosts := a.selectedHosts(m); len(hosts) != 1 || hosts[0].ID != "pi" {
 		t.Fatal("collapsed connections would be connected")
 	}
-	tt.RightClickAt(connRow(t, tt, "vps"))
+	tt.RightClickAt(pt(connRow(t, tt, "vps")))
 	tt.Frame()
 	if m.selected.Len() != 1 || !m.selected.Has(managerItem{host: "vps"}) || slices.Contains(tt.Menu(), locales.ConnectSelected()) {
 		t.Fatal("right-click outside the selection did not choose only that connection")
@@ -113,8 +114,8 @@ func TestEnterWithNoSelectedConnection(t *testing.T) {
 	t.Cleanup(a.CloseAll)
 	unreachable(a)
 	x, y := connRow(t, tt, "web-1")
-	tt.ClickAt(x, y)
-	tt.ClickAtWith(ui.Cmd, x, y)
+	tt.ClickAt(pt(x, y))
+	clickAtWith(tt, ui.Cmd, pt(x, y))
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
 	if len(a.sessions) != 0 || a.connTree.selected.Len() != 0 {
@@ -148,19 +149,20 @@ func TestConnectSelectedSkipsDeselectedCursor(t *testing.T) {
 				if manager {
 					m = &a.manager
 				}
-				tt.ClickAt(center("web-1"))
+				tt.ClickAt(pt(center("web-1")))
 				if keyboard {
 					tt.Key(ui.Ctrl, ui.KeyDown)
 				} else {
 					x, y := center("raspberry")
-					tt.ClickAtWith(ui.Cmd, x, y)
-					tt.ClickAtWith(ui.Cmd, x, y)
+					clickAtWith(tt, ui.Cmd, pt(x, y))
+					clickAtWith(tt, ui.Cmd, pt(x, y))
 				}
 				tt.Frame()
 				cursor, _ := m.chosen()
 				if m.selected.Len() != 1 || !m.selected.Has(managerItem{host: "web-1"}) || m.selected.Has(cursor) {
 					t.Fatalf("test must leave a different cursor: %+v", cursor)
 				}
+				a.changed()
 				tt.Key(0, ui.KeyEnter)
 				tt.Frame()
 				if got := sessionHosts(a); !slices.Equal(got, []string{"web-1"}) {
@@ -189,9 +191,9 @@ func TestUnselectedCursorIgnoresRenameAndDelete(t *testing.T) {
 				if manager {
 					m = &a.manager
 				}
-				tt.ClickAt(center("web-1"))
+				tt.ClickAt(pt(center("web-1")))
 				x, y := center("web-1")
-				tt.ClickAtWith(ui.Cmd, x, y)
+				clickAtWith(tt, ui.Cmd, pt(x, y))
 				tt.Key(0, key)
 				tt.Frame()
 				if m.prompt != nil || m.question != nil || a.hosts.Host("web-1").Deleted() {
@@ -219,10 +221,10 @@ func TestSearchEnterUsesSelectedConnections(t *testing.T) {
 			}
 			t.Cleanup(a.CloseAll)
 			unreachable(a)
-			tt.ClickAt(center("web-1"))
+			tt.ClickAt(pt(center("web-1")))
 			x, y := center("raspberry")
-			tt.ClickAtWith(ui.Cmd, x, y)
-			tt.ClickAtWith(ui.Cmd, x, y)
+			clickAtWith(tt, ui.Cmd, pt(x, y))
+			clickAtWith(tt, ui.Cmd, pt(x, y))
 			if err := tt.Click(label); err != nil {
 				t.Fatal(err)
 			}
@@ -238,12 +240,13 @@ func TestSearchEnterUsesSelectedConnections(t *testing.T) {
 func TestConnectSelectedMenuCountsOnlyVisibleRows(t *testing.T) {
 	a, _, tt := connPageApp(t, "en")
 	m := &a.connTree
-	tt.ClickAt(connRow(t, tt, "raspberry"))
+	tt.ClickAt(pt(connRow(t, tt, "raspberry")))
 	m.selected.Add(managerItem{host: "web-1"})
 	m.selected.Add(managerItem{host: "gone"})
-	m.tree.Open.Remove(managerItem{folder: "prod"})
+	m.tree.Open.Delete(managerItem{folder: "prod"})
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(connRow(t, tt, "raspberry"))
+	tt.RightClickAt(pt(connRow(t, tt, "raspberry")))
 	tt.Frame()
 	if slices.Contains(tt.Menu(), locales.ConnectSelected()) {
 		t.Fatal("hidden selections made the single visible selected row a batch")
@@ -253,13 +256,14 @@ func TestConnectSelectedMenuCountsOnlyVisibleRows(t *testing.T) {
 func TestSingleSelectedFolderIgnoresHiddenSelections(t *testing.T) {
 	a, _, tt := connPageApp(t, "en")
 	m := &a.connTree
-	tt.ClickAt(connRow(t, tt, "Lab"))
+	tt.ClickAt(pt(connRow(t, tt, "Lab")))
 	// Selection keys survive when their rows disappear. Hidden or
 	// permanently removed connections must not prevent Enter on a
 	// single visible folder from opening or closing it.
 	m.selected.Add(managerItem{host: "gone"})
 	m.selected.Add(managerItem{host: "web-1"})
-	m.tree.Open.Remove(managerItem{folder: "prod"})
+	m.tree.Open.Delete(managerItem{folder: "prod"})
+	a.changed()
 	tt.Frame()
 	if !m.tree.Open.Has(managerItem{folder: "lab"}) {
 		t.Fatal("Lab must start open")
@@ -277,11 +281,12 @@ func TestMoveSelectedFolderKeepsSelectedDescendants(t *testing.T) {
 	for _, it := range []managerItem{{folder: "prod"}, {folder: "db"}, {host: "pg"}, {host: "web-1"}, {host: "web-2"}} {
 		m.selected.Add(it)
 	}
+	a.changed()
 	tt.Frame()
 	// The list's multi-row drag passes every selected row, including
 	// descendants of selected folders. Moving the parent must retain
 	// that hierarchy rather than moving each descendant beside it.
-	items := m.tree.List.DragRows([]int{0, 1, 2, 3, 4}).(managerDrag)
+	items := m.dragRows([]int{0, 1, 2, 3, 4}).(managerDrag)
 	a.moveItems(m, items, "lab")
 	if a.hosts.Folder("prod").Parent != "lab" || a.hosts.Folder("db").Parent != "prod" ||
 		a.hosts.Host("pg").Folder != "db" || a.hosts.Host("web-1").Folder != "prod" || a.hosts.Host("web-2").Folder != "prod" {
@@ -337,10 +342,10 @@ func TestSelectedConnectionsMenuScreenshots(t *testing.T) {
 					}
 					return connRow(t, tt, name)
 				}
-				tt.ClickAt(center("web-1"))
+				tt.ClickAt(pt(center("web-1")))
 				x, y := center("web-2")
-				tt.ClickAtWith(ui.Cmd, x, y)
-				tt.RightClickAt(center("web-1"))
+				clickAtWith(tt, ui.Cmd, pt(x, y))
+				tt.RightClickAt(pt(center("web-1")))
 				tt.Frame()
 				if !tt.HasText(locales.ConnectSelected()) {
 					t.Fatal("selected menu was not rendered")
@@ -363,8 +368,10 @@ func TestConnectSelectedAsksForLargeSelection(t *testing.T) {
 		want = append(want, id)
 	}
 	unreachable(a)
+	a.changed()
 	tt.Frame()
 	a.connectSelected(m)
+	a.changed()
 	tt.Frame()
 	if m.question == nil || len(a.sessions) != 0 || !tt.HasText(locales.ConnectSelectedBody()) {
 		t.Fatal("large selection did not ask before connecting")
@@ -376,12 +383,13 @@ func TestConnectSelectedAsksForLargeSelection(t *testing.T) {
 		t.Fatal("cancelling opened connections")
 	}
 	a.connectSelected(m)
+	a.changed()
 	tt.Frame()
 	button, ok := tt.AccessByRole(ui.RoleButton, locales.Connect())
 	if !ok {
 		t.Fatal("no connect button in the confirmation")
 	}
-	tt.ClickAt(button.Bounds.X+button.Bounds.W/2, button.Bounds.Y+button.Bounds.H/2)
+	tt.ClickAt(pt(button.Bounds.X+button.Bounds.W/2, button.Bounds.Y+button.Bounds.H/2))
 	if got := sessionHosts(a); !slices.Equal(got, want) {
 		t.Fatalf("connected %v, want %v", got, want)
 	}

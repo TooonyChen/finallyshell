@@ -260,7 +260,7 @@ func (a *App) mainWindow() {
 	a.follow(a.widenRightColumn)
 	hasLeft := func(m layoutPlaces) bool { return m.left().any() }
 	ui.Show(a.inPlace(hasLeft), func() {
-		a.split(divider{
+		a.split(splitDivider{
 			shown:  func() float32 { return a.layoutShown().leftW },
 			set:    func(v float32) { a.sideWidth = v },
 			reset:  defaultSideWidth,
@@ -278,7 +278,7 @@ func (a *App) mainWindow() {
 func (a *App) centerAndRight() {
 	hasRight := func(m layoutPlaces) bool { return m.right().any() }
 	ui.Show(a.inPlace(hasRight), func() {
-		a.split(divider{
+		a.split(splitDivider{
 			shown:  func() float32 { return a.layoutShown().rightW },
 			set:    func(v float32) { a.rightWidth = v },
 			reset:  defaultRightWidth,
@@ -332,7 +332,7 @@ func (a *App) centerArea() {
 		case centerCollapsed:
 			a.collapsedMainArea()
 		case centerBoth:
-			a.split(divider{
+			a.split(splitDivider{
 				shown:  func() float32 { return a.terminalPct },
 				set:    func(v float32) { a.terminalPct = v },
 				reset:  defaultTerminalPct,
@@ -366,7 +366,7 @@ func (a *App) columnBlocks(c columnPlaces, right bool) {
 			}
 		})
 	case c.hasTop && c.hasBottom:
-		d := divider{
+		d := splitDivider{
 			shown: func() float32 { return a.monitorPct },
 			set:   func(v float32) { a.monitorPct = v },
 			reset: defaultMonitorPct,

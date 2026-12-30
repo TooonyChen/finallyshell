@@ -25,7 +25,7 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					demoSession(a, "alpha", "10.0.0.1")
 					demoSession(a, "bravo", "10.0.0.2")
 					a.active, a.left.page = len(a.sessions)-1, page
-					text, label := "", "Other input"
+					text, label := ui.NewSignal(""), "Other input"
 					if lang == "zh-Hans" {
 						label = "其他输入框"
 					}
@@ -34,8 +34,7 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(s.Palette.Background)).Children(func() {
 							ui.Column().Style(s.Width(320), s.NoShrink(true)).Children(func() { a.sessionPanel() })
 							ui.Column().Style(s.Grow(1), s.Padding(16)).Children(func() {
-								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep text in a *ui.Signal and pass it
-								ui.TextInput(&text).Label(label)
+								ui.TextInput(text).Label(label)
 							})
 						})
 					}, 640, 360)
@@ -50,11 +49,11 @@ func TestSidebarSelectionKeepsAccent(t *testing.T) {
 					if !ok {
 						t.Fatalf("no sidebar row: %q", tt.Texts())
 					}
-					tt.ClickAt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+					tt.ClickAt(pt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2))
 					names := []string{"bravo"}
 					if page == leftConnections {
 						row, _ := tt.AccessByRole(role, "alpha")
-						tt.ClickAtWith(ui.Cmd, row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+						clickAtWith(tt, ui.Cmd, pt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2))
 						names = append(names, "alpha")
 					}
 					check := func() {

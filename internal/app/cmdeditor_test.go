@@ -37,6 +37,7 @@ func setCmdText(a *App, tt *ui.Tester, text string) {
 	st := a.cmdCode()
 	st.Buffer.Set(text)
 	st.Select(len(text), len(text))
+	a.changed()
 	tt.Frame()
 }
 
@@ -67,7 +68,7 @@ func clickRole(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	if b.Disabled {
 		t.Fatalf("%q is disabled", name)
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2))
 	tt.Frame()
 }
 
@@ -78,8 +79,8 @@ func openCmdOptions(t *testing.T, tt *ui.Tester) {
 	if !ok {
 		t.Fatalf("no Options; texts %q", tt.Texts())
 	}
-	tt.Press(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
-	tt.Release(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.Press(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2), 0)
+	tt.Release(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2))
 }
 
 // The toggle in the toolbar shows the editor beside the buttons, pressed
@@ -122,11 +123,11 @@ func TestCmdEditorToggle(t *testing.T) {
 	drag := func(by float32) {
 		t.Helper()
 		x := handle()
-		tt.Press(x, y)
+		tt.Press(pt(x, y), 0)
 		for i := float32(1); i <= 4; i++ {
-			tt.Move(x+by*i/4, y)
+			tt.MoveTo(pt(x+by*i/4, y))
 		}
-		tt.Release(x+by, y)
+		tt.Release(pt(x+by, y))
 		tt.Frame()
 	}
 	drag(-100)
@@ -151,8 +152,8 @@ func TestCmdEditorToggle(t *testing.T) {
 		t.Errorf("width %v leaves the buttons less than %v", w, cmdEditorLimits.second)
 	}
 	x := handle()
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	tt.ClickAt(pt(x, y))
+	tt.ClickAt(pt(x, y))
 	tt.Frame()
 	if w := a.quickUI.box.width; w != defaultCmdEditorWidth {
 		t.Errorf("width %v after a double click", w)
@@ -210,6 +211,7 @@ func TestCmdEditorSend(t *testing.T) {
 	// The key, in the text.
 	a.quickUI.box.focus = true
 	setCmdText(a, tt, "uptime\nwhoami")
+	a.changed()
 	tt.Key(ui.Cmd, ui.KeyEnter)
 	if got := conn.sent(t, s.term()); got != "uptime\rwhoami\r" {
 		t.Errorf("%s sent %q", cmdSendKey.label("linux", false), got)
@@ -224,6 +226,7 @@ func TestCmdEditorSend(t *testing.T) {
 
 	// Tab indents, and the text keeps the keyboard.
 	setCmdText(a, tt, "if true")
+	a.changed()
 	tt.Key(0, ui.KeyEnter)
 	tt.Key(0, ui.KeyTab)
 	tt.Type("echo")
@@ -299,6 +302,7 @@ func TestCmdEditorOptions(t *testing.T) {
 	}
 	// Cmd+Z brings it back.
 	a.quickUI.box.focus = true
+	a.changed()
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyZ)
 	if got := cmdText(a); got != "one\nthree" {
@@ -316,6 +320,7 @@ func TestCmdEditorOptions(t *testing.T) {
 // selectText selects bytes from to to of the editor's text.
 func selectText(a *App, tt *ui.Tester, from, to int) {
 	a.quickUI.box.code.Select(from, to)
+	a.changed()
 	tt.Frame()
 }
 
@@ -356,6 +361,7 @@ func TestCmdEditorWholeLines(t *testing.T) {
 	if got := cmdText(a); got != "cd /srv/app" {
 		t.Errorf("Clear after sending left %q", got)
 	}
+	a.changed()
 	tt.Key(ui.Cmd, ui.KeyZ)
 	if got := cmdText(a); got != text {
 		t.Errorf("undo gave %q", got)
@@ -420,6 +426,7 @@ func TestCmdEditorSearchPlaceholder(t *testing.T) {
 			tt.SetLocale(lang)
 			demoQuick(a, lang != "en")
 			a.bottomTab = tabCommands
+			a.changed()
 			tt.Frame()
 			search := func() ui.AccessInfo {
 				t.Helper()
@@ -440,9 +447,7 @@ func TestCmdEditorSearchPlaceholder(t *testing.T) {
 			// Its text in the field's room, at the default sizes.
 			var w float32
 			ui.NewTester(func() {
-				c := ui.Current()
-				// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-				w, _ = c.MeasureText(0, ui.Span{Text: f.Placeholder})
+				w = ui.ShapeText(f.Placeholder, style.Of(), 0).Width
 			}, 100, 100).Frame()
 			if w == 0 || w > f.Bounds.W {
 				t.Errorf("placeholder %q is %v wide, the field %v", f.Placeholder, w, f.Bounds.W)
@@ -488,6 +493,7 @@ func TestCmdEditorSendAll(t *testing.T) {
 	// From the panel window, which shows the editor too: no question now.
 	a.openPanelWindow(f.web1, tabCommands)
 	wt := f.p.show(t, panelKind(a.panelRowOf(f.web1)))
+	a.changed()
 	wt.Frame()
 	if !wt.HasText(locales.CmdEditorSaveAs()) {
 		t.Fatalf("no editor in the panel window: %q", wt.Texts())
@@ -521,11 +527,13 @@ func TestCmdEditorDisabled(t *testing.T) {
 		t.Error("Send disabled with text")
 	}
 	s.status = statusClosed
+	a.changed()
 	tt.Frame()
 	if !disabled() {
 		t.Error("Send enabled while not connected")
 	}
 	a.quickUI.box.focus = true
+	a.changed()
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyEnter)
 	if got := conn.sent(t, s.term()); got != "" {
@@ -533,6 +541,7 @@ func TestCmdEditorDisabled(t *testing.T) {
 	}
 	s.status = statusConnected
 	a.NewTab()
+	a.changed()
 	tt.Frame()
 	if !disabled() {
 		t.Error("Send enabled in a new tab")
@@ -616,6 +625,7 @@ func TestCmdEditorSaveAsCommand(t *testing.T) {
 	// The selection, with Enter off.
 	a.settings.CommandEditorNoEnter = true
 	selectLines(a, tt, 2, 2)
+	a.changed()
 	tt.Click(locales.CmdEditorSaveAs())
 	if ed := a.quickUI.ed; ed == nil || ed.text != "reboot" || ed.enter {
 		t.Errorf("window holds %+v", ed)
@@ -630,6 +640,7 @@ func TestCmdEditorRightColumn(t *testing.T) {
 	demoQuick(a, false)
 	showCmdEditor(t, a, tt)
 	a.setPanelOnRight(true)
+	a.changed()
 	tt.Frame()
 	tt.Frame()
 	left := winW - a.rightWidth
@@ -651,11 +662,11 @@ func TestCmdEditorRightColumn(t *testing.T) {
 	// The divider: dragged down, saved, read back.
 	x := left + a.rightWidth/2
 	_, y := handleNear(t, tt, x, head.Y-6, 0, -0.5, style.CursorResizeNS)
-	tt.Press(x, y)
+	tt.Press(pt(x, y), 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x, y+50*i/4)
+		tt.MoveTo(pt(x, y+50*i/4))
 	}
-	tt.Release(x, y+50)
+	tt.Release(pt(x, y+50))
 	tt.Frame()
 	if a.quickUI.box.pct <= defaultCmdEditorPct {
 		t.Fatalf("share %v after the drag", a.quickUI.box.pct)
@@ -670,6 +681,7 @@ func TestCmdEditorRightColumn(t *testing.T) {
 
 	// Wide enough, it is beside them again.
 	a.rightWidth = 900
+	a.changed()
 	tt.Frame()
 	tt.Frame()
 	head, _ = tt.Find(locales.CmdEditorSaveAs())
@@ -705,6 +717,7 @@ func TestCmdEditorShots(t *testing.T) {
 				c.SetMenuPresentation(ui.PopoverMenus)
 				a.View()
 			}, winW, winH)
+			a.changed()
 			tt.SetLocale(lang)
 			p.tt = tt
 			tt.Frame()
@@ -725,6 +738,7 @@ func TestCmdEditorShots(t *testing.T) {
 			tt.CloseMenu()
 
 			a.setTarget(targetAll)
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "cmdeditor-target-all-"+short+".png")
 			clickSend(t, tt, locales.CmdEditorSendSelection())
@@ -733,15 +747,18 @@ func TestCmdEditorShots(t *testing.T) {
 			tt.Frame()
 
 			a.setPanelOnRight(true)
+			a.changed()
 			tt.Frame()
 			tt.Frame()
 			saveShot(t, tt, "cmdeditor-right-column-"+short+".png")
 			a.setTarget(targetCurrent)
 			a.quickUI.box.shown = false
+			a.changed()
 			tt.Frame()
 			tt.Frame()
 			saveShot(t, tt, "cmdeditor-right-column-hidden-"+short+".png")
 			a.setPanelOnRight(false)
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "cmdeditor-hidden-"+short+".png")
 		})

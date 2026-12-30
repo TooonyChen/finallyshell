@@ -51,21 +51,24 @@ func TestMoveSessionToWindows(t *testing.T) {
 	panel, _ := panelWin(t, a, p, web, tabFiles)
 	a.active = 0
 	first := a.wins[0]
+	a.changed()
 	tt.Frame()
 
 	// A new tab has no such items; a session's menu has no "Move to
 	// window" while there is no other window.
 	a.NewTab()
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected()))
+	tt.RightClickAt(pt(rowCenter(t, tt, locales.NotConnected())))
 	if menu := tt.Menu(); slices.Contains(menu, locales.MoveToNewWindow()) {
 		t.Errorf("a new tab's menu %q", menu)
 	}
 	tt.CloseMenu()
 	a.closeSession(a.current())
 	a.active = 0
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, "db-1"))
+	tt.RightClickAt(pt(rowCenter(t, tt, "db-1")))
 	menu := tt.Menu()
 	if i := slices.Index(menu, locales.MoveToNewWindow()); i != 2 || slices.Contains(menu, locales.MoveToWindow()) {
 		t.Errorf("menu %q", menu)
@@ -128,7 +131,7 @@ func TestMoveSessionToWindows(t *testing.T) {
 
 	// Back, from the second window's own menu, which lists the first.
 	two.Frame()
-	two.RightClickAt(rowCenter(t, two, "web-1"))
+	two.RightClickAt(pt(rowCenter(t, two, "web-1")))
 	two.Frame()
 	if err := two.ChooseMenuItem(locales.MoveToWindow(), locales.WindowInList(1, "")); err != nil {
 		t.Fatalf("%v; menu %q", err, two.Menu())
@@ -149,6 +152,7 @@ func TestMoveSessionToWindows(t *testing.T) {
 	if web.status != statusConnected || web.client != client || web.term() != term {
 		t.Error("the session did not stay connected")
 	}
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.SessionsTitle(2)) {
 		t.Errorf("texts %q", tt.Texts())
@@ -182,6 +186,7 @@ func TestCloseSessionWindow(t *testing.T) {
 	if p.userClose(second.kind) {
 		t.Fatal("closed without asking")
 	}
+	a.changed()
 	p.until(t, "the canceled close", func() bool {
 		return len(p.questions()) == 1 && !second.askingCloseSession
 	})
@@ -306,6 +311,7 @@ func TestWindowsOwnTheirDialogs(t *testing.T) {
 	if p.focused[len(p.focused)-1] != second.kind {
 		t.Errorf("focused %v", p.focused)
 	}
+	a.changed()
 	p.until(t, "the session to fail", func() bool { return selectedIn(second).status != statusConnecting })
 
 	p.userClose(second.kind)
@@ -315,6 +321,7 @@ func TestWindowsOwnTheirDialogs(t *testing.T) {
 		t.Errorf("first rows %q", got)
 	}
 	_ = db
+	a.changed()
 	p.until(t, "the sessions to fail", func() bool {
 		return !slices.ContainsFunc(a.sessions, func(s *Session) bool { return s.status == statusConnecting })
 	})
@@ -330,9 +337,9 @@ func TestOpenInNewWindow(t *testing.T) {
 			t.Cleanup(a.CloseAll)
 			unreachable(a)
 			a.NewTab()
+			a.changed()
 			tt.Frame()
-			// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-			connMenu(tt, "raspberry", locales.OpenInNewWindow())
+			connMenu(t, tt, "raspberry", locales.OpenInNewWindow())
 			if len(a.wins) != 2 {
 				t.Fatalf("%d windows", len(a.wins))
 			}
@@ -356,15 +363,16 @@ func TestOpenInNewWindow(t *testing.T) {
 			// with the connections chosen.
 			a.in(second, a.openManager)
 			mt := p.show(t, WindowManager)
+			a.changed()
 			mt.Frame()
 			mt.Advance(time.Second)
 			x, y := rowCenter(t, mt, "web-1")
-			mt.ClickAt(x, y)
+			mt.ClickAt(pt(x, y))
 			mt.Frame()
 			x, y = rowCenter(t, mt, "vps")
-			mt.ClickAtWith(ui.Cmd, x, y)
+			clickAtWith(mt, ui.Cmd, pt(x, y))
 			mt.Frame()
-			mt.RightClickAt(rowCenter(t, mt, "vps"))
+			mt.RightClickAt(pt(rowCenter(t, mt, "vps")))
 			mt.Frame()
 			if err := mt.ChooseMenuItem(locales.OpenInNewWindow()); err != nil {
 				t.Fatalf("%v; menu %q", err, mt.Menu())
@@ -397,10 +405,12 @@ func TestSessionWindowScreenshots(t *testing.T) {
 					a.closeSession(s)
 				}
 			}
+			a.changed()
 			tt.Frame()
 			a.moveToWindow(web, nil)
 			second := a.wins[1]
 			two := p.show(t, second.kind)
+			a.changed()
 			two.Frame()
 			tt.Frame()
 			for _, want := range []string{"db-1", "staging", locales.SessionsTitle(2)} {
@@ -423,9 +433,10 @@ func TestSessionWindowScreenshots(t *testing.T) {
 				a.View()
 			}, 1280, 820)
 			mt.SetScale(2)
+			a.changed()
 			mt.SetLocale(lang)
 			mt.Frame()
-			mt.RightClickAt(rowCenter(t, mt, "db-1"))
+			mt.RightClickAt(pt(rowCenter(t, mt, "db-1")))
 			mt.Frame()
 			menu := mt.Menu()
 			if !slices.Contains(menu, locales.MoveToNewWindow()) || !slices.Contains(menu, locales.MoveToWindow()) {

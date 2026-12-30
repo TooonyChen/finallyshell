@@ -28,6 +28,7 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 	shows := map[string]color.RGBA{}
 	for i, s := range a.sessions {
 		a.active = i
+		a.changed()
 		tt.Frame()
 		shows[s.label()] = tt.Image().RGBAAt(termSpotX, termSpotY)
 	}
@@ -35,6 +36,7 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 		t.Fatalf("the terminals look alike: %v", shows)
 	}
 	a.active = selected
+	a.changed()
 	tt.Frame()
 	return a, tt, shows
 }
@@ -84,11 +86,11 @@ var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 			t.Fatalf("no close button; texts %q", tt.Texts())
 		}
 		_, y := rowCenter(t, tt, a.sessions[row].label())
-		tt.Move(btn.X+btn.W/2, y)
-		tt.ClickAt(btn.X+btn.W/2, y)
+		tt.MoveTo(pt(btn.X+btn.W/2, y))
+		tt.ClickAt(pt(btn.X+btn.W/2, y))
 	},
 	"menu": func(t *testing.T, a *App, tt *ui.Tester, row int) {
-		tt.RightClickAt(rowCenter(t, tt, a.sessions[row].label()))
+		tt.RightClickAt(pt(rowCenter(t, tt, a.sessions[row].label())))
 		if err := tt.ChooseMenuItem(locales.Close()); err != nil {
 			t.Fatalf("%v; menu %q", err, tt.Menu())
 		}

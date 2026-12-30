@@ -33,6 +33,7 @@ func TestSFTPMenuCustomization(t *testing.T) {
 	a, tt := f.a, f.tt
 	a.openOptions()
 	options := f.p.show(t, WindowOptions)
+	a.changed()
 	if err := options.Click(locales.OptionsSftpMenus()); err != nil {
 		t.Fatal(err)
 	}
@@ -55,10 +56,10 @@ func TestSFTPMenuCustomization(t *testing.T) {
 	if !ok {
 		t.Fatal("Edit is missing from the settings page")
 	}
-	options.Press(from.X+from.W/2, from.Y+from.H/2)
-	options.Move(from.X+from.W/2, from.Y+from.H/2)
-	options.Move(to.X+to.W/2, to.Y+1)
-	options.Release(to.X+to.W/2, to.Y+1)
+	options.Press(pt(from.X+from.W/2, from.Y+from.H/2), 0)
+	options.MoveTo(pt(from.X+from.W/2, from.Y+from.H/2))
+	options.MoveTo(pt(to.X+to.W/2, to.Y+1))
+	options.Release(pt(to.X+to.W/2, to.Y+1))
 	options.Frame()
 	saved := config.LoadSettings()
 	order := saved.SFTPMenuOrder.List()
@@ -91,7 +92,7 @@ func TestSFTPMenuCustomization(t *testing.T) {
 		t.Fatal("download toolbar button is missing")
 	}
 	r := button.Bounds
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.RightClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
 	if !slices.Contains(tt.Menu(), locales.Download()) {
 		t.Fatalf("download toolbar menu %q", tt.Menu())
 	}
@@ -124,7 +125,8 @@ func TestSFTPMenuSharedVisibilityAndCopyTarget(t *testing.T) {
 		t.Fatalf("copied %q", got)
 	}
 	f.showInTree(t, "/")
-	tt.RightClickAt(treeRowCenter(t, tt, "/"))
+	a.changed()
+	tt.RightClickAt(pt(treeRowCenter(t, tt, "/")))
 	menu = tt.Menu()
 	if len(menu) == 0 || menu[0] != locales.CopyPath() ||
 		slices.Contains(menu, locales.NewFolder()) || slices.Contains(menu, locales.NewFile()) {

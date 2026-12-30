@@ -507,17 +507,20 @@ func (a *App) revealPick(m *managerState) int {
 	return row
 }
 
+// dragRows is what dragging the rows of the tree drags.
+func (m *managerState) dragRows(rows []int) any {
+	lines := m.tree.lines()
+	var items managerDrag
+	for _, r := range rows {
+		items = append(items, lines[r].it)
+	}
+	return items
+}
+
 // treeList has list, the rows of the tree of m, choose, drag and follow
 // what m asks: the item to reveal, and the focus.
 func (a *App) treeList[T any](m *managerState, list *ui.ListElement[T, managerItem]) {
-	list.Select(m.cursor).SelectMany(m.selected).DragRows(func(rows []int) any {
-		lines := m.tree.lines()
-		var items managerDrag
-		for _, r := range rows {
-			items = append(items, lines[r].it)
-		}
-		return items
-	})
+	list.Select(m.cursor).SelectMany(m.selected).DragRows(m.dragRows)
 	a.follow(func() {
 		if m.pick != nil {
 			if row := a.revealPick(m); row >= 0 {

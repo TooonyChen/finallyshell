@@ -140,8 +140,9 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	// Collapsed, the tab of the panel's own (Processes) opens it too.
 	for _, tab := range []int{tabNetwork, tabProcesses} {
 		a.setBottomPanelHidden(true)
+		a.changed()
 		tt.Frame()
-		if err := tt.Click(a.bottomTabs()[tab].label); err != nil {
+		if err := tt.Click(a.bottomTabs()[tab].label()); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
@@ -152,6 +153,7 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 
 	// Full screen shows the terminal alone: the key does nothing there.
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	tt.Key(k.Mods, k.Key)
 	tt.Frame()
@@ -166,6 +168,7 @@ func TestBottomPanelOpenedByTabs(t *testing.T) {
 	a, _, tt, web, _ := panelApp(t)
 	a.bottomTab = tabFiles
 	a.setBottomPanelHidden(true)
+	a.changed()
 	tt.Frame()
 	if err := tt.Click("mysqld"); err != nil {
 		t.Fatal(err)
@@ -181,6 +184,7 @@ func TestBottomPanelOpenedByTabs(t *testing.T) {
 	a.setBottomPanelHidden(true)
 	a.bottomTab = tabNetwork
 	a.setPanelMaximized(web, true)
+	a.changed()
 	tt.Frame()
 	if _, ok := tt.Find(locales.ShowPanel()); ok {
 		t.Error("Show panel on a maximized panel")

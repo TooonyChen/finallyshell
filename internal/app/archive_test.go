@@ -42,6 +42,7 @@ func archiveFixture(t *testing.T) (*App, *fakePlatform, *Session, string, *ui.Te
 	}, 1280, 820)
 	p.tt = tt
 	a.openDir(s, remote)
+	a.changed()
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
 	return a, p, s, remote, tt
 }
@@ -110,7 +111,7 @@ func sameTree(t *testing.T, want, got string) {
 func tableMenu(t *testing.T, tt *ui.Tester, name string) []string {
 	t.Helper()
 	tt.CloseMenu()
-	tt.RightClickAt(rowCenter(t, tt, name))
+	tt.RightClickAt(pt(rowCenter(t, tt, name)))
 	tt.Frame()
 	return tt.Menu()
 }
@@ -136,14 +137,16 @@ func TestArchiveMenus(t *testing.T) {
 	// Both chosen: a file and a folder go in one archive.
 	s.files.chosen.Add("notes.txt")
 	tt.CloseMenu()
+	a.changed()
 	tt.Frame()
 	if !s.files.archivable(s.files.chosenNames()) {
 		t.Error("two items are not archivable")
 	}
-	s.files.chosen.Remove("notes.txt")
+	s.files.chosen.Delete("notes.txt")
 
 	// The toolbar's buttons.
 	tt.CloseMenu()
+	a.changed()
 	if err := tt.RightClick(locales.UploadFolder()); err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +171,7 @@ func TestArchiveMenus(t *testing.T) {
 		t.Fatalf("job %+v", j)
 	}
 	a.bottomTab = 1
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.TransferFailed(locales.ArchiveNoShell())) || !tt.HasText(locales.DownloadArchiveDirection()+" → "+p.downloads) {
 		t.Errorf("no failed archive row; texts %q", tt.Texts())
@@ -189,6 +193,7 @@ func TestArchiveMenus(t *testing.T) {
 
 	// Upload as archive, from the table's menu, and again over SFTP.
 	a.bottomTab = 0
+	a.changed()
 	tt.Frame()
 	local := t.TempDir()
 	writeTree(t, filepath.Join(local, "assets"), 6)
@@ -203,6 +208,7 @@ func TestArchiveMenus(t *testing.T) {
 		t.Fatalf("upload %+v", up)
 	}
 	a.retryOverSFTP(up)
+	a.changed()
 	p.until(t, "the SFTP upload", idle(a))
 	if last := a.transfers.jobs[len(a.transfers.jobs)-1]; last.archive || last.state != transferDone {
 		t.Fatalf("upload over SFTP: %+v", last)
@@ -215,6 +221,7 @@ func TestArchiveMenus(t *testing.T) {
 	os.RemoveAll(filepath.Join(remote, "assets"))
 	a.openDir(s, remote)
 	p.SetLocale("zh-Hans")
+	a.changed()
 	p.until(t, "the listing", func() bool { return !s.files.loading && len(s.files.entries) == 2 })
 	menu = tableMenu(t, tt, locales.KindFolder())
 	if !slices.Contains(menu, "打包下载") || !slices.Contains(menu, "打包上传…") {
@@ -231,7 +238,8 @@ func TestArchiveTreeMenu(t *testing.T) {
 	f.a.openDir(f.s, f.dir)
 	f.settled(t)
 	f.showInTree(t, filepath.Join(f.dir, "srv"))
-	f.tt.RightClickAt(treeRowCenter(t, f.tt, filepath.Join(f.dir, "srv")))
+	f.a.changed()
+	f.tt.RightClickAt(pt(treeRowCenter(t, f.tt, filepath.Join(f.dir, "srv"))))
 	if menu := f.tt.Menu(); !slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("folder menu %q", menu)
 	}
@@ -248,6 +256,7 @@ func TestArchiveTreeMenu(t *testing.T) {
 		t.Error("cannot retry")
 	}
 	f.a.retryOverSFTP(j)
+	f.a.changed()
 	f.p.until(t, "the SFTP download", idle(f.a))
 	if _, err := os.Stat(filepath.Join(f.p.downloads, "srv", "www", "run.sh")); err != nil {
 		t.Error(err)
@@ -255,7 +264,7 @@ func TestArchiveTreeMenu(t *testing.T) {
 
 	f.tt.CloseMenu()
 	f.showInTree(t, "/")
-	f.tt.RightClickAt(treeRowCenter(t, f.tt, "/"))
+	f.tt.RightClickAt(pt(treeRowCenter(t, f.tt, "/")))
 	if menu := f.tt.Menu(); slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("root menu %q", menu)
 	}
@@ -363,6 +372,7 @@ func testArchiveTransfers(t *testing.T, a *App, p *fakePlatform, s *Session, hom
 	writeTree(t, filepath.Join(local, "site"), 400)
 	n := len(a.transfers.jobs)
 	a.uploadAs(s, []string{filepath.Join(local, "site")}, remote, true)
+	a.changed()
 	p.until(t, "the archive upload", func() bool { return len(a.transfers.jobs) == n+1 && a.transfers.active() == 0 })
 	if j := a.transfers.jobs[n]; j.state != transferDone || j.done != j.total || j.total < 400 {
 		t.Fatalf("archive upload: %v, %d of %d", j.err, j.done, j.total)
@@ -371,6 +381,7 @@ func testArchiveTransfers(t *testing.T, a *App, p *fakePlatform, s *Session, hom
 		t.Errorf("the link on the server: %v %v", fi, err)
 	}
 	a.downloadFrom(s, remote, []string{"site"}, "", true)
+	a.changed()
 	p.until(t, "the archive download", func() bool { return len(a.transfers.jobs) == n+2 && a.transfers.active() == 0 })
 	j := a.transfers.jobs[n+1]
 	if j.state != transferDone || j.local != filepath.Join(p.downloads, "site") {
@@ -390,8 +401,10 @@ func testArchiveTransfers(t *testing.T, a *App, p *fakePlatform, s *Session, hom
 		os.Symlink("file.txt", filepath.Join(links, "ok"))
 		n = len(a.transfers.jobs)
 		a.uploadAs(s, []string{links}, remote, true)
+		a.changed()
 		p.until(t, "the links' upload", func() bool { return len(a.transfers.jobs) == n+1 && a.transfers.active() == 0 })
 		a.downloadFrom(s, remote, []string{"links"}, "", true)
+		a.changed()
 		p.until(t, "the links' download", func() bool { return len(a.transfers.jobs) == n+2 && a.transfers.active() == 0 })
 		j := a.transfers.jobs[n+1]
 		slices.Sort(j.skipped.Outside)
@@ -405,6 +418,7 @@ func testArchiveTransfers(t *testing.T, a *App, p *fakePlatform, s *Session, hom
 	}
 
 	a.downloadFrom(s, remote, []string{"missing"}, "", true)
+	a.changed()
 	p.until(t, "the failing download", func() bool { return len(a.transfers.jobs) == n+3 && a.transfers.active() == 0 })
 	j = a.transfers.jobs[n+2]
 	var te *remotefs.TarError

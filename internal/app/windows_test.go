@@ -127,7 +127,7 @@ func (p *fakePlatform) show(t *testing.T, kind WindowKind) *ui.Tester {
 		t.Fatalf("no %s window open", kind)
 	}
 	if w.tt == nil {
-		w.tt = ui.NewTester(w.view, w.spec.Width, w.spec.Height)
+		w.tt = ui.NewTester(w.view, float32(w.spec.Width), float32(w.spec.Height))
 		w.tt.SetScale(2)
 		w.tt.SetLocale(p.locale)
 	}
@@ -210,6 +210,7 @@ func TestEscapeClosesWindow(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	tt.Key(0, ui.KeyEscape)
 	if a.windowOpen(WindowOptions) {
 		t.Error("Escape left the options window open")
@@ -225,6 +226,7 @@ func TestCmdWClosesWindowOnMac(t *testing.T) {
 		a, p := testApp(t)
 		a.openOptions()
 		tt := p.show(t, WindowOptions)
+		a.changed()
 		tt.Key(ui.Super, ui.KeyW)
 		if a.windowOpen(WindowOptions) == mac {
 			t.Errorf("mac %v: Cmd+W left the options window open: %v", mac, a.windowOpen(WindowOptions))
@@ -232,6 +234,7 @@ func TestCmdWClosesWindowOnMac(t *testing.T) {
 		rebind(&a.settings.Shortcuts, "darwin", scCloseTab, keyCombo{ui.Super | ui.Shift, ui.KeyW})
 		a.openOptions()
 		tt = p.show(t, WindowOptions)
+		a.changed()
 		tt.Key(ui.Super|ui.Shift, ui.KeyW)
 		if a.windowOpen(WindowOptions) == mac {
 			t.Errorf("mac %v: the close tab key left the options window open: %v", mac, a.windowOpen(WindowOptions))

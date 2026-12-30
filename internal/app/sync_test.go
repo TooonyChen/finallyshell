@@ -325,12 +325,14 @@ func TestSyncPage(t *testing.T) {
 	a.settings.Sync = config.SyncSettings{}
 	a.sync = syncState{}
 	a.openOptions()
-	a.optionsNav.Page = pageSync
+	a.optionsNav.Page.Set(pageSync)
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if !tt.HasText(locales.SyncIntro()) || tt.HasText(locales.SyncPassword()) {
 		t.Fatalf("sync off: %q", tt.Texts())
 	}
 	a.settings.Sync = config.SyncSettings{Provider: config.SyncGist}
+	a.changed()
 	tt.Frame()
 	p.until(t, "the secrets", func() bool { return a.sync.loaded })
 	for _, s := range []string{locales.SyncGistToken(), locales.SyncGistNewToken(), locales.SyncPassword(), locales.SyncIncludePasswords(), locales.SyncNow()} {
@@ -340,15 +342,18 @@ func TestSyncPage(t *testing.T) {
 	}
 	a.setSyncCredential("ghp_x")
 	a.setSyncPassword("pw")
+	a.changed()
 	p.until(t, "the store", storeSettled(a, p))
 	if p.stored[syncCredentialKey(config.SyncGist)] != "ghp_x" || p.stored[syncPasswordKey] != "pw" {
 		t.Fatalf("store %v", p.stored)
 	}
 	a.settings.Sync = config.SyncSettings{Provider: config.SyncWebDAV, WebDAVURL: "https://dav.jianguoyun.com/dav/finallyshell/", WebDAVUser: "me@example.com", Auto: true, Passwords: true}
 	a.sync.loaded = false
+	a.changed()
 	tt.Frame()
 	p.until(t, "the secrets", func() bool { return a.sync.loaded })
 	a.setSyncCredential("app-password")
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "options-sync-en.png")
 	d.sync(t)

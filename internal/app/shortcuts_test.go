@@ -242,11 +242,12 @@ func openShortcutsPage(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 	t.Helper()
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if err := tt.Click(locales.OptionsShortcuts()); err != nil {
 		t.Fatal(err)
 	}
-	if a.optionsNav.Page != pageShortcuts {
-		t.Fatalf("page %q", a.optionsNav.Page)
+	if a.optionsNav.Page.Peek() != pageShortcuts {
+		t.Fatalf("page %q", a.optionsNav.Page.Peek())
 	}
 	return tt
 }
@@ -401,7 +402,7 @@ func TestReconnectKey(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
-	tt.ClickAt(760, 260) // in the terminal area
+	tt.ClickAt(pt(760, 260)) // in the terminal area
 	tt.Key(0, ui.KeyEnter)
 	if s.status != statusConnecting {
 		t.Fatalf("Enter: status %v", s.status)

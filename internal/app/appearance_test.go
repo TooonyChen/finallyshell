@@ -220,9 +220,10 @@ func TestLookAppliesToOpenTerminals(t *testing.T) {
 // The Font page sets each part of the font, saved and read back.
 func TestFontPage(t *testing.T) {
 	a, p := testApp(t)
-	a.optionsNav.Page = pageFont
+	a.optionsNav.Page.Set(pageFont)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	tt.Frame()
 	for _, s := range []string{locales.FontFamily(), locales.FontSize(), locales.FontLineHeight(), locales.FontWeight(), locales.FontLigatures(), locales.LookPreview(), "tester@web-1"} {
 		if !tt.HasText(s) {
@@ -297,9 +298,10 @@ func TestFontPage(t *testing.T) {
 // filters, and the one clicked colors the terminals.
 func TestColorsPage(t *testing.T) {
 	a, p := testApp(t)
-	a.optionsNav.Page = pageColors
+	a.optionsNav.Page.Set(pageColors)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	tt.Frame()
 	for _, s := range []string{"Tomorrow Night", locales.ThemeDefault(), locales.ThemesSource(), "tester@web-1"} {
 		if !tt.HasText(s) {
@@ -309,6 +311,7 @@ func TestColorsPage(t *testing.T) {
 	saveShot(t, tt, "options-colors-en.png")
 
 	a.look.themeQuery = "dracula"
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("Dracula") || tt.HasText("Tomorrow Night") {
 		t.Fatalf("the search shows %q", tt.Texts())
@@ -326,11 +329,13 @@ func TestColorsPage(t *testing.T) {
 	saveShot(t, tt, "options-colors-search-en.png")
 
 	a.look.themeQuery = "no theme is called this"
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.NoMatchingThemes()) || a.settings.TermTheme != "Dracula" {
 		t.Errorf("no match: %q, theme %q", tt.Texts(), a.settings.TermTheme)
 	}
 	a.look.themeQuery = ""
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.LookRestoreDefaults()); err != nil {
 		t.Fatal(err)
@@ -362,6 +367,7 @@ func TestLookPagesInChinese(t *testing.T) {
 		{"配色", []string{"Tomorrow Night", "默认", "预览"}, "options-colors-zh.png"},
 		{"背景图片", []string{"图片", "选择…", "移除", "填充方式", "铺满", "完整显示", "平铺", "不透明度"}, "options-background-zh.png"},
 	} {
+		a.changed()
 		if err := tt.Click(pg.title); err != nil {
 			t.Fatal(err)
 		}
@@ -389,6 +395,7 @@ func TestLookPagesInChinese(t *testing.T) {
 func waitBackground(t *testing.T, a *App, p *fakePlatform) *ui.Bitmap {
 	t.Helper()
 	a.backgroundImage()
+	a.changed()
 	p.until(t, "the background read", func() bool { return a.look.image != nil || a.look.imageErr != nil })
 	return a.look.image
 }
@@ -425,9 +432,10 @@ func TestBackgroundImage(t *testing.T) {
 	a, p := testApp(t)
 	src := filepath.Join(t.TempDir(), "sea.png")
 	data := writeImage(t, src, 320, 200)
-	a.optionsNav.Page = pageBackground
+	a.optionsNav.Page.Set(pageBackground)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.BackgroundNone()) {
 		t.Errorf("no image: %q", tt.Texts())
@@ -456,6 +464,7 @@ func TestBackgroundImage(t *testing.T) {
 		t.Fatalf("image %v, error %v", a.look.image, a.look.imageErr)
 	}
 	a.changeTerminalSettings(func() { a.settings.TermBackgroundOpacity = 45 })
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("45%") {
 		t.Errorf("opacity: %q", tt.Texts())
@@ -481,13 +490,16 @@ func TestBackgroundImage(t *testing.T) {
 	plain := a.termColors().Background
 	x := int(a.sideWidth) + 500
 	y := int(820*a.terminalPct/100) - 40
+	a.changed()
 	if px := main.Image().RGBAAt(x, y); px.R == plain.R && px.G == plain.G && px.B == plain.B {
 		t.Errorf("at %d,%d the plain background %v shows", x, y, px)
 	}
 	a.changeTerminalSettings(func() { a.settings.TermBackgroundFit, a.settings.TermBackgroundOpacity = config.BackgroundTile, 60 })
+	a.changed()
 	main.Frame()
 	saveShot(t, main, "terminal-background-tile-en.png")
 	a.changeTerminalSettings(func() { a.settings.TermBackgroundFit = config.BackgroundContain })
+	a.changed()
 	main.Frame()
 	saveShot(t, main, "terminal-background-contain-en.png")
 
@@ -520,9 +532,10 @@ func TestBackgroundImage(t *testing.T) {
 func TestBackgroundImageErrors(t *testing.T) {
 	a, p := testApp(t)
 	dir := t.TempDir()
-	a.optionsNav.Page = pageBackground
+	a.optionsNav.Page.Set(pageBackground)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	tt.Frame()
 
 	good := filepath.Join(dir, "good.png")

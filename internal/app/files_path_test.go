@@ -42,12 +42,13 @@ func TestFilePathBar(t *testing.T) {
 		if !ok {
 			t.Fatal("path editor button is missing")
 		}
-		tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+		tt.ClickAt(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2))
 	}
 	a.openDir(s, child)
 	waitDir(child)
 	checkInput := func(want string) {
 		t.Helper()
+		a.changed()
 		in, ok := tt.AccessByRole(ui.RoleTextField, locales.EditRemotePath())
 		if !ok || in.Value != want {
 			t.Fatalf("path input = %q, present %v; want %q", in.Value, ok, want)
@@ -68,6 +69,7 @@ func TestFilePathBar(t *testing.T) {
 	options := p.show(t, WindowOptions)
 	choose := func(label string) {
 		t.Helper()
+		a.changed()
 		if err := options.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -83,6 +85,7 @@ func TestFilePathBar(t *testing.T) {
 	}
 	a.openDir(s, child)
 	waitDir(child)
+	a.changed()
 	if !tt.HasText("project files") || len(s.files.entries) != 1 || s.files.entries[0].Name != "readme.txt" {
 		t.Fatalf("child was not shown: %q, entries %v", tt.Texts(), s.files.entries)
 	}
@@ -121,7 +124,7 @@ func TestFilePathBar(t *testing.T) {
 		t.Fatalf("invalid path left editing=%v, directory=%q", s.files.pathEditing, s.files.cwd)
 	}
 
-	tt.SetSize(220, 70)
+	tt.Resize(220, 70)
 	click(locales.MoreParentFolders())
 	if err := tt.ChooseMenuItem(path.Base(home)); err != nil {
 		t.Fatalf("hidden ancestor: %v, menu %q", err, tt.Menu())

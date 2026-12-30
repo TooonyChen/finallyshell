@@ -53,6 +53,7 @@ func newSendFarm(t *testing.T) *sendFarm {
 	f.db1, f.c3 = addTerm(t, a, "db-1", "10.0.0.12", true)
 	a.NewTab()
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	return f
 }
@@ -82,6 +83,7 @@ func TestSendTargetAll(t *testing.T) {
 	a, tt := f.a, f.tt
 	demoQuick(a, false)
 	a.bottomTab = tabCommands // the panel row's name says Commands too
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
@@ -140,6 +142,7 @@ func TestSendTargetAll(t *testing.T) {
 	a.openPanelWindow(f.web1, tabCommands)
 	panel := a.panelRowOf(f.web1)
 	wt := f.p.show(t, panelKind(panel))
+	a.changed()
 	wt.Frame()
 	if err := wt.Click("Ports"); err != nil {
 		t.Fatalf("%v; texts %q", err, wt.Texts())
@@ -149,6 +152,7 @@ func TestSendTargetAll(t *testing.T) {
 
 	// The bar: its own session alone, and the bar is emptied.
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	focusBar(t, tt)
 	tt.Type("uptime")
@@ -164,6 +168,7 @@ func TestSendTargetAll(t *testing.T) {
 	// Not confirmed afresh: a new target still asks before the bar's
 	// sends, which are not the target's.
 	a.sendTo.confirmed = false
+	a.changed()
 	tt.Key(0, ui.KeyEscape) // back to the terminal
 	tt.Frame()
 	focusBar(t, tt)
@@ -188,6 +193,7 @@ func TestSendTargetAll(t *testing.T) {
 
 	// Back to Current session, and All again: asks again.
 	a.setTarget(targetCurrent)
+	a.changed()
 	tt.Frame()
 	tt.Click("Disk")
 	if a.sendTo.ask != nil {
@@ -195,6 +201,7 @@ func TestSendTargetAll(t *testing.T) {
 	}
 	f.want(t, "Current session", "df -h\r", "", "")
 	a.setTarget(targetAll)
+	a.changed()
 	tt.Frame()
 	tt.Click("Disk")
 	tt.Frame()
@@ -235,6 +242,7 @@ func TestSendTargetChosen(t *testing.T) {
 	a, tt := f.a, f.tt
 	demoQuick(a, false)
 	a.bottomTab = tabCommands
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
@@ -252,11 +260,11 @@ func TestSendTargetChosen(t *testing.T) {
 	// Every session is listed, with the one not connected; not the new
 	// tab nor the panel row.
 	for _, name := range []string{"web-1", "web-2", "db-1"} {
-		if _, ok := tt.Access(locales.SendToTip(name)); !ok {
+		if _, ok := tt.AccessNamed(locales.SendToTip(name)); !ok {
 			t.Errorf("%s not listed", name)
 		}
 	}
-	if _, ok := tt.Access(locales.SendToTip(locales.NewTab())); ok {
+	if _, ok := tt.AccessNamed(locales.SendToTip(locales.NewTab())); ok {
 		t.Error("the new tab is listed")
 	}
 	if err := tt.Click(locales.SendToTip("web-2")); err != nil {
@@ -307,6 +315,7 @@ func TestSendTargetChosen(t *testing.T) {
 	tt.Frame()
 	saveShot(t, tt, "send-to-chosen-zh.png")
 	a.sendTo.picking = "quick"
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "send-to-choose-zh.png")
 	a.sendTo.picking = ""
@@ -314,11 +323,13 @@ func TestSendTargetChosen(t *testing.T) {
 
 	// Closing web-2 and db-1 empties the set: Current session again.
 	a.closeSession(f.web2)
+	a.changed()
 	tt.Frame()
 	if a.sendTo.mode != targetChosen || !tt.HasText(locales.SendToSessions(1)) {
 		t.Errorf("after closing web-2: %+v", a.sendTo)
 	}
 	a.closeSession(f.db1)
+	a.changed()
 	tt.Frame()
 	if a.sendTo.mode != targetCurrent || len(a.sendTo.chosen) != 0 {
 		t.Errorf("after closing both: %+v", a.sendTo)

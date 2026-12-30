@@ -36,12 +36,12 @@ func dragApp(t *testing.T, placed bool, names ...string) (*App, *fakePlatform, *
 func startDrag(t *testing.T, tt *ui.Tester, name string, x, y float32) {
 	t.Helper()
 	x0, y0 := rowCenter(t, tt, name)
-	tt.Press(x0, y0)
-	tt.Move(x0, y0+8)
+	tt.Press(pt(x0, y0), 0)
+	tt.MoveTo(pt(x0, y0+8))
 	tt.Frame()
-	tt.Move((x0+x)/2, (y0+y)/2)
+	tt.MoveTo(pt((x0+x)/2, (y0+y)/2))
 	tt.Frame()
-	tt.Move(x, y)
+	tt.MoveTo(pt(x, y))
 	tt.Frame()
 }
 
@@ -50,7 +50,7 @@ func startDrag(t *testing.T, tt *ui.Tester, name string, x, y float32) {
 func dragRowTo(t *testing.T, tt *ui.Tester, name string, x, y float32) {
 	t.Helper()
 	startDrag(t, tt, name, x, y)
-	tt.Release(x, y)
+	tt.Release(pt(x, y))
 	for range 3 {
 		tt.Frame()
 	}
@@ -105,6 +105,7 @@ func TestDragSessionIntoWindow(t *testing.T) {
 	p.place(back.kind, ui.Rect{X: 1500, Y: 100, W: 1000, H: 700})
 	p.place(front.kind, ui.Rect{X: 1700, Y: 200, W: 1000, H: 700})
 	p.place(WindowMain, ui.Rect{X: 100, Y: 100, W: 1280, H: 820})
+	a.changed()
 	tt.Frame()
 
 	// The title bar of its own window: nothing moves.
@@ -143,6 +144,7 @@ func TestDragOnlySessionOfWindow(t *testing.T) {
 	p.place(second.kind, ui.Rect{X: 1500, Y: 100, W: 1280, H: 820})
 	two := p.show(t, second.kind)
 	two.SetScale(1)
+	a.changed()
 	two.Frame()
 
 	_, y := rowCenter(t, two, "db-1")
@@ -186,6 +188,7 @@ func TestDragSessionMovesNothing(t *testing.T) {
 	a, _, tt := dragApp(t, true, "web-1", "db-1")
 	a.NewTab()
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	want := []string{"web-1", "db-1", locales.NewTab()}
 	check := func(what string) {
@@ -202,7 +205,7 @@ func TestDragSessionMovesNothing(t *testing.T) {
 	startDrag(t, tt, "db-1", -300, y)
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	tt.Release(-300, y)
+	tt.Release(pt(-300, y))
 	for range 3 {
 		tt.Frame()
 	}
@@ -212,17 +215,18 @@ func TestDragSessionMovesNothing(t *testing.T) {
 	check("a new tab let go outside")
 
 	a.startRename(a.sessions[1])
+	a.changed()
 	tt.Frame()
 	field, ok := tt.Find(locales.Rename())
 	if !ok {
 		t.Fatal("no field")
 	}
-	tt.Press(field.X+4, field.Y+field.H/2)
+	tt.Press(pt(field.X+4, field.Y+field.H/2), 0)
 	for _, x := range []float32{field.X + 20, 0, -300} {
-		tt.Move(x, field.Y+field.H/2)
+		tt.MoveTo(pt(x, field.Y+field.H/2))
 		tt.Frame()
 	}
-	tt.Release(-300, field.Y+field.H/2)
+	tt.Release(pt(-300, field.Y+field.H/2))
 	for range 3 {
 		tt.Frame()
 	}
@@ -238,6 +242,7 @@ func TestDragSessionReorders(t *testing.T) {
 	panel, _ := panelWin(t, a, p, a.sessions[0], tabFiles)
 	a.NewTab()
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	if got := rowsOf(a.wins[0]); !slices.Equal(got, []string{"web-1", "web-1 | Files", "db-1", "cache-1", locales.NewTab()}) {
 		t.Fatalf("rows %q", got)
@@ -250,7 +255,7 @@ func TestDragSessionReorders(t *testing.T) {
 	if a.listDrop.to != 4 {
 		t.Errorf("the line is before row %d, want 4", a.listDrop.to)
 	}
-	tt.Release(x, y+6)
+	tt.Release(pt(x, y+6))
 	tt.Frame()
 	if got := rowsOf(a.wins[0]); !slices.Equal(got, []string{"db-1", "cache-1", "web-1", "web-1 | Files", locales.NewTab()}) {
 		t.Fatalf("after the drop: rows %q", got)
@@ -275,17 +280,18 @@ func TestDragSessionReorders(t *testing.T) {
 
 	// A click selects; a double click on a closed session reconnects it,
 	// asking its password first.
-	tt.ClickAt(rowCenter(t, tt, "cache-1"))
+	tt.ClickAt(pt(rowCenter(t, tt, "cache-1")))
 	tt.Frame()
 	if a.current().label() != "cache-1" {
 		t.Fatalf("the click selected %s", a.current().label())
 	}
 	db := a.sessions[4]
 	db.status = statusClosed
+	a.changed()
 	tt.Frame()
 	dx, dy := rowCenter(t, tt, "db-1")
-	tt.ClickAt(dx, dy)
-	tt.ClickAt(dx, dy) // a double click
+	tt.ClickAt(pt(dx, dy))
+	tt.ClickAt(pt(dx, dy)) // a double click
 	tt.Frame()
 	if a.current() != db {
 		t.Fatalf("the double click selected %s", a.current().label())
@@ -315,18 +321,19 @@ func TestDragSessionScrollsList(t *testing.T) {
 	if first == 0 {
 		t.Fatalf("the list did not scroll down: rows %d to %d", first, last)
 	}
-	tt.Move(x, top-12)
+	a.changed()
+	tt.MoveTo(pt(x, top-12))
 	for range 120 {
 		tt.Frame()
 	}
 	if first, last := a.sessList.Visible(); first != 0 {
 		t.Fatalf("the list did not scroll back up: rows %d to %d", first, last)
 	}
-	tt.Move(x, bottom)
+	tt.MoveTo(pt(x, bottom))
 	for range 60 {
 		tt.Frame()
 	}
-	tt.Release(x, bottom)
+	tt.Release(pt(x, bottom))
 	tt.Frame()
 	if i := slices.IndexFunc(a.sessions, func(s *Session) bool { return s.label() == "host-00" }); i < 20 {
 		t.Errorf("host-00 went to row %d", i)
@@ -348,7 +355,7 @@ func TestDragSessionShots(t *testing.T) {
 		startDrag(t, tt, "web-1", x+40, y+8)
 		saveShot(t, tt, "session-drag-"+lang+".png")
 		tt.Key(0, ui.KeyEscape)
-		tt.Release(x+40, y+8)
+		tt.Release(pt(x+40, y+8))
 		tt.Frame()
 		if a.sessions[0].label() != "web-1" {
 			t.Errorf("%s: Escape moved the row", lang)

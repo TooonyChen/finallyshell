@@ -78,6 +78,7 @@ func TestMonitorOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "monitor-right-panel-bottom-en.png")
 	p.SetLocale("zh-Hans")
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "monitor-right-panel-bottom-zh.png")
 	p.SetLocale("en")
@@ -89,6 +90,7 @@ func TestMonitorOnRight(t *testing.T) {
 
 	// A click on its process list still opens the Processes tab.
 	a.bottomTab = tabFiles
+	a.changed()
 	if err := tt.Click("mysqld"); err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +101,7 @@ func TestMonitorOnRight(t *testing.T) {
 
 	// The panel's bottom collapsed: its tab row under the terminal.
 	a.setBottomPanelHidden(true)
+	a.changed()
 	tt.Frame()
 	if r := find(t, tt, locales.TabFiles()); r.X > left || r.Y < 780 {
 		t.Errorf("collapsed tab row at %+v", r)
@@ -107,6 +110,7 @@ func TestMonitorOnRight(t *testing.T) {
 		t.Errorf("monitor at %+v with the panel collapsed", r)
 	}
 	a.setBottomPanelHidden(false)
+	a.changed()
 	tt.Frame()
 
 	// Back to the left, at the size it had.
@@ -135,6 +139,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	a, p, tt, web, _ := panelApp(t)
 	a.setMonitorOnRight(true)
 	a.setPanelOnRight(true)
+	a.changed()
 	tt.Frame()
 	cols0, rows0 := web.term().Size()
 	left := winW - a.rightWidth
@@ -148,6 +153,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "monitor-right-panel-right-en.png")
 	p.SetLocale("zh-Hans")
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "monitor-right-panel-right-zh.png")
 	p.SetLocale("en")
@@ -159,11 +165,11 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 		return y
 	}
 	y := handle()
-	tt.Press(x, y)
+	tt.Press(pt(x, y), 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x, y+100*i/4)
+		tt.MoveTo(pt(x, y+100*i/4))
 	}
-	tt.Release(x, y+100)
+	tt.Release(pt(x, y+100))
 	tt.Frame()
 	if a.rightMonitorPct <= defaultRightMonitorPct+5 {
 		t.Fatalf("rightMonitorPct %v after the drag", a.rightMonitorPct)
@@ -177,18 +183,18 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	}
 	// The monitor keeps its least height when dragged up all the way.
 	y = handle()
-	tt.Press(x, y)
+	tt.Press(pt(x, y), 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x, y-2000*i/4)
+		tt.MoveTo(pt(x, y-2000*i/4))
 	}
-	tt.Release(x, 0)
+	tt.Release(pt(x, 0))
 	tt.Frame()
 	if got := a.rightMonitorPct / 100 * (winH - 1); got < blockMinHeight(blockMonitor)-0.5 {
 		t.Errorf("monitor %v DIPs high, the least is %v", got, blockMinHeight(blockMonitor))
 	}
 	y = handle()
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	tt.ClickAt(pt(x, y))
+	tt.ClickAt(pt(x, y))
 	tt.Frame()
 	if a.rightMonitorPct != defaultRightMonitorPct {
 		t.Errorf("rightMonitorPct %v after a double click", a.rightMonitorPct)
@@ -227,6 +233,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 
 	// The panel back to the bottom: the monitor fills the column.
 	a.setPanelOnRight(false)
+	a.changed()
 	tt.Frame()
 	if r := find(t, tt, locales.TabFiles()); r.X > left {
 		t.Errorf("Files tab at %+v", r)
@@ -235,6 +242,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	// A maximized panel has the monitor beside it.
 	a.bottomTab = tabProcesses
 	a.setPanelMaximized(web, true)
+	a.changed()
 	tt.Frame()
 	if r := find(t, tt, locales.RestorePanel()); r.X > left || r.Y > 40 {
 		t.Errorf("the maximized panel's tab row at %+v", r)
@@ -247,6 +255,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	// Full screen shows the terminal alone.
 	a.active = 0
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	if tt.HasText(webIP) {
 		t.Error("the monitor in full screen")
@@ -259,6 +268,7 @@ func TestMonitorRightMenuShots(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			a, tt, _ := monitorPartsApp(t, lang)
 			a.setMonitorOnRight(true)
+			a.changed()
 			tt.Frame()
 			if err := tt.RightClick("IP 45.56.78.90"); err != nil {
 				t.Fatal(err)

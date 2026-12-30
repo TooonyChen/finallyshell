@@ -31,6 +31,7 @@ func TestImportMobaXterm(t *testing.T) {
 	_, tt := openImport(t, a, p)
 	// The chooser canceled: the window says what to choose.
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceMobaXterm())
+	a.changed()
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })
 	tt.Frame()
 	picks := p.typedPicks()

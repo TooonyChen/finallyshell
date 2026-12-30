@@ -28,11 +28,12 @@ func openTunnelsPage(t *testing.T, a *App, p *fakePlatform, h *config.Host) *ui.
 	t.Helper()
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	if err := tt.Click(locales.EditorPageTunnels()); err != nil {
 		t.Fatal(err)
 	}
-	if a.editor.nav.Page != editorTunnels {
-		t.Fatalf("page %q", a.editor.nav.Page)
+	if a.editor.nav.Page.Peek() != editorTunnels {
+		t.Fatalf("page %q", a.editor.nav.Page.Peek())
 	}
 	return tt
 }
@@ -48,6 +49,7 @@ func TestEditorTunnelsPage(t *testing.T) {
 			for _, want := range []string{locales.TunnelKindLocal(), locales.TunnelKindRemote(), locales.TunnelKindDynamic(),
 				"127.0.0.1:15432", "db.internal:5432", "127.0.0.1:8080", "127.0.0.1:3000", "127.0.0.1:1080", locales.TunnelSocks(),
 				"0.0.0.0:8443", locales.ColTunnelEnabled()} {
+				a.changed()
 				if !tt.HasText(want) {
 					t.Errorf("missing %q; texts %q", want, tt.Texts())
 				}
@@ -180,6 +182,7 @@ func TestEditorTunnelsCancelAndNone(t *testing.T) {
 	a.passwords["h1"] = "pw"
 	tt := openTunnelsPage(t, a, p, h)
 	a.editor.tunnels.row = 0
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.TunnelRemove()); err != nil {
 		t.Fatal(err)
@@ -195,6 +198,7 @@ func TestEditorTunnelsCancelAndNone(t *testing.T) {
 	}
 	tt = openTunnelsPage(t, a, p, h)
 	a.editor.tunnels.row = 0
+	a.changed()
 	tt.Frame()
 	tt.Click(locales.TunnelRemove())
 	tt.Click(locales.Ok())

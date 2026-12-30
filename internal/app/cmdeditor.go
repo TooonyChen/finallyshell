@@ -208,7 +208,7 @@ func (a *App) withCmdEditor(tab ui.Element, s *Session, live func() bool, comman
 		case cmdEditorHidden:
 			commands(buttons)
 		case cmdEditorUnder:
-			a.split(divider{
+			a.split(splitDivider{
 				shown:  func() float32 { return b.pct },
 				set:    func(v float32) { b.pct = v },
 				reset:  defaultCmdEditorPct,
@@ -218,7 +218,7 @@ func (a *App) withCmdEditor(tab ui.Element, s *Session, live func() bool, comman
 			}, pane).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
 		default:
 			commands(func() {
-				a.split(divider{
+				a.split(splitDivider{
 					shown:  func() float32 { return b.width },
 					set:    func(v float32) { b.width = v },
 					reset:  defaultCmdEditorWidth,

@@ -241,9 +241,11 @@ func TestNetworkWithoutLocations(t *testing.T) {
 		t.Errorf("the question: %v, Location %v", tt.HasText(ask), tt.HasText("Location"))
 	}
 	s.net.key = netGroup(t, s, "0.0.0.0:80").Key()
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "network-ask-en.png")
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	for _, want := range []string{"网络", "监听 IP", "远程 IP 数", "连接数", "上传速度", "下载", "暂不", "不再询问"} {
 		if !tt.HasText(want) {
@@ -254,6 +256,7 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	a.setLanguage("en")
 
 	// Not now: gone for this run, asked again at the next start.
+	a.changed()
 	if err := tt.Click(locales.GeoNotNow()); err != nil {
 		t.Fatal(err)
 	}
@@ -264,6 +267,7 @@ func TestNetworkWithoutLocations(t *testing.T) {
 
 	// A row's connections, IPs only.
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:80"))
+	a.changed()
 	tt.Frame()
 	for _, want := range []string{"0.0.0.0:80", "1.0.1.7", "114.114.114.114", "TIME-WAIT", "4 connections", "205.1 KB/s", "5.3 MB"} {
 		if !tt.HasText(want) {
@@ -275,12 +279,14 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	}
 	saveShot(t, tt, "network-nodata-en.png")
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "network-nodata-zh.png")
 	a.setLanguage("en")
 
 	// Don't ask again.
 	a.geo.notNow = [2]bool{}
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.GeoNever()); err != nil {
 		t.Fatal(err)
@@ -292,6 +298,7 @@ func TestNetworkWithoutLocations(t *testing.T) {
 
 	// The filter, and a sort.
 	s.net.filter = "dovecot"
+	a.changed()
 	tt.Frame()
 	if n := len(s.net.shown()); n != 1 || !tt.HasText("1 of 8 entries") {
 		t.Errorf("filtered: %d rows", n)
@@ -303,11 +310,12 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	s.net.filter = ""
 	// The column's header: the left panel's Connections page has the
 	// same text.
+	a.changed()
 	head, ok := tt.AccessByRole(ui.RoleColumnHeader, "Connections")
 	if !ok {
 		t.Fatalf("no Connections column; texts %q", tt.Texts())
 	}
-	tt.ClickAt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2)
+	tt.ClickAt(pt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2))
 	tt.Frame()
 	if v := s.net.shown(); s.net.sort.Column != "conns" || len(v[len(v)-1].Conns) != 4 {
 		t.Errorf("by connections: %+v", s.net.sort)
@@ -318,8 +326,10 @@ func TestNetworkWithoutLocations(t *testing.T) {
 		f.socks = append(f.socks, conn("tcp", "0.0.0.0:8443", "", "LISTEN", 9000, "caddy", 0, 0, 0, 0))
 	})
 	s.net.poll.pollNow()
+	a.changed()
 	p.until(t, "the new socket", func() bool { return len(s.net.snap.Groups) == 9 })
 	a.bottomTab = tabFiles
+	a.changed()
 	tt.Frame()
 	tt.Frame()
 	if s.net.poll.run != nil {
@@ -343,8 +353,10 @@ func TestNetworkLocations(t *testing.T) {
 		f.socks = append(f.socks, conn("tcp", "[2001:db8::5]:22", "[2606:4700::1111]:60022", "ESTAB", 5000, "sshd", 100, 50, 0, 0))
 	})
 	s.net.poll.pollNow()
+	a.changed()
 	p.until(t, "the IPv6 connection", func() bool { return len(netGroup(t, s, "[::]:22").Conns) == 1 })
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:80"))
+	a.changed()
 	if err := tt.Click(locales.GeoDownload()); err != nil {
 		t.Fatal(err)
 	}
@@ -364,8 +376,10 @@ func TestNetworkLocations(t *testing.T) {
 	// Asked about the IPv6 data, as an IPv6 peer showed.
 	askV6 := locales.GeoAskV6(geoDownloadSize(true))
 	s.net.poll.pollNow()
+	a.changed()
 	p.until(t, "the IPv6 question", func() bool { return tt.HasText(askV6) })
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:22"))
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.GeoLAN()) || !tt.HasText("美国 新泽西州") {
 		t.Errorf("sshd's connections: %q", tt.Texts())
@@ -373,9 +387,11 @@ func TestNetworkLocations(t *testing.T) {
 	a.geoNotNow(true)
 	s.net.key = netGroup(t, s, "0.0.0.0:80").Key()
 	s.net.tab = 0
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "network-locations-en.png")
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("归属地") {
 		t.Error("Chinese: no 归属地")
@@ -383,23 +399,27 @@ func TestNetworkLocations(t *testing.T) {
 	saveShot(t, tt, "network-locations-zh.png")
 	a.setLanguage("en")
 	a.geo.notNow[1] = false
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.GeoDownload()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the IPv6 data", func() bool { return a.geo.db[1] != nil })
 	a.openNetTab(s, netGroup(t, s, "[::]:22"))
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("美国 加利福尼亚州 旧金山 Cloudflare") || a.settings.GeoLocationsV6 != config.GeoOn {
 		t.Errorf("IPv6: %q", tt.Texts())
 	}
 	// Turned off in the options: no IPv6 locations, nothing looked up.
 	a.setLocationsV6(false)
+	a.changed()
 	tt.Frame()
 	if tt.HasText("美国 加利福尼亚州 旧金山 Cloudflare") || a.placeOf(netip.MustParseAddr("2606:4700::1111"), true) != "" || a.geo.pending["2606:4700::1111"] {
 		t.Error("IPv6 locations after turning them off")
 	}
 	a.setLocationsV6(true)
+	a.changed()
 	p.until(t, "the IPv6 data again", func() bool { return a.geo.db[1] != nil })
 	if gets, _ := g.requests(); slices.Index(gets, "/v6.xdb") != len(gets)-1 || len(gets) != 2 {
 		t.Errorf("downloads %v: the IPv6 file is read again, not downloaded", gets)
@@ -413,6 +433,7 @@ func TestNetworkLocations(t *testing.T) {
 	// shown, never a LAN address.
 	a.setOnline(true)
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:22"))
+	a.changed()
 	p.until(t, "the online answer", func() bool { return tt.HasText("美国 新泽西州 皮斯卡特维 Choopa") })
 	_, batches := g.requests()
 	var sent []string
@@ -428,6 +449,7 @@ func TestNetworkLocations(t *testing.T) {
 	// Asked once: the next frames send nothing more.
 	for range 3 {
 		s.net.poll.pollNow()
+		a.changed()
 		tt.Frame()
 	}
 	if _, b := g.requests(); len(b) != len(batches) {
@@ -447,6 +469,7 @@ func TestNetworkDownloadFails(t *testing.T) {
 	g.mu.Lock()
 	g.status = http.StatusInternalServerError
 	g.mu.Unlock()
+	a.changed()
 	if err := tt.Click(locales.GeoDownload()); err != nil {
 		t.Fatal(err)
 	}
@@ -457,6 +480,7 @@ func TestNetworkDownloadFails(t *testing.T) {
 		t.Errorf("texts %q, want %q", tt.Texts(), want)
 	}
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	if want := "无法下载位置数据：" + host + "：500 Internal Server Error；" + host + "：500 Internal Server Error"; !tt.HasText(want) {
 		t.Errorf("Chinese: %q, want %q", tt.Texts(), want)
@@ -469,6 +493,7 @@ func TestNetworkDownloadFails(t *testing.T) {
 	g.status = 0
 	g.block = make(chan struct{})
 	g.mu.Unlock()
+	a.changed()
 	if err := tt.Click(locales.Retry()); err != nil {
 		t.Fatal(err)
 	}
@@ -538,6 +563,7 @@ func TestNetworkTrace(t *testing.T) {
 	hold := holdBefore(t, f, steps["en"], 4)
 	a.startTrace(s, "8.8.8.8")
 	tr := s.net.tabs[s.net.tab].trace
+	a.changed()
 	p.until(t, "the first hops", func() bool { return tt.HasText("103.21.244.1") })
 	if !tr.running || tt.HasText("1.0.1.1") || tt.HasText("dns.google") || !tt.HasText("Melbourne Victoria Australia Cloudflare") || !tt.HasText("NextTrace") {
 		t.Errorf("running %v; texts %q", tr.running, tt.Texts())
@@ -554,6 +580,7 @@ func TestNetworkTrace(t *testing.T) {
 	a.setLanguage("zh-Hans")
 	hold = holdBefore(t, f, steps["cn"], 4)
 	a.runTrace(s, tr)
+	a.changed()
 	p.until(t, "the first hops in Chinese", func() bool { return tt.HasText("澳大利亚 维多利亚州 墨尔本 Cloudflare") })
 	if !tr.running || tt.HasText("dns.google") {
 		t.Errorf("running %v; texts %q", tr.running, tt.Texts())
@@ -586,6 +613,7 @@ func TestNetworkTrace(t *testing.T) {
 		}
 	})
 	a.startTrace(s, "1.0.1.1")
+	a.changed()
 	p.until(t, "the fallback", func() bool {
 		return tt.HasText(monitor.NextTraceInstall) && tt.HasText("41.00 ms") && !s.net.tabs[s.net.tab].trace.running
 	})
@@ -601,6 +629,7 @@ func TestNetworkTrace(t *testing.T) {
 		}
 	})
 	a.startTrace(s, "9.9.9.9")
+	a.changed()
 	p.until(t, "no tool", func() bool { return tt.HasText(locales.TraceNoTool()) })
 	if !tt.HasText(monitor.NextTraceInstall) {
 		t.Error("no install command")
@@ -609,6 +638,7 @@ func TestNetworkTrace(t *testing.T) {
 
 	// Typed: an address or host is checked first.
 	a.openTraceDialog(s, "")
+	a.changed()
 	tt.Frame()
 	tt.Type("bad host; rm -rf /")
 	tt.Key(0, ui.KeyEnter)
@@ -617,6 +647,7 @@ func TestNetworkTrace(t *testing.T) {
 		t.Fatalf("invalid: %q", tt.Texts())
 	}
 	a.network.dlg.target = "example.com"
+	a.changed()
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
@@ -627,6 +658,7 @@ func TestNetworkTrace(t *testing.T) {
 	// A host whose server monitor is off opens no exec channel for it.
 	s.Host.NoMonitor = true
 	a.startTrace(s, "8.8.8.8")
+	a.changed()
 	tt.Frame()
 	if len(f.traces) != 5 || !tt.HasText(locales.MonitorOff()) || tt.HasText(locales.TraceRouteTo()) {
 		t.Errorf("traced with the monitor off: %v", f.traces)
@@ -637,6 +669,7 @@ func TestNetworkTrace(t *testing.T) {
 	for len(s.net.tabs) > 0 {
 		a.closeNetTab(s, 0)
 	}
+	a.changed()
 	tt.Frame()
 }
 
@@ -644,9 +677,10 @@ func TestNetworkTrace(t *testing.T) {
 // the online lookups, and deleting the data.
 func TestNetworkOptionsPage(t *testing.T) {
 	a, p, _, _, g, _ := networkApp(t)
-	a.optionsNav.Page = pageNetwork
+	a.optionsNav.Page.Set(pageNetwork)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	tt.Frame()
 	for _, want := range []string{locales.OptionsNetwork(), locales.OptionShowLocations(geoDownloadSize(false)), locales.OptionGeoOnline(), locales.OptionTraceHeading(), locales.GeoCredit()} {
 		if !tt.HasText(want) {
@@ -655,9 +689,11 @@ func TestNetworkOptionsPage(t *testing.T) {
 	}
 	saveShot(t, tt, "options-network-en.png")
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "options-network-zh.png")
 	a.setLanguage("en")
+	a.changed()
 	tt.Frame()
 
 	if err := tt.Click(locales.OptionShowLocations(geoDownloadSize(false))); err != nil {
@@ -665,6 +701,7 @@ func TestNetworkOptionsPage(t *testing.T) {
 	}
 	p.until(t, "the data", func() bool { return a.locationsShown() })
 	a.geo.sizeKnown = false
+	a.changed()
 	p.until(t, "the size", func() bool {
 		tt.Frame()
 		return tt.HasText(locales.OptionGeoData(formatSize(int64(len(geotest.V4())))))

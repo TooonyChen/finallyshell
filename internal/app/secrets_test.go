@@ -152,6 +152,7 @@ func TestRememberedPasswordSurvivesRestart(t *testing.T) {
 	typeInto(t, tt, locales.FieldPort(), strconv.Itoa(srv.port))
 	typeInto(t, tt, locales.FieldUser(), "u")
 	typeInto(t, tt, locales.FieldPassword(), "secret")
+	a.changed()
 	p.until(t, "the store checked", func() bool { return a.secrets.state == storeUp })
 	tt.Frame()
 	if box, ok := tt.AccessByRole(ui.RoleCheckBox, locales.RememberPassword()); !ok || !box.Checked || box.Disabled {
@@ -173,6 +174,7 @@ func TestRememberedPasswordSurvivesRestart(t *testing.T) {
 	}
 	h := a.hosts.Live()[0]
 	key := hostSecretKey(h.ID, secretPassword)
+	a.changed()
 	p.until(t, "the password saved", func() bool { return p.secrets()[key] == "secret" })
 	if data, err := os.ReadFile(filepath.Join(config.Dir(), "hosts.json")); err != nil || strings.Contains(string(data), "secret") {
 		t.Errorf("hosts.json %s: %v", data, err)
@@ -204,6 +206,7 @@ func TestUncheckRememberDeletesSecret(t *testing.T) {
 	p.put(key, "stored")
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	p.until(t, "the saved password read", func() bool { return !a.editor.readingSecret })
 	if a.editor.password != "stored" || !a.editor.remember {
 		t.Fatalf("editor password %q remember %v", a.editor.password, a.editor.remember)
@@ -227,6 +230,7 @@ func TestUncheckRememberDeletesSecret(t *testing.T) {
 	// The editor shows the choice again, and checking it saves it back.
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
+	a.changed()
 	if box, _ := tt.AccessByRole(ui.RoleCheckBox, locales.RememberPassword()); box.Checked || a.editor.password != "stored" {
 		t.Errorf("remember box %+v, password %q", box, a.editor.password)
 	}
@@ -255,6 +259,7 @@ func TestWrongSavedPasswordAsksAgain(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
+	a.changed()
 	p.until(t, "the prompt", func() bool { settled(a.current())(); return a.pwOpen })
 	s := a.current()
 	if s.status != statusFailed || describeError(s.err) != locales.ErrAuthFailed() || a.pwNeed.store != key {
@@ -325,6 +330,7 @@ func TestPassphrasePrompt(t *testing.T) {
 	// None stored: the session fails at once, asking for it.
 	a.openSession(h)
 	s := a.current()
+	a.changed()
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	if a.pwNeed.store != key || !a.pwNeed.passphrase || !errors.Is(a.pwErr, sshx.ErrNeedPassphrase) || !a.pwRemember {
 		t.Fatalf("prompt for %+v, err %v", a.pwNeed, a.pwErr)
@@ -383,6 +389,7 @@ func TestPromptWithoutRemember(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	a.openSession(h)
+	a.changed()
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	if a.pwErr != nil || !a.pwRemember {
 		t.Errorf("prompt err %v remember %v", a.pwErr, a.pwRemember)
@@ -422,6 +429,7 @@ func TestSecretsUnavailable(t *testing.T) {
 	p.down = true
 	a.newConnection()
 	tt := editorWindow(t, a, p)
+	a.changed()
 	p.until(t, "the store checked", a.secretsUnavailable)
 	tt.Frame()
 	note := locales.SecretsUnavailable(storeName())
@@ -460,6 +468,7 @@ func TestSecretsUnavailable(t *testing.T) {
 	if !a.pwOpen {
 		t.Fatal("no prompt")
 	}
+	a.changed()
 	main.Frame()
 	if !main.HasText(note) {
 		t.Errorf("prompt; texts %q", main.Texts())
@@ -484,6 +493,7 @@ func TestStoreErrorsLoggedOnce(t *testing.T) {
 		a.hosts.Add(h)
 		a.pwOpen = false
 		a.openSession(h)
+		a.changed()
 		p.until(t, "the prompt", func() bool { return a.pwOpen && a.pwNeed.host == h })
 	}
 	if n := strings.Count(out.String(), "the user denied access"); n != 1 || a.secretsUnavailable() {
@@ -508,6 +518,7 @@ func TestDeleteHostForgetsSecrets(t *testing.T) {
 	p.put(hostSecretKey("h2", secretPassword), "pw2")
 	// As the manager's "Delete permanently" does.
 	a.deleteHostForever(gone)
+	a.changed()
 	p.until(t, "the secrets deleted", func() bool { return len(p.secrets()) == 1 })
 	if got := p.secrets(); got[hostSecretKey("h2", secretPassword)] != "pw2" {
 		t.Errorf("stored %v", got)
@@ -536,6 +547,7 @@ func TestDuplicateCopiesSecrets(t *testing.T) {
 	rowMenu(t, tt, "web-1", locales.Duplicate())
 	i := slices.IndexFunc(a.hosts.Hosts, func(x *config.Host) bool { return x.ID == "web-1" })
 	dup := a.hosts.Hosts[i+1]
+	a.changed()
 	p.until(t, "the secrets copied", a.secrets.queue.idle)
 	got := p.secrets()
 	if got[hostSecretKey(dup.ID, secretPassword)] != "pw" || got[hostSecretKey(dup.ID, secretProxyPassword)] != "ppw" ||
@@ -560,6 +572,7 @@ func TestDuplicateCopiesSecrets(t *testing.T) {
 	if other == dup || !other.NoRememberPassword {
 		t.Fatalf("second copy %+v", other)
 	}
+	a.changed()
 	p.until(t, "the store's calls", a.secrets.queue.idle)
 	for k := range p.secrets() {
 		if strings.HasPrefix(k, "host/"+other.ID+"/") {
@@ -586,6 +599,7 @@ func TestRememberedJumpHostPassword(t *testing.T) {
 	p.tt = tt
 
 	a.openSession(h)
+	a.changed()
 	for _, id := range []string{"t", "j"} {
 		p.until(t, "the prompt for "+id, func() bool { return a.pwOpen && a.pwNeed.key == id })
 		tt.Frame()
@@ -665,6 +679,7 @@ func TestRefusedJumpHostOfTwoAlike(t *testing.T) {
 	if s.status != statusConnected || len(a.sessions) != 1 {
 		t.Fatalf("status %d err %v", s.status, s.err)
 	}
+	a.changed()
 	p.until(t, "the password replaced", func() bool { return p.secrets()[hostSecretKey("j2", secretPassword)] == "secret" })
 }
 
@@ -680,6 +695,7 @@ func TestProxyPasswordStored(t *testing.T) {
 	key := hostSecretKey("h1", secretProxyPassword)
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	p.until(t, "the store read", func() bool { return !a.editor.readingProxySecret })
 	if err := tt.Click(locales.EditorPageProxy()); err != nil {
 		t.Fatal(err)
@@ -735,6 +751,7 @@ func TestSecretsOffTheUIThread(t *testing.T) {
 	a.openSession(h) // returns at once
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Frame()
 	p.until(t, "a call waiting", func() bool { return p.atGate() == 1 })
 	if a.pwOpen || len(a.sessions) != 0 || !a.editor.readingSecret {
@@ -760,6 +777,7 @@ func TestStoredPassphrase(t *testing.T) {
 	a.hosts.Add(h)
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	p.until(t, "the store read", func() bool { return !a.editor.readingSecret })
 	tt.Frame()
 	if !tt.HasText(locales.RememberPassphrase()) {
@@ -812,6 +830,7 @@ func TestSSHRememberedPassword(t *testing.T) {
 	key := hostSecretKey(h.ID, secretPassword)
 	p.put(key, "wrong-"+pass)
 	a.openSession(h)
+	a.changed()
 	p.until(t, "the prompt", func() bool { settled(a.current())(); return a.pwOpen })
 	s := a.current()
 	if s.status != statusFailed || sshx.Classify(s.err) != "auth" || !a.pwRemember {
@@ -820,6 +839,7 @@ func TestSSHRememberedPassword(t *testing.T) {
 	// A typo is not stored.
 	a.pwText = "typo-" + pass
 	a.passwordEntered()
+	a.changed()
 	p.until(t, "the prompt again", func() bool { return a.pwOpen && s.status == statusFailed })
 	p.until(t, "the store's calls", a.secrets.queue.idle)
 	if got := p.secrets()[key]; got != "wrong-"+pass {
@@ -827,6 +847,7 @@ func TestSSHRememberedPassword(t *testing.T) {
 	}
 	a.pwText = pass
 	a.passwordEntered()
+	a.changed()
 	p.until(t, "the connection", settled(s))
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))

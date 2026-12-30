@@ -80,6 +80,7 @@ func filesSession(t *testing.T, a *App, p *fakePlatform) (*Session, string, *ui.
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	a.openDir(s, remote)
+	a.changed()
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
 	return s, remote, tt
 }
@@ -98,6 +99,7 @@ func TestDownloadPopover(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(remote, "report.txt"), []byte("quarterly numbers"), 0o644)
 	a.download(s, []string{"report.txt", "missing.txt"}, "")
+	a.changed()
 	p.until(t, "the downloads", idle(a))
 	done, failed := a.transfers.jobs[0], a.transfers.jobs[1]
 	if done.state != transferDone || failed.state != transferFailed {
@@ -164,12 +166,14 @@ func TestDownloadPopover(t *testing.T) {
 	// The Transfers tab shows the same jobs.
 	a.transfers.popover.open = false
 	a.bottomTab = 1
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("missing.txt") || !tt.HasText("report.txt") {
 		t.Errorf("the tab differs; texts %q", tt.Texts())
 	}
 	a.bottomTab = 0
 	a.transfers.popover.open = true
+	a.changed()
 	tt.Frame()
 
 	p.SetLocale("zh-Hans")
@@ -266,6 +270,7 @@ func TestRetryNeedsConnectedSession(t *testing.T) {
 	a, p := testApp(t)
 	s, remote, tt := filesSession(t, a, p)
 	a.download(s, []string{"later.txt"}, "")
+	a.changed()
 	p.until(t, "the failed download", idle(a))
 	job := a.transfers.jobs[0]
 	if job.state != transferFailed || !a.canRetry(job) {
@@ -276,6 +281,7 @@ func TestRetryNeedsConnectedSession(t *testing.T) {
 	// Disconnected: Retry is disabled.
 	s.status = statusClosed
 	a.transfers.popover.open = true
+	a.changed()
 	tt.Frame()
 	tt.Click(locales.Retry())
 	a.retry(job)
@@ -288,6 +294,7 @@ func TestRetryNeedsConnectedSession(t *testing.T) {
 	old := job.sftp
 	s.sftp = localSFTP(t)
 	a.retry(job)
+	a.changed()
 	p.until(t, "the retry", idle(a))
 	if job.state != transferDone || job.sftp == old {
 		t.Errorf("state %d err %v, same client %v", job.state, job.err, job.sftp == old)
@@ -318,6 +325,7 @@ func TestAskWhereToSaveDownloads(t *testing.T) {
 	}
 
 	a.download(s, []string{"a.txt"}, "")
+	a.changed()
 	p.until(t, "the question", func() bool { return len(p.folderChoices()) == 1 })
 	p.drain()
 	if len(a.transfers.jobs) != 0 {
@@ -327,6 +335,7 @@ func TestAskWhereToSaveDownloads(t *testing.T) {
 	chosen := t.TempDir()
 	p.chooseFolder(chosen)
 	a.download(s, []string{"a.txt"}, "")
+	a.changed()
 	p.until(t, "the download", func() bool { return len(a.transfers.jobs) == 1 && a.transfers.active() == 0 })
 	if data, _ := os.ReadFile(filepath.Join(chosen, "a.txt")); string(data) != "a" {
 		t.Errorf("downloaded %q", data)
@@ -346,11 +355,12 @@ func TestTransfersOptions(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	if err := tt.Click(locales.OptionsTransfers()); err != nil {
 		t.Fatal(err)
 	}
 	if !tt.HasText(p.downloads) || !tt.HasText(locales.OptionAskDownloadDir()) {
-		t.Fatalf("page %q; texts %q", a.optionsNav.Page, tt.Texts())
+		t.Fatalf("page %q; texts %q", a.optionsNav.Page.Peek(), tt.Texts())
 	}
 
 	chosen := filepath.Join(t.TempDir(), "sftp")
@@ -398,6 +408,7 @@ func TestTransfersOptions(t *testing.T) {
 	// Choosing the system's folder is the default too.
 	p.chooseFolder(p.downloads)
 	a.chooseDownloadDir(WindowOptions)
+	a.changed()
 	p.until(t, "the dialog", func() bool { return !a.transfers.popover.choosing })
 	if a.settings.DownloadDir != "" {
 		t.Errorf("kept %q", a.settings.DownloadDir)
@@ -443,6 +454,7 @@ func TestShowTransfersOnAppIcon(t *testing.T) {
 	s, remote, _ := filesSession(t, a, p)
 	os.WriteFile(filepath.Join(remote, "big.bin"), make([]byte, 2_000_000), 0o644)
 	a.download(s, []string{"big.bin"}, "")
+	a.changed()
 	p.until(t, "the download", idle(a))
 	shows := p.iconShows
 	if len(shows) < 2 || shows[0].count != 1 || shows[len(shows)-1] != (iconShow{}) {

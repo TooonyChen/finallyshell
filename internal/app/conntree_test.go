@@ -38,7 +38,7 @@ func connRow(t *testing.T, tt *ui.Tester, name string) (x, y float32) {
 // submenu after the path before it.
 func connMenu(t *testing.T, tt *ui.Tester, name string, path ...string) {
 	t.Helper()
-	tt.RightClickAt(connRow(t, tt, name))
+	tt.RightClickAt(pt(connRow(t, tt, name)))
 	if err := tt.ChooseMenuItem(path...); err != nil {
 		t.Fatalf("%s: %v; menu %q", name, err, tt.Menu())
 	}
@@ -94,22 +94,24 @@ func TestConnectionPage(t *testing.T) {
 	saveShot(t, tt, "conntree-en.png")
 	// At the narrowest the sidebar goes, the header keeps its buttons.
 	a.sideWidth = sidebarLimits.first
+	a.changed()
 	tt.Frame()
-	if r, ok := tt.Access(locales.NewConnection()); !ok || r.Bounds.X+r.Bounds.W > a.sideWidth {
+	if r, ok := tt.AccessNamed(locales.NewConnection()); !ok || r.Bounds.X+r.Bounds.W > a.sideWidth {
 		t.Errorf("New connection at %+v, ok %v", r.Bounds, ok)
 	}
 	saveShot(t, tt, "conntree-narrow-en.png")
 	a.sideWidth = defaultSideWidth
+	a.changed()
 	tt.Frame()
 
 	// A folder closes with its arrow, and Right opens it again.
 	x, y := connRow(t, tt, "Production")
 	r, _ := tt.AccessByRole(ui.RoleTreeItem, "Production")
-	tt.ClickAt(r.Bounds.X+12, y)
+	tt.ClickAt(pt(r.Bounds.X+12, y))
 	if got := connShown(a); !slices.Equal(got, []string{"Production", "Lab", "  raspberry", "vps"}) {
 		t.Fatalf("closed: %q", got)
 	}
-	tt.ClickAt(x, y)
+	tt.ClickAt(pt(x, y))
 	tt.Key(0, ui.KeyRight)
 	if got := connShown(a); !slices.Equal(got, want) {
 		t.Fatalf("opened: %q", got)
@@ -129,7 +131,7 @@ func TestConnectionPage(t *testing.T) {
 	}
 	for _, s := range []string{"会话 (0)", "连接", "搜索连接", "Production"} {
 		if !tt.HasText(s) {
-			if _, ok := tt.Access(s); !ok {
+			if _, ok := tt.AccessNamed(s); !ok {
 				t.Errorf("missing %q; texts %q", s, tt.Texts())
 			}
 		}
@@ -151,10 +153,11 @@ func TestConnectFromPage(t *testing.T) {
 	}
 	a.NewTab()
 	tab := a.sessions[0]
+	a.changed()
 	tt.Frame()
 	x, y := connRow(t, tt, "web-2")
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y) // a double click
+	tt.ClickAt(pt(x, y))
+	tt.ClickAt(pt(x, y)) // a double click
 	if len(a.sessions) != 1 || tab.Host != a.hosts.Host("web-2") || a.current() != tab || a.left.page != leftConnections {
 		t.Fatalf("%d sessions, tab %v, page %d", len(a.sessions), tab.Host, a.left.page)
 	}
@@ -177,13 +180,14 @@ func TestConnectFromPage(t *testing.T) {
 	if _, ok := a.sessionDot(a.hosts.Host("web-1")); ok {
 		t.Error("a dot on a host with no session")
 	}
+	a.changed()
 	if !tt.HasText(locales.SessionsTitle(1)) {
 		t.Errorf("the count; texts %q", tt.Texts())
 	}
 
 	// Enter on the next one opens it in a tab of its own, the page still
 	// there.
-	tt.ClickAt(connRow(t, tt, "pg-main"))
+	tt.ClickAt(pt(connRow(t, tt, "pg-main")))
 	tt.Key(0, ui.KeyEnter)
 	if len(a.sessions) != 2 || a.sessions[1].Host != a.hosts.Host("pg") || a.left.page != leftConnections {
 		t.Fatalf("%d sessions", len(a.sessions))
@@ -196,6 +200,7 @@ func TestConnectFromPage(t *testing.T) {
 		}
 		return s.status == statusConnected || s.status == statusFailed
 	})
+	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "conntree-open-en.png")
 	p.SetLocale("zh-Hans")
@@ -216,7 +221,7 @@ func TestConnectFromPage(t *testing.T) {
 func TestConnectionPageSearch(t *testing.T) {
 	a, p, tt := connPageApp(t, "en")
 	r, _ := tt.AccessByRole(ui.RoleTreeItem, "Production")
-	tt.ClickAt(r.Bounds.X+12, r.Bounds.Y+r.Bounds.H/2) // closed
+	tt.ClickAt(pt(r.Bounds.X+12, r.Bounds.Y+r.Bounds.H/2)) // closed
 	if err := tt.Click(locales.SearchConnections()); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +280,7 @@ func TestConnectionPageSearch(t *testing.T) {
 func TestConnectionPageKeepsFolders(t *testing.T) {
 	a, p, tt := connPageApp(t, "en")
 	r, _ := tt.AccessByRole(ui.RoleTreeItem, "Production")
-	tt.ClickAt(r.Bounds.X+12, r.Bounds.Y+r.Bounds.H/2)
+	tt.ClickAt(pt(r.Bounds.X+12, r.Bounds.Y+r.Bounds.H/2))
 	r, _ = tt.AccessByRole(ui.RoleTreeItem, "Databases") // still open, inside
 	if ids := config.LoadSettings().ConnectionTreeExpanded; ids == nil || !slices.Equal(*ids, []string{"db", "lab"}) {
 		t.Fatalf("kept %v", ids)
@@ -297,7 +302,7 @@ func TestConnectionPageKeepsFolders(t *testing.T) {
 	}
 	// Opened, Databases is open still.
 	r, _ = tt2.AccessByRole(ui.RoleTreeItem, "Production")
-	tt2.ClickAt(r.Bounds.X+12, r.Bounds.Y+r.Bounds.H/2)
+	tt2.ClickAt(pt(r.Bounds.X+12, r.Bounds.Y+r.Bounds.H/2))
 	if got := connShown(b); !slices.Equal(got[:3], []string{"Production", "  Databases", "    pg-main"}) {
 		t.Errorf("rows %q", got)
 	}
@@ -322,11 +327,11 @@ func TestConnectionPageAndManager(t *testing.T) {
 	a, p, tt := connPageApp(t, "en")
 	a.openManager()
 	mw := p.show(t, WindowManager)
+	a.changed()
 	mw.Frame()
 
 	// Renamed on the page, with its menu and F2.
-	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "web-2", locales.Rename())
+	connMenu(t, tt, "web-2", locales.Rename())
 	if !tt.HasText(locales.RenameConnection()) {
 		t.Fatalf("no prompt; texts %q", tt.Texts())
 	}
@@ -335,7 +340,7 @@ func TestConnectionPageAndManager(t *testing.T) {
 	if !slices.Contains(shown(a), "  web-two") {
 		t.Errorf("manager %q", shown(a))
 	}
-	tt.ClickAt(connRow(t, tt, "Lab"))
+	tt.ClickAt(pt(connRow(t, tt, "Lab")))
 	tt.Key(0, ui.KeyF2)
 	answer(t, tt, "Homelab")
 	mw.Frame()
@@ -358,8 +363,7 @@ func TestConnectionPageAndManager(t *testing.T) {
 
 	// Deleted on the page: it asks first, as the page does not list the
 	// deleted hosts to restore.
-	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "web-1", locales.Delete())
+	connMenu(t, tt, "web-1", locales.Delete())
 	if a.hosts.Host("web-1").Deleted() || !tt.HasText(locales.DeleteHostTitle("web-1")) || !tt.HasText(locales.DeleteHostBody()) {
 		t.Fatalf("no question; texts %q", tt.Texts())
 	}
@@ -370,7 +374,7 @@ func TestConnectionPageAndManager(t *testing.T) {
 	if a.hosts.Host("web-1").Deleted() {
 		t.Fatal("Cancel deleted it")
 	}
-	tt.ClickAt(connRow(t, tt, "web-1"))
+	tt.ClickAt(pt(connRow(t, tt, "web-1")))
 	tt.Key(0, ui.KeyDelete)
 	if err := tt.Click(locales.Delete()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
@@ -380,8 +384,7 @@ func TestConnectionPageAndManager(t *testing.T) {
 		t.Errorf("page %q, manager %q", connShown(a), shown(a))
 	}
 	// A folder, asking as the manager does.
-	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "Homelab", locales.Delete())
+	connMenu(t, tt, "Homelab", locales.Delete())
 	if err := tt.Click(locales.Delete()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
@@ -435,10 +438,11 @@ func TestConnectionPageMenus(t *testing.T) {
 				a.View()
 			}, 1280, 820)
 			tt.SetScale(2)
+			a.changed()
 			tt.SetLocale(lang)
 			p.tt = tt
 			tt.Frame()
-			tt.RightClickAt(connRow(t, tt, "web-1"))
+			tt.RightClickAt(pt(connRow(t, tt, "web-1")))
 			tt.Frame()
 			for _, s := range []string{locales.Connect(), locales.Edit(), locales.Duplicate(), locales.Rename(), locales.MoveToFolder(), locales.CopyHost(), locales.Delete()} {
 				if !tt.HasText(s) {
@@ -447,7 +451,7 @@ func TestConnectionPageMenus(t *testing.T) {
 			}
 			saveShot(t, tt, "conntree-menu-"+lang+".png")
 			tt.CloseMenu()
-			tt.RightClickAt(connRow(t, tt, "Lab"))
+			tt.RightClickAt(pt(connRow(t, tt, "Lab")))
 			tt.Frame()
 			for _, s := range []string{locales.NewConnection(), locales.NewSubfolder(), locales.Rename(), locales.Delete()} {
 				if !tt.HasText(s) {
@@ -459,13 +463,11 @@ func TestConnectionPageMenus(t *testing.T) {
 	}
 
 	a, p, tt := connPageApp(t, "en")
-	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "web-1", locales.CopyHost())
+	connMenu(t, tt, "web-1", locales.CopyHost())
 	if got := tt.Clipboard(); got != "203.0.113.10" {
 		t.Errorf("copied %q", got)
 	}
-	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "web-1", locales.Duplicate())
+	connMenu(t, tt, "web-1", locales.Duplicate())
 	if !slices.Contains(connShown(a), "  web-1 (copy)") {
 		t.Errorf("rows %q", connShown(a))
 	}
@@ -473,15 +475,15 @@ func TestConnectionPageMenus(t *testing.T) {
 		t.Errorf("chosen %v", it)
 	}
 	// Edit opens the editor in the main window, not modal.
-	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "web-1", locales.Edit())
+	connMenu(t, tt, "web-1", locales.Edit())
 	if spec := p.windows[WindowEditor].spec; !a.windowOpen(WindowEditor) || spec.Parent != WindowMain || spec.Modal || a.editor.id != "web-1" {
 		t.Fatalf("editor %+v", spec)
 	}
 	a.closeWindow(WindowEditor)
 	// A new connection, with the folder chosen, goes in it and is chosen
 	// on the page.
-	tt.ClickAt(connRow(t, tt, "Lab"))
+	a.changed()
+	tt.ClickAt(pt(connRow(t, tt, "Lab")))
 	if err := tt.Click(locales.NewConnection()); err != nil {
 		t.Fatal(err)
 	}
@@ -498,8 +500,9 @@ func TestConnectionPageMenus(t *testing.T) {
 	}
 	// A new folder from the room past the rows, at the top.
 	a.connTree.tree.Open.Clear() // room past the rows
+	a.changed()
 	tt.Frame()
-	tt.RightClickAt(100, 790)
+	tt.RightClickAt(pt(100, 790))
 	if err := tt.ChooseMenuItem(locales.NewFolder()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -561,16 +564,16 @@ func TestHeaderOpensManager(t *testing.T) {
 			if a.left.page != leftSessions {
 				t.Fatalf("page %d", a.left.page)
 			}
-			if b, ok := tt.Access(locales.LocalTerminal()); ok {
+			if b, ok := tt.AccessNamed(locales.LocalTerminal()); ok {
 				t.Errorf("the header still has a Local terminal button: %+v", b.Bounds)
 			}
 			hover := func(name string) {
 				t.Helper()
 				r := headerManager(t, a, tt)
-				tt.Move(0, 0)
+				tt.MoveTo(pt(0, 0))
 				tt.Advance(2 * time.Second)
 				shown := countText(tt, locales.ConnectionManager())
-				tt.Move(r.X+r.W/2, r.Y+r.H/2)
+				tt.MoveTo(pt(r.X+r.W/2, r.Y+r.H/2))
 				tt.Advance(time.Second)
 				if countText(tt, locales.ConnectionManager()) != shown+1 {
 					t.Errorf("no tooltip; texts %q", tt.Texts())
@@ -579,11 +582,12 @@ func TestHeaderOpensManager(t *testing.T) {
 			}
 			hover("header-manager")
 			a.sideWidth = sidebarLimits.first
+			a.changed()
 			tt.Frame()
 			hover("header-manager-narrow")
 
 			r := headerManager(t, a, tt)
-			tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+			tt.ClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
 			if !a.windowOpen(WindowManager) || a.windowOpen(WindowEditor) {
 				t.Fatalf("manager %v, editor %v", a.windowOpen(WindowManager), a.windowOpen(WindowEditor))
 			}
@@ -592,7 +596,7 @@ func TestHeaderOpensManager(t *testing.T) {
 			}
 			focused := len(p.focused)
 			r = headerManager(t, a, tt)
-			tt.ClickAt(r.X+r.W/2, r.Y+r.H/2) // the fake panics on a second window of a kind
+			tt.ClickAt(pt(r.X+r.W/2, r.Y+r.H/2)) // the fake panics on a second window of a kind
 			if len(p.focused) != focused+1 || p.focused[len(p.focused)-1] != WindowManager {
 				t.Errorf("focused %v", p.focused)
 			}
@@ -613,7 +617,7 @@ func TestHeaderOpensManagerWithoutHosts(t *testing.T) {
 	t.Cleanup(a.CloseAll)
 	tt.Frame()
 	r := headerManager(t, a, tt)
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(pt(r.X+r.W/2, r.Y+r.H/2))
 	if !a.windowOpen(WindowManager) || a.windowOpen(WindowEditor) {
 		t.Fatalf("manager %v, editor %v", a.windowOpen(WindowManager), a.windowOpen(WindowEditor))
 	}

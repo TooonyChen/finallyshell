@@ -69,6 +69,7 @@ func TestAuditSSHReconnectAlternateMainTail(t *testing.T) {
 	srv.DropConnections()
 	p.until(t, "connection lost", func() bool { return s.status == statusClosed })
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "reconnected", func() bool { return s.status != statusConnecting })
 	if s.status != statusConnected || !strings.Contains(string(s.term().History()), "main row 11") {
 		t.Fatal("real SSH reconnect lost the main screen tail after mode 47")
@@ -88,6 +89,7 @@ func TestAuditSSHReconnectStaleSFTPFailure(t *testing.T) {
 	a.openSession(h)
 	s := a.current()
 	defer a.CloseAll()
+	a.changed()
 	p.until(t, "first SSH shell", func() bool {
 		if s.hostKeyQ != nil {
 			s.hostKeyQ.Answer <- true
@@ -107,6 +109,7 @@ func TestAuditSSHReconnectStaleSFTPFailure(t *testing.T) {
 	nextServer := sshtest.StartSFTP(t, followHome(t))
 	h.Addr, h.Port = nextServer.Host, nextServer.Port
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "new SSH and SFTP", func() bool {
 		if s.hostKeyQ != nil {
 			s.hostKeyQ.Answer <- true
@@ -134,6 +137,7 @@ func TestAuditSSHReconnectStaleDirectoryFailure(t *testing.T) {
 		t.Fatal("no directory failure callback")
 	}
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "new SSH and files", func() bool {
 		return s.status == statusConnected && s.sftp != nil && !s.files.loading
 	})
@@ -162,6 +166,7 @@ func TestAuditSSHReconnectStaleTreeResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "new SSH and files", func() bool { return s.status == statusConnected && s.sftp != nil && !s.files.loading })
 	if s.files.treeBusy[dir] {
 		t.Error("reconnect retained a canceled tree read as busy")

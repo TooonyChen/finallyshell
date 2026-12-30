@@ -254,7 +254,8 @@ func (a *App) sessionList() {
 		}
 	})
 	drop := newListDrop(a)
-	a.sessList = ui.List(a.live(func() []*Session { return a.sessions }), func(s *Session) *Session { return s }, func(s *Session, r ui.ListRow) {
+	a.listDrop = drop
+	a.sessList = ui.List(a.live(func() []*Session { return slices.Clone(a.sessions) }), func(s *Session) *Session { return s }, func(s *Session, r ui.ListRow) {
 		// A new tab becomes a session's in its row.
 		ui.DynamicOn(a.live(func() bool { return s.isNewTab() }), func(bool) { a.sessionRow(s, r, drop) })
 	}).Select(chosen).

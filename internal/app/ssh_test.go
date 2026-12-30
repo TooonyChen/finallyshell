@@ -26,6 +26,7 @@ import (
 func TestSSH(t *testing.T) {
 	a, p, s := connectTestServer(t)
 	s.term().Send([]byte("echo hello-$((40+2))\r"))
+	a.changed()
 	p.until(t, "the shell's output", func() bool { return strings.Contains(s.term().Text(), "hello-42") })
 	p.until(t, "the server's stats", func() bool { return s.stats.OK && s.stats.MemTotal > 0 && len(s.stats.LatHist) >= 2 })
 	// Every network interface, each with a history of its own, lo last
@@ -39,6 +40,7 @@ func TestSSH(t *testing.T) {
 
 	// System info, read over an exec channel of its own.
 	a.openSysInfo(s)
+	a.changed()
 	p.until(t, "the system info", func() bool { return !a.sysInfo.loading })
 	if info := a.sysInfo.info; a.sysInfo.err != nil || info.Hostname == "" || info.Kernel == "" || info.CPUs == 0 || info.MemTotal == 0 {
 		t.Errorf("system info %+v, err %v", info, a.sysInfo.err)
@@ -51,7 +53,7 @@ func TestSSH(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	box, _ := tt.Find("Name")
-	if !tt.DropFiles(box.X+40, box.Y+120, local) {
+	if !tt.DropFiles(pt(box.X+40, box.Y+120), local) {
 		t.Fatal("the table took no files")
 	}
 	p.until(t, "the upload", func() bool { return len(a.transfers.jobs) == 1 && a.transfers.active() == 0 })
@@ -62,6 +64,7 @@ func TestSSH(t *testing.T) {
 		return slices.ContainsFunc(s.files.entries, func(e remotefs.Entry) bool { return e.Name == "hello.txt" })
 	})
 	a.download(s, []string{"hello.txt"}, "")
+	a.changed()
 	p.until(t, "the download", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.active() == 0 })
 	if data, _ := os.ReadFile(filepath.Join(p.downloads, "hello.txt")); string(data) != "hi from finallyshell" {
 		t.Errorf("round trip %q", data)
@@ -73,19 +76,23 @@ func TestSSH(t *testing.T) {
 
 	// The shell's TERM is the host's terminal type.
 	s.term().Send([]byte("echo term-$TERM\r"))
+	a.changed()
 	p.until(t, "the default TERM", func() bool { return strings.Contains(s.term().Text(), "term-xterm-256color") })
 
 	// Reconnecting asks nothing: the key is known now. It takes the
 	// host's changes.
 	s.Host.TermType, s.Host.Backspace = "vt220", config.BackspaceCtrlH
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "the reconnection", func() bool { return s.status == statusConnected || s.status == statusFailed || s.hostKeyQ != nil })
 	if s.status != statusConnected {
 		t.Fatalf("reconnect: status %d err %v question %v", s.status, s.err, s.hostKeyQ != nil)
 	}
 	s.term().Send([]byte("echo term-$TERM\r"))
+	a.changed()
 	p.until(t, "the host's TERM", func() bool { return strings.Contains(s.term().Text(), "term-vt220") })
 	s.term().Send([]byte("stty -a | tr ';' '\\n' | grep -w erase | tr -d ' ' | sed 's/^/stty-/'\r"))
+	a.changed()
 	p.until(t, "the erase character", func() bool { return strings.Contains(s.term().Text(), "stty-erase=^H") })
 	s.Host.TermType, s.Host.Backspace = "", config.BackspaceDEL
 
@@ -94,6 +101,7 @@ func TestSSH(t *testing.T) {
 	a.passwords[bad.ID] = "wrong"
 	a.openSession(bad)
 	b := a.current()
+	a.changed()
 	p.until(t, "the failure", func() bool { return b.status == statusFailed })
 	if got := describeError(b.err); !strings.Contains(got, "Authentication failed") {
 		t.Errorf("wrong password: %q", got)
@@ -128,6 +136,7 @@ func connectTestServer(t *testing.T) (*App, *fakePlatform, *Session) {
 		t.Fatalf("the new tab did not become the session: %d rows", len(a.sessions))
 	}
 
+	a.changed()
 	p.until(t, "the host key question", func() bool { return s.hostKeyQ != nil || s.status == statusFailed })
 	if s.status == statusFailed {
 		t.Fatal(describeError(s.err))
@@ -138,6 +147,7 @@ func connectTestServer(t *testing.T) (*App, *fakePlatform, *Session) {
 	s.hostKeyQ.Answer <- true
 	s.hostKeyQ = nil
 
+	a.changed()
 	p.until(t, "the shell", func() bool { return s.status == statusConnected || s.status == statusFailed })
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))
@@ -179,13 +189,16 @@ func TestSSHProcesses(t *testing.T) {
 		t.Fatalf("list of %d, err %v, sleep %+v", len(s.procs.list), s.procs.err, sleep)
 	}
 	s.procs.filter = args
+	a.changed()
 	p.until(t, "the sleep alone in the table", func() bool {
 		shown := s.procs.shown()
+		a.changed()
 		return len(shown) == 1 && shown[0].PID == sleep.PID && tt.HasText(args)
 	})
 
 	a.openProcTab(s, sleep)
 	tab := s.procs.tabs[0]
+	a.changed()
 	p.until(t, "the details", func() bool { return !tab.loading })
 	if tab.err != nil || tab.d.Cwd == "" || tab.d.EnvDenied || !slices.Contains(tab.d.Env, monitor.EnvVar{Name: "FS_PROCS_TEST", Value: "from-finallyshell"}) {
 		t.Errorf("details %+v, err %v", tab.d, tab.err)
@@ -193,6 +206,7 @@ func TestSSHProcesses(t *testing.T) {
 
 	a.askSignal(s, sleep, "TERM", true)
 	a.sendSignal(a.processes.dlg)
+	a.changed()
 	p.until(t, "the kill", func() bool { return a.processes.dlg == nil || a.processes.dlg.err != nil || a.processes.dlg.still })
 	if d := a.processes.dlg; d != nil {
 		t.Fatalf("kill: err %v, still running %v", d.err, d.still)
@@ -210,11 +224,13 @@ func TestSSHProcesses(t *testing.T) {
 	if _, _, err := monitor.RunScript(ctx, s.client, "kill -KILL "+strconv.Itoa(sleep2.PID)+"\n"); err != nil {
 		t.Fatal(err)
 	}
+	a.changed()
 	p.until(t, "the other sleep ended", func() bool {
 		running, err := monitor.ProcessRunning(ctx, s.client, sleep2.PID, sleep2.Start)
 		return err == nil && !running
 	})
 	a.sendSignal(a.processes.dlg)
+	a.changed()
 	p.until(t, "the answer", func() bool { return a.processes.dlg != nil && !a.processes.dlg.busy })
 	if d := a.processes.dlg; !d.gone || !errors.Is(d.err, monitor.ErrNoProcess) {
 		t.Errorf("signal to an ended process: gone %v, err %v", d.gone, d.err)
@@ -242,12 +258,14 @@ func TestSSHFollowShell(t *testing.T) {
 		}
 	}
 	a.openDir(s, "/etc")
+	a.changed()
 	p.until(t, "the panel in /etc", func() bool { return s.files.cwd == "/etc" && !s.files.loading })
 	run("true")
 	stays("/etc")
 	run("cd /usr/share")
 	p.until(t, "the panel in /usr/share", func() bool { return s.files.cwd == "/usr/share" && !s.files.loading })
 	a.openDir(s, "/etc")
+	a.changed()
 	p.until(t, "the panel in /etc", func() bool { return s.files.cwd == "/etc" && !s.files.loading })
 	run("true")
 	stays("/etc")
@@ -278,12 +296,14 @@ func TestSSHAgentIcon(t *testing.T) {
 	}
 	s.term().Send([]byte("~/" + dir + "/claude --resume\r"))
 	s.pane().shellKey(0, ui.KeyEnter) // as Enter does
+	a.changed()
 	p.until(t, "Claude Code", func() bool { return a.shownAgent(s) != nil })
 	if ag := a.shownAgent(s); ag.Name != "Claude Code" {
 		t.Fatalf("agent %s", ag.Name)
 	}
 	s.term().Send([]byte{3})
 	s.pane().shellKey(ui.Ctrl, ui.KeyC) // as Ctrl+C does
+	a.changed()
 	p.until(t, "no agent", func() bool { return a.shownAgent(s) == nil })
 }
 
@@ -314,8 +334,10 @@ func TestSSHNetwork(t *testing.T) {
 		t.Errorf("row %+v", row)
 	}
 	s.net.filter = port
+	a.changed()
 	p.until(t, "the row alone", func() bool { return len(s.net.shown()) >= 1 && tt.HasText("127.0.0.1") })
 	a.openNetTab(s, row)
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("ESTAB") || tt.HasText("Location") {
 		t.Errorf("connections: %q", tt.Texts())
@@ -324,6 +346,7 @@ func TestSSHNetwork(t *testing.T) {
 
 	a.startTrace(s, "127.0.0.1")
 	tr := s.net.tabs[s.net.tab].trace
+	a.changed()
 	p.until(t, "the trace", func() bool { return !tr.running })
 	tt.Frame()
 	switch r := tr.r; {

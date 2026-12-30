@@ -115,6 +115,7 @@ func TestQuickCommandsSend(t *testing.T) {
 	store := a.quick()
 	cmd := store.InGroup("")[0]
 	cmd.Text, cmd.Enter = "cd /srv\ngit pull ", false
+	a.changed()
 	tt.Frame()
 	if err := tt.Click("Disk"); err != nil {
 		t.Fatal(err)
@@ -127,6 +128,7 @@ func TestQuickCommandsSend(t *testing.T) {
 	a.openPanelWindow(s, tabCommands)
 	panel := a.panelRowOf(s)
 	wt := p.show(t, panelKind(panel))
+	a.changed()
 	wt.Frame()
 	if a.current() != s || !wt.HasText("Memory") {
 		t.Fatalf("panel window: %q", wt.Texts())
@@ -139,6 +141,7 @@ func TestQuickCommandsSend(t *testing.T) {
 	}
 	a.closeSession(panel)
 	p.SetLocale("zh-Hans")
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("命令") || !tt.HasText(locales.QuickLines(3)) {
 		t.Errorf("Chinese: %q", tt.Texts())
@@ -152,12 +155,13 @@ func TestQuickCommandsDisabled(t *testing.T) {
 	a, p, s, conn, tt := barTerm(t)
 	demoQuick(a, false)
 	quickTab(t, tt)
-	if info, ok := tt.Access("Disk"); !ok || info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || info.Disabled {
 		t.Errorf("connected: %+v, found %v", info, ok)
 	}
 	s.status = statusClosed
+	a.changed()
 	tt.Frame()
-	if info, ok := tt.Access("Disk"); !ok || !info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || !info.Disabled {
 		t.Errorf("not connected: %+v, found %v", info, ok)
 	}
 	if !tt.HasText(locales.QuickOffline()) {
@@ -177,8 +181,9 @@ func TestQuickCommandsDisabled(t *testing.T) {
 
 	// A new tab: the commands can be managed, not sent.
 	a.NewTab()
+	a.changed()
 	tt.Frame()
-	if info, ok := tt.Access("Disk"); !ok || !info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || !info.Disabled {
 		t.Errorf("new tab: %+v, found %v", info, ok)
 	}
 	saveShot(t, tt, "quick-commands-disabled-en.png")
@@ -238,6 +243,7 @@ func TestQuickCommandsEditor(t *testing.T) {
 	if last.Title() != "dmesg -T" || last.Name != "" || last.Text != "dmesg -T\ntail -n 50 /var/log/kern.log" || last.Enter {
 		t.Fatalf("added %+v", last)
 	}
+	a.changed()
 	if !tt.HasText("dmesg -T") {
 		t.Errorf("not shown: %q", tt.Texts())
 	}
@@ -257,6 +263,7 @@ func TestQuickCommandsEditor(t *testing.T) {
 		t.Fatalf("editing %+v", a.quickUI.ed)
 	}
 	a.quickUI.ed.name = "Syslog"
+	a.changed()
 	if err := ed.Click(locales.Save()); err != nil {
 		t.Fatal(err)
 	}
@@ -269,6 +276,7 @@ func TestQuickCommandsEditor(t *testing.T) {
 	tt.ChooseMenuItem(locales.QuickEdit())
 	ed = p.show(t, WindowQuickCommand)
 	a.quickUI.ed.name = "Nope"
+	a.changed()
 	ed.Key(0, ui.KeyEscape)
 	if a.windowOpen(WindowQuickCommand) || a.quickUI.ed != nil {
 		t.Error("Escape did not close the editor")
@@ -310,6 +318,7 @@ func TestQuickCommandsEditorSameNames(t *testing.T) {
 			t.Errorf("%q picked group %q, want %q", want[i+1], a.quickUI.ed.group, g.ID)
 		}
 		a.quickUI.ed.text = "ls"
+		a.changed()
 		if err := ed.Click(locales.Save()); err != nil {
 			t.Fatal(err)
 		}
@@ -339,6 +348,7 @@ func TestQuickCommandsGroups(t *testing.T) {
 	if g.Name != "Nginx" || a.quickUI.group != g.ID || a.quickUI.naming != nil {
 		t.Fatalf("groups %+v, shown %q", store.Groups, a.quickUI.group)
 	}
+	a.changed()
 	if !tt.HasText(locales.QuickNoneInGroup()) {
 		t.Errorf("empty group: %q", tt.Texts())
 	}
@@ -419,6 +429,7 @@ func TestQuickCommandsSearchAndReorder(t *testing.T) {
 		t.Errorf("no match: %q", tt.Texts())
 	}
 	a.quickUI.query = ""
+	a.changed()
 	tt.Click("Common")
 
 	store := a.quick()
@@ -426,6 +437,7 @@ func TestQuickCommandsSearchAndReorder(t *testing.T) {
 	if got := quickTitles(store.InGroup(common.ID)); !slices.Equal(got, want) {
 		t.Fatalf("order %q", got)
 	}
+	a.changed()
 	from, _ := tt.Find("Disk")
 	to, _ := tt.Find("Ports")
 	dragTo(tt, from.X+from.W/2, from.Y+from.H/2, to.X+to.W/2, to.Y+to.H/2)
@@ -483,6 +495,7 @@ func TestQuickCommandsMenu(t *testing.T) {
 
 	store := a.quick()
 	n := len(store.Commands)
+	a.changed()
 	tt.RightClick("Memory")
 	if err := tt.ChooseMenuItem(locales.QuickDuplicate()); err != nil {
 		t.Fatal(err)
@@ -534,6 +547,7 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 			c.SetMenuPresentation(ui.PopoverMenus)
 			a.View()
 		}, 1280, 820)
+		a.changed()
 		tt.SetLocale(lang)
 		p.tt = tt
 		tt.Frame()
@@ -710,8 +724,7 @@ func quickFitCheck(t *testing.T, tt *ui.Tester, cmds map[string]*config.QuickCom
 	th := lightTheme
 	side, gap := th.Space(3.5)+1, th.Space(1.5) // a button's padding and border, and the gap after the name
 	textWidth := func(s, family string, size float32) float32 {
-		w, _ := ui.ShapeText(s, style.Of(style.Font(family), style.FontSize(size)), 0).Size()
-		return w
+		return ui.ShapeText(s, style.Of(style.Font(family), style.FontSize(size)), 0).Width
 	}
 	previews, badges = map[string]bool{}, map[string]bool{}
 	for key, cmd := range cmds {
@@ -764,6 +777,7 @@ func TestQuickCommandsNameFirst(t *testing.T) {
 			p.SetLocale(lang)
 			cmds := fitDemo(a, lang != "en")
 			a.bottomTab = tabCommands
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "quick-commands-fit-bottom-"+lang+".png")
 			previews, badges := quickFitCheck(t, tt, cmds, winW)
@@ -812,6 +826,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			cmds := fitDemo(a, lang != "en")
 			a.setPanelOnRight(true)
 			a.bottomTab = tabCommands
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "quick-commands-fit-right-"+lang+".png")
 			previews, badges := quickFitCheck(t, tt, cmds, winW)
@@ -827,7 +842,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			// fits them.
 			const narrow = 300
 			_, wt := panelWin(t, a, p, a.current(), tabCommands)
-			wt.SetSize(narrow, winH)
+			wt.Resize(narrow, winH)
 			saveShot(t, wt, "quick-commands-fit-narrow-"+lang+".png")
 			tt = wt
 			previews, badges = quickFitCheck(t, tt, cmds, narrow)
@@ -842,8 +857,7 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			// unless it is within a few DIPs of the edge.
 			th := lightTheme
 			width := func(s string, size float32) float32 {
-				w, _ := ui.ShapeText(s, style.Of(style.Font(th.Font), style.FontSize(size)), 0).Size()
-				return w
+				return ui.ShapeText(s, style.Of(style.Font(th.Font), style.FontSize(size)), 0).Width
 			}
 			clean, _ := tt.AccessByRole(ui.RoleButton, cmds["clean"].Title())
 			limit := float32(narrow) - clean.Bounds.X - 8 // to the row's padding at the panel's edge
@@ -864,10 +878,10 @@ func TestQuickCommandsFitNarrowPanel(t *testing.T) {
 			}
 
 			// Back to the wide window: what was left out is back.
-			tt.SetSize(winW, winH)
+			tt.Resize(winW, winH)
 			previews, badges = quickFitCheck(t, tt, cmds, winW)
-			if !previews["mem"] || !badges["deploy"] || tt.FramePending() {
-				t.Errorf("wide again: gray lines %v, counts of lines %v, frame pending %v", previews, badges, tt.FramePending())
+			if !previews["mem"] || !badges["deploy"] || tt.FrameRequested() {
+				t.Errorf("wide again: gray lines %v, counts of lines %v, frame pending %v", previews, badges, tt.FrameRequested())
 			}
 		})
 	}
@@ -883,6 +897,7 @@ func TestQuickCommandsTooltip(t *testing.T) {
 			p.SetLocale(lang)
 			cmds := fitDemo(a, lang != "en")
 			a.bottomTab = tabCommands
+			a.changed()
 			tt.Frame()
 			hover := func(key string) {
 				t.Helper()
@@ -890,9 +905,9 @@ func TestQuickCommandsTooltip(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s: no button", key)
 				}
-				tt.Move(0, 0)
+				tt.MoveTo(pt(0, 0))
 				tt.Advance(2 * time.Second)
-				tt.Move(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+				tt.MoveTo(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2))
 				tt.Advance(time.Second)
 			}
 			inWindow := func(what string, r ui.Rect) {

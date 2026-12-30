@@ -70,7 +70,7 @@ func clickButton(t *testing.T, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no %q button; texts %q", name, tt.Texts())
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(pt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2))
 }
 
 func TestSidePanelSkeleton(t *testing.T) {
@@ -88,6 +88,7 @@ func TestSidePanelSkeleton(t *testing.T) {
 	}
 	saveShot(t, tt, "skeleton-en.png")
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	for _, want := range []string{"运行 -", "负载 -", "系统信息", "可用/大小"} {
 		if !tt.HasText(want) {
@@ -99,6 +100,7 @@ func TestSidePanelSkeleton(t *testing.T) {
 	// A session still connecting shows its state over the skeleton.
 	demoSession(a, "db-1", "10.0.0.12").status = statusConnecting
 	a.active = 0
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("运行 -") || !tt.HasText(locales.StatusConnecting()) {
 		t.Errorf("connecting: texts %q", tt.Texts())
@@ -144,6 +146,7 @@ func TestSysInfoPopover(t *testing.T) {
 		t.Fatal("Escape left the popover open")
 	}
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	clickButton(t, tt, "系统信息")
 	f.next(t).reply <- sysInfoReply{info: debianSample(t)}
@@ -158,6 +161,7 @@ func TestSysInfoPopover(t *testing.T) {
 
 	// An error, then a retry that works.
 	a.setLanguage("en")
+	a.changed()
 	tt.Frame()
 	clickButton(t, tt, locales.SystemInfo())
 	f.next(t).reply <- sysInfoReply{err: monitor.ErrSysInfoOutput}
@@ -212,6 +216,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	clickButton(t, tt, locales.SystemInfo())
 	pending := f.next(t)
 	a.closeSession(web)
+	a.changed()
 	tt.Frame()
 	if a.sysInfo.open {
 		t.Fatal("open after its session closed")
@@ -228,6 +233,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	f.next(t).reply <- sysInfoReply{info: monitor.SysInfo{Hostname: "db"}}
 	demoSession(a, "web-2", "45.56.78.91")
 	a.cycle(1)
+	a.changed()
 	tt.Frame()
 	if a.sysInfo.open {
 		t.Error("open for another session")
@@ -268,6 +274,7 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	if !tt.HasText("此主机已关闭服务器监控") {
 		t.Errorf("Chinese: texts %q", tt.Texts())

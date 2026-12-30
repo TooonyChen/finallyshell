@@ -151,7 +151,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	focus := func() {
-		tt.ClickAt(760, 260) // in the terminal
+		tt.ClickAt(pt(760, 260)) // in the terminal
 		conn.sent(t, term)
 	}
 	focus()
@@ -164,6 +164,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 		if a.windowOpen(WindowManager) {
 			t.Errorf("%s opened the connection manager", k.name)
 			a.closeWindow(WindowManager)
+			a.changed()
 			tt.Frame()
 		}
 	}
@@ -221,6 +222,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	}
 	action(scManager, func() bool { return a.windowOpen(WindowManager) })
 	a.closeWindow(WindowManager)
+	a.changed()
 	tt.Frame()
 	focus()
 	press(keyCase{"Ctrl+C after the manager", ui.Ctrl, ui.KeyC, "\x03"})
@@ -301,7 +303,7 @@ func TestReboundKeys(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	focus := func() {
-		tt.ClickAt(760, 260)
+		tt.ClickAt(pt(760, 260))
 		conn.sent(t, term)
 	}
 	focus()
@@ -353,7 +355,7 @@ func TestSSHControlKeys(t *testing.T) {
 	defer a.CloseAll()
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
-	tt.ClickAt(760, 260) // in the terminal
+	tt.ClickAt(pt(760, 260)) // in the terminal
 
 	enter := func(text string) {
 		tt.Type(text)

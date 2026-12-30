@@ -354,7 +354,7 @@ func (a *App) paneNode(s *Session, n *paneNode) {
 		if at.dir != splitRight {
 			limits = paneLimitsDown
 		}
-		a.split(divider{
+		a.split(splitDivider{
 			shown:  func() float32 { return n.pct },
 			set:    func(v float32) { n.pct = v },
 			reset:  50,

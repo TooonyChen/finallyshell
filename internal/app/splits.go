@@ -101,7 +101,7 @@ func (a *App) restoreLayout() {
 // divider is a divider between two panes, first and second, side by side
 // or stacked as its limits say. The size it changes is one of the app's,
 // which shown reads and set writes.
-type divider struct {
+type splitDivider struct {
 	shown func() float32
 	set   func(v float32)
 	// reset is the size a double click puts back.
@@ -119,7 +119,7 @@ type divider struct {
 // panes keep their least sizes as it moves; a window too small for the
 // size the user chose shows less, and gives it back when there is room
 // again. The size is saved once the divider rests.
-func (a *App) split(d divider, first, second func()) *ui.SplitElement {
+func (a *App) split(d splitDivider, first, second func()) *ui.SplitElement {
 	size := a.bind(d.shown, func(v float32) {
 		d.set(v)
 		if !d.kept {

@@ -89,6 +89,7 @@ func TestBackgroundReadsOffUIThread(t *testing.T) {
 	tt.Frame()
 	plain := a.termColors().Background
 	x, y := int(a.sideWidth)+500, int(820*a.terminalPct/100)-40
+	a.changed()
 	if px := tt.Image().RGBAAt(x, y); px.R != plain.R || px.G != plain.G || px.B != plain.B || a.look.image != nil {
 		t.Errorf("while reading: %v at %d,%d, image %v", px, x, y, a.look.image)
 	}
@@ -122,6 +123,7 @@ func TestStaleBackgroundReadDropped(t *testing.T) {
 	a.changeTerminalSettings(func() { a.settings.TermBackground = second })
 	a.backgroundImage()
 	held.startedRead(t, secondPath)
+	a.changed()
 	p.until(t, "the second image", func() bool { return a.look.image != nil })
 	if w, h := a.look.image.Size(); w != 64 || h != 64 {
 		t.Fatalf("image %dx%d", w, h)
@@ -257,6 +259,7 @@ func TestBackgroundUnderFindBarAndFullScreen(t *testing.T) {
 	p.tt = tt
 	waitBackground(t, a, p)
 	a.openFind()
+	a.changed()
 	tt.Frame()
 	tt.Type("deploy")
 	tt.Frame()
@@ -266,8 +269,10 @@ func TestBackgroundUnderFindBarAndFullScreen(t *testing.T) {
 	saveShot(t, tt, "terminal-background-find-en.png")
 
 	a.setFullScreen(true)
+	a.changed()
 	tt.Frame()
 	plain := a.termColors().Background
+	a.changed()
 	if px := tt.Image().RGBAAt(600, 760); px.R == plain.R && px.G == plain.G && px.B == plain.B {
 		t.Errorf("full screen: the plain background %v shows", px)
 	}

@@ -92,7 +92,7 @@ func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
 		t.Fatalf("no field %q", label)
 	}
 	b := f.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(pt(b.X+b.W/2, b.Y+b.H/2))
 	if !tt.Focused(label) {
 		t.Fatalf("%s not focused", label)
 	}
@@ -195,6 +195,7 @@ func TestEditorNewFromManager(t *testing.T) {
 		t.Errorf("redraws %d, manager %v", p.redraws-redraws, a.windowOpen(WindowManager))
 	}
 	manager := p.show(t, WindowManager)
+	a.changed()
 	manager.Frame()
 	if it, _ := a.manager.chosen(); it.host != h.ID || !manager.HasText("example.com") || !manager.HasText("2222") || !manager.HasText("deploy") {
 		t.Errorf("manager does not list it (chosen %v); texts %q", it, manager.Texts())
@@ -230,8 +231,9 @@ func TestEditorEditKeepsFields(t *testing.T) {
 		t.Fatal("the editor opened with hosts to list")
 	}
 	manager := p.show(t, WindowManager)
+	a.changed()
 	manager.Frame()
-	manager.RightClickAt(rowCenter(t, manager, "web"))
+	manager.RightClickAt(pt(rowCenter(t, manager, "web")))
 	if err := manager.ChooseMenuItem(locales.Edit()); err != nil {
 		t.Fatal(err)
 	}
@@ -247,8 +249,8 @@ func TestEditorEditKeepsFields(t *testing.T) {
 		tunnels: newTunnelEditor(&h)}
 	fields := *ed
 	fields.nav = widgets.NavState{}
-	if !reflect.DeepEqual(fields, want) || ed.nav.Page != editorSSH {
-		t.Errorf("editor on %q\n%+v\nwant\n%+v", ed.nav.Page, fields, want)
+	if !reflect.DeepEqual(fields, want) || ed.nav.Page.Peek() != editorSSH {
+		t.Errorf("editor on %q\n%+v\nwant\n%+v", ed.nav.Page.Peek(), fields, want)
 	}
 	for label, want := range map[string]string{
 		locales.FieldName(): "web", locales.FieldHost(): "10.0.0.1", locales.FieldPort(): "2200",
@@ -317,6 +319,7 @@ func TestEditorChangesEveryField(t *testing.T) {
 	typeInto(t, tt, locales.FieldHost(), "db.example.com")
 	typeInto(t, tt, locales.FieldPort(), "2201")
 	typeInto(t, tt, locales.FieldNotes(), "line 1")
+	a.changed()
 	tt.Key(0, ui.KeyEnter) // a new line, not OK
 	tt.Type("line 2")
 	if !a.windowOpen(WindowEditor) {
@@ -375,6 +378,7 @@ func TestEditorChangesEveryField(t *testing.T) {
 	tt = editorWindow(t, a, p)
 	a.editor.termType = config.DefaultTermType
 	a.editor.password = "" // asked for at the next connection
+	a.changed()
 	tt.Key(0, ui.KeyEnter)
 	if a.windowOpen(WindowEditor) || h.TermType != "" {
 		t.Errorf("term type %q", h.TermType)
@@ -395,6 +399,7 @@ func TestEditorCancelAndEscape(t *testing.T) {
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
 	typeInto(t, tt, locales.FieldName(), "changed")
+	a.changed()
 	if err := tt.Click(locales.Cancel()); err != nil {
 		t.Fatal(err)
 	}
@@ -408,6 +413,7 @@ func TestEditorCancelAndEscape(t *testing.T) {
 		t.Errorf("the editor kept the canceled name %q", a.editor.name)
 	}
 	typeInto(t, tt, locales.FieldName(), "changed")
+	a.changed()
 	tt.Key(0, ui.KeyEscape)
 	if a.windowOpen(WindowEditor) || !reflect.DeepEqual(*h, before) || saves != 0 {
 		t.Fatalf("Escape: open %v, host %+v, %d saves", a.windowOpen(WindowEditor), h, saves)
@@ -416,6 +422,7 @@ func TestEditorCancelAndEscape(t *testing.T) {
 	// A new host canceled is not added.
 	a.newConnection()
 	tt = editorWindow(t, a, p)
+	a.changed()
 	tt.Type("new.example.com")
 	tt.Key(0, ui.KeyEscape)
 	if len(a.hosts.Hosts) != 1 || saves != 0 {
@@ -427,6 +434,7 @@ func TestEditorEnterSaves(t *testing.T) {
 	a, p := testApp(t)
 	a.newConnection()
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Type("example.com") // the host has the focus
 	tt.Key(0, ui.KeyEnter)
 	if a.windowOpen(WindowEditor) || len(a.hosts.Hosts) != 1 || a.hosts.Hosts[0].Addr != "example.com" || a.hosts.Hosts[0].User != "root" {
@@ -436,6 +444,7 @@ func TestEditorEnterSaves(t *testing.T) {
 	// Enter with an error shows it, and saves nothing.
 	a.newConnection()
 	tt = editorWindow(t, a, p)
+	a.changed()
 	tt.Key(0, ui.KeyEnter)
 	if !a.windowOpen(WindowEditor) || len(a.hosts.Hosts) != 1 || !tt.HasText(locales.ErrHostRequired()) {
 		t.Errorf("Enter on an empty host: open %v, hosts %v", a.windowOpen(WindowEditor), a.hosts.Hosts)
@@ -446,6 +455,7 @@ func TestEditorErrorOnAnotherPage(t *testing.T) {
 	a, p := testApp(t)
 	a.newConnection()
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Type("example.com")
 	if err := tt.Click(locales.EditorPageTerminal()); err != nil {
 		t.Fatal(err)
@@ -458,8 +468,8 @@ func TestEditorErrorOnAnotherPage(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	if a.editor.nav.Page != editorTerminal || !tt.HasText(locales.ErrTermTypeInvalid()) || len(a.hosts.Hosts) != 0 {
-		t.Errorf("page %q; texts %q", a.editor.nav.Page, tt.Texts())
+	if a.editor.nav.Page.Peek() != editorTerminal || !tt.HasText(locales.ErrTermTypeInvalid()) || len(a.hosts.Hosts) != 0 {
+		t.Errorf("page %q; texts %q", a.editor.nav.Page.Peek(), tt.Texts())
 	}
 	// An error on the page shown keeps it.
 	typeInto(t, tt, locales.FieldTermType(), "xterm")
@@ -471,8 +481,8 @@ func TestEditorErrorOnAnotherPage(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	if a.editor.nav.Page != editorSSH || !tt.HasText(locales.ErrUserRequired()) {
-		t.Errorf("page %q; texts %q", a.editor.nav.Page, tt.Texts())
+	if a.editor.nav.Page.Peek() != editorSSH || !tt.HasText(locales.ErrUserRequired()) {
+		t.Errorf("page %q; texts %q", a.editor.nav.Page.Peek(), tt.Texts())
 	}
 }
 
@@ -484,6 +494,7 @@ func TestEditorKeyFile(t *testing.T) {
 	os.MkdirAll(filepath.Join(home, ".ssh"), 0o700)
 	a.newConnection()
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Type("example.com")
 	if err := tt.Click(locales.AuthPassword()); err != nil {
 		t.Fatal(err)
@@ -568,6 +579,7 @@ func TestEditorHostDeleted(t *testing.T) {
 			} else {
 				a.hosts.SoftDelete("x", time.Now())
 			}
+			a.changed()
 			if err := tt.Click(locales.Ok()); err != nil {
 				t.Fatal(err)
 			}
@@ -601,6 +613,7 @@ func TestEditorSaveFails(t *testing.T) {
 	a.saveHosts = func(*config.Store) error { return errors.New("disk full") }
 	a.newConnection()
 	tt := editorWindow(t, a, p)
+	a.changed()
 	tt.Type("example.com")
 	tt.Key(0, ui.KeyEnter)
 	if !a.windowOpen(WindowEditor) || !tt.HasText(locales.ErrSaveFailed("disk full")) {
@@ -608,6 +621,7 @@ func TestEditorSaveFails(t *testing.T) {
 	}
 	// Trying again saves the same host, not another.
 	a.saveHosts = func(*config.Store) error { return nil }
+	a.changed()
 	tt.Key(0, ui.KeyEnter)
 	if a.windowOpen(WindowEditor) || len(a.hosts.Hosts) != 1 {
 		t.Errorf("open %v, hosts %v", a.windowOpen(WindowEditor), a.hosts.Hosts)
@@ -621,12 +635,14 @@ func TestEditorLoginCommand(t *testing.T) {
 	a.hosts.Add(h)
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	if !tt.HasText(locales.LoginCommandNone()) || !tt.HasText(locales.LoginCommandEmpty()) {
 		t.Fatalf("an empty Commands panel should show None and a hint: %q", tt.Texts())
 	}
 	group := a.quick().AddGroup("Deploy")
 	cmd := &config.QuickCommand{Name: "Open project", Group: group.ID, Text: "cd /srv/app", Enter: true}
 	a.quick().AddCommand(cmd, "")
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.LoginCommandNone()); err != nil {
 		t.Fatal(err)
@@ -649,6 +665,7 @@ func TestEditorLoginCommand(t *testing.T) {
 	a.quick().RemoveCommand(cmd.ID)
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
+	a.changed()
 	if !tt.HasText(locales.LoginCommandMissing()) {
 		t.Fatalf("missing choice not shown: %q", tt.Texts())
 	}
@@ -660,6 +677,7 @@ func TestEditorLoginCommand(t *testing.T) {
 	}
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
+	a.changed()
 	if err := tt.Click(locales.LoginCommandMissing()); err != nil {
 		t.Fatal(err)
 	}
@@ -701,12 +719,13 @@ func TestEditorPages(t *testing.T) {
 				editorSSH: locales.EditorPageSSH(), editorTerminal: locales.EditorPageTerminal(),
 				editorProxy: locales.EditorPageProxy(), editorTunnels: locales.EditorPageTunnels(),
 			}
+			a.changed()
 			for _, page := range []string{editorSSH, editorTerminal, editorProxy, editorTunnels} {
 				if err := tt.Click(labels[page]); err != nil {
 					t.Fatal(err)
 				}
-				if a.editor.nav.Page != page {
-					t.Fatalf("page %q, want %q", a.editor.nav.Page, page)
+				if a.editor.nav.Page.Peek() != page {
+					t.Fatalf("page %q, want %q", a.editor.nav.Page.Peek(), page)
 				}
 				for _, want := range wants[page] {
 					if !tt.HasText(want) {
@@ -830,15 +849,18 @@ func TestEncodingReachesServer(t *testing.T) {
 	h := &config.Host{ID: "gbk", Addr: srv.host, Port: srv.port, User: "u", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
 	s := connectFake(t, a, p, h)
+	a.changed()
 	p.until(t, "the greeting", func() bool { return strings.Contains(s.term().Text(), "你好，世界") })
 
 	s.term().Send([]byte("中文"))
 	want := []byte{0xd6, 0xd0, 0xce, 0xc4}
+	a.changed()
 	p.until(t, "the input", func() bool { return bytes.Contains(srv.typed(), want) })
 
 	// A host that chose UTF-8 is not converted.
 	srv.greet([]byte("é\r\n"))
 	h.Encoding = config.EncodingUTF8
 	s = connectFake(t, a, p, h)
+	a.changed()
 	p.until(t, "the UTF-8 greeting", func() bool { return strings.Contains(s.term().Text(), "é") })
 }

@@ -28,6 +28,7 @@ func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]col
 			coloredSession(t, a, step, len(shows))
 			a.active = len(a.sessions) - 1
 		}
+		a.changed()
 		tt.Frame()
 		if s := a.current(); !s.isNewTab() {
 			shows[s] = tt.Image().RGBAAt(termSpotX, termSpotY)
@@ -139,7 +140,7 @@ func TestClickSessionRowSelectsIt(t *testing.T) {
 				order = append(order, i)
 			}
 			for _, i := range order {
-				tt.ClickAt(centers[i][0], centers[i][1])
+				tt.ClickAt(pt(centers[i][0], centers[i][1]))
 				checkShows(t, a, tt, shows, i, "click")
 			}
 			if k.name == "interleaved" {
@@ -157,9 +158,9 @@ func TestClickSessionRowSelectsIt(t *testing.T) {
 			checkShows(t, a, tt, shows, n-1, "previous tab around to")
 			tt.Key(digit.Mods, digitKeys[1])
 			checkShows(t, a, tt, shows, 1, "switch tab to")
-			tt.ClickAt(centers[n-1][0], centers[n-1][1])
+			tt.ClickAt(pt(centers[n-1][0], centers[n-1][1]))
 			checkShows(t, a, tt, shows, n-1, "click after the keys")
-			tt.ClickAt(centers[0][0], centers[0][1])
+			tt.ClickAt(pt(centers[0][0], centers[0][1]))
 			checkShows(t, a, tt, shows, 0, "click after the keys")
 		})
 	}
@@ -176,22 +177,23 @@ func TestDoubleClickRowReconnects(t *testing.T) {
 	// Refused at once: the reconnect only has to start.
 	bravo.Host.Addr, bravo.Host.Port = "127.0.0.1", 1
 	a.passwords[bravo.Host.ID] = "secret"
+	a.changed()
 	tt.Frame()
 	centers := rowCenters(t, a, tt)
 
-	tt.ClickAt(centers[1][0], centers[1][1])
+	tt.ClickAt(pt(centers[1][0], centers[1][1]))
 	tt.Frame()
 	if a.current() != bravo || bravo.status != statusClosed {
 		t.Fatalf("a click: row %d selected, bravo %v", a.active, bravo.status)
 	}
-	tt.ClickAt(centers[0][0], centers[0][1])
-	tt.ClickAt(centers[0][0], centers[0][1])
+	tt.ClickAt(pt(centers[0][0], centers[0][1]))
+	tt.ClickAt(pt(centers[0][0], centers[0][1]))
 	tt.Frame()
 	if a.current() != alpha || alpha.status != statusConnected {
 		t.Fatalf("a double click on alpha: row %d selected, alpha %v", a.active, alpha.status)
 	}
-	tt.ClickAt(centers[1][0], centers[1][1])
-	tt.ClickAt(centers[1][0], centers[1][1])
+	tt.ClickAt(pt(centers[1][0], centers[1][1]))
+	tt.ClickAt(pt(centers[1][0], centers[1][1]))
 	tt.Frame()
 	if a.current() != bravo || bravo.status != statusConnecting {
 		t.Fatalf("a double click on bravo: row %d selected, bravo %v", a.active, bravo.status)

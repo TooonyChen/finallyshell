@@ -35,7 +35,7 @@ func agentServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, *fake
 func agentShown(tt *ui.Tester, s *Session) string {
 	tt.Frame()
 	for i := range monitor.Agents {
-		if info, ok := tt.Access(monitor.Agents[i].Name); ok && info.Bounds.W > 0 {
+		if info, ok := tt.AccessNamed(monitor.Agents[i].Name); ok && info.Bounds.W > 0 {
 			return monitor.Agents[i].Name
 		}
 	}
@@ -54,7 +54,7 @@ func TestAgentIcon(t *testing.T) {
 	fd.run(claudeArgs...)
 	tt.Key(0, ui.KeyEnter)
 	p.until(t, "Claude Code", func() bool { return agentShown(tt, s) == "Claude Code" })
-	info, _ := tt.Access("Claude Code")
+	info, _ := tt.AccessNamed("Claude Code")
 	name, ok := tt.Find(s.label())
 	if !ok || info.Bounds.X < name.X+30 || info.Bounds.X+info.Bounds.W > name.X+name.W-20 || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
 		t.Errorf("logo at %+v, name at %+v", info.Bounds, name)
@@ -62,17 +62,18 @@ func TestAgentIcon(t *testing.T) {
 	if info.Bounds.H < 13 || info.Bounds.H > 15 {
 		t.Errorf("logo %v high", info.Bounds.H)
 	}
-	tt.Move(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.MoveTo(pt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2))
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	if !tt.HasText("Claude Code") {
 		t.Errorf("no tooltip; texts %q", tt.Texts())
 	}
-	tt.Move(760, 200)
+	tt.MoveTo(pt(760, 200))
 	tt.Frame()
 
 	// A custom name keeps the logo.
 	s.name = "build"
+	a.changed()
 	if agentShown(tt, s) != "Claude Code" || !tt.HasText("build") {
 		t.Errorf("renamed: agent %q; texts %q", agentShown(tt, s), tt.Texts())
 	}
@@ -170,6 +171,7 @@ func TestAgentIconsOff(t *testing.T) {
 
 	a.openOptions()
 	ot := p.show(t, WindowOptions)
+	a.changed()
 	if err := ot.Click(locales.OptionsTerminal()); err != nil {
 		t.Fatal(err)
 	}
@@ -211,6 +213,7 @@ func TestAgentIconNoFollow(t *testing.T) {
 	home := fd.dir
 	fd.set(home + "/a")
 	fd.run("claude")
+	a.changed()
 	tt.Key(0, ui.KeyEnter)
 	p.until(t, "Claude Code", func() bool { return agentShown(tt, s) == "Claude Code" })
 	settle(p, 100*time.Millisecond)
@@ -230,6 +233,7 @@ func TestAgentFollowerEnds(t *testing.T) {
 		t.Fatal("no follower")
 	}
 	a.closeSession(s)
+	a.changed()
 	p.until(t, "the follower ended", func() bool { return shellFollowers.Load() <= before })
 	n := fd.count()
 	settle(p, 150*time.Millisecond)
@@ -250,8 +254,9 @@ func TestAgentIconRows(t *testing.T) {
 	// The panel row first, so that a logo it showed would be the first.
 	a.sessions[0], a.sessions[1] = a.sessions[1], a.sessions[0]
 	a.active = 1
+	a.changed()
 	tt.Frame()
-	info, ok := tt.Access("Claude Code")
+	info, ok := tt.AccessNamed("Claude Code")
 	name, _ := tt.Find("web-1")
 	if !ok || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
 		t.Errorf("the first logo at %+v, the session's name at %+v", info.Bounds, name)
@@ -309,6 +314,7 @@ func TestAgentIconScreenshots(t *testing.T) {
 			saveShot(t, tt, "agent-icons-"+mode+"-"+lang+".png")
 			a.openOptions()
 			ot := p.show(t, WindowOptions)
+			a.changed()
 			ot.SetDark(dark)
 			if err := ot.Click(locales.OptionsTerminal()); err != nil {
 				t.Fatal(err)

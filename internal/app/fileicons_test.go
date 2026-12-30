@@ -148,6 +148,7 @@ func TestFileIconsInFilePanel(t *testing.T) {
 	saveShot(t, tt, "file-icons-seti-en.png")
 
 	a.changeSettings(func() { a.settings.FileIconTheme = fileicons.KeyMinimal })
+	a.changed()
 	tt.Frame()
 	if a.iconThemes.theme != nil || config.LoadSettings().FileIconTheme != fileicons.KeyMinimal {
 		t.Errorf("minimal: %v, saved %q", a.iconThemes.theme, config.LoadSettings().FileIconTheme)
@@ -164,10 +165,11 @@ func TestFileIconsInFilePanel(t *testing.T) {
 // them, in both languages.
 func TestFileIconsPage(t *testing.T) {
 	a, p := testApp(t)
-	a.optionsNav.Page = pageFileIcons
+	a.optionsNav.Page.Set(pageFileIcons)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
 	waitIconTheme(t, a, p, tt)
+	a.changed()
 	p.until(t, "the list", func() bool { tt.Frame(); return a.iconThemes.scanned })
 	for _, s := range []string{
 		locales.OptionsFileManager(), locales.OptionsFileIcons(), locales.FileIconsPreview(),
@@ -228,7 +230,7 @@ func installVSIX(t *testing.T, a *App, p *fakePlatform, tt *ui.Tester, path stri
 func TestInstallIconTheme(t *testing.T) {
 	a, p := testApp(t)
 	src := t.TempDir()
-	a.optionsNav.Page = pageFileIcons
+	a.optionsNav.Page.Set(pageFileIcons)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
 	waitIconTheme(t, a, p, tt)
@@ -254,6 +256,7 @@ func TestInstallIconTheme(t *testing.T) {
 	if ic := a.iconThemes.theme.File("main.go"); ic == nil || ic.ID != "go" {
 		t.Errorf("main.go: %+v", ic)
 	}
+	a.changed()
 	for _, s := range []string{locales.FileIconsInstalled(), "Test Icons", "1.0.0"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q; texts %q", s, tt.Texts())
@@ -316,9 +319,10 @@ func TestDetectedIconTheme(t *testing.T) {
 		os.MkdirAll(ext, 0o755)
 		os.WriteFile(filepath.Join(ext, name), []byte(data), 0o644)
 	}
-	a.optionsNav.Page = pageFileIcons
+	a.optionsNav.Page.Set(pageFileIcons)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	p.until(t, "the list", func() bool { tt.Frame(); return a.iconThemes.scanned })
 	tt.Frame()
 	for _, s := range []string{locales.FileIconsDetected(), "Editor Icons", "VS Code · 1.4.0"} {
@@ -342,7 +346,7 @@ func TestDetectedIconTheme(t *testing.T) {
 	os.RemoveAll(ext)
 	b := New(p)
 	b.home = a.home
-	b.optionsNav.Page = pageFileIcons
+	b.optionsNav.Page.Set(pageFileIcons)
 	p.CloseWindow(WindowOptions)
 	b.openOptions()
 	tt = p.show(t, WindowOptions)

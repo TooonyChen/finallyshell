@@ -66,6 +66,7 @@ func TestColorsPageStartsWithWindowAppearance(t *testing.T) {
 	a, _ := testApp(t)
 	a.changeTerminalSettings(func() { a.settings.TermFollowAppearance = true })
 	tt := ui.NewTesterWith(func() { useTheme(); a.colorsPage() }, 760, 800, ui.TesterOptions{Dark: true})
+	a.changed()
 	tt.Frame()
 	if !a.look.themeDark {
 		t.Fatal("the dark window initially edits the light scheme")
@@ -173,6 +174,7 @@ func TestTerminalSchemesAcrossPanesAndWindows(t *testing.T) {
 	a.changeTerminalSettings(func() {
 		a.settings.TermFollowAppearance, a.settings.TermDarkTheme = true, "Nord"
 	})
+	a.changed()
 	main.Frame()
 	detached.Frame()
 	until(t, main, "both light split panes", func() bool {
@@ -239,6 +241,7 @@ func TestTerminalFollowsWindowAppearance(t *testing.T) {
 	tt := view(s.term())
 	check := func(tt *ui.Tester, conn *lookConn, dark bool, name string) {
 		t.Helper()
+		a.changed()
 		tt.SetDark(dark)
 		want := mustTheme(t, name).Background
 		until(t, tt, "terminal scheme "+name, func() bool {
@@ -285,11 +288,12 @@ func TestTerminalFollowsWindowAppearance(t *testing.T) {
 func TestColorsPageFollowAppearance(t *testing.T) {
 	a, p := testApp(t)
 	a.changeTerminalSettings(func() { a.settings.TermTheme = "Nord" })
-	a.optionsNav.Page = pageColors
+	a.optionsNav.Page.Set(pageColors)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
 	click := func(label string) {
 		t.Helper()
+		a.changed()
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -315,6 +319,7 @@ func TestColorsPageFollowAppearance(t *testing.T) {
 	// without changing the appearance or the light scheme.
 	click(locales.TermDarkTheme())
 	a.look.themeQuery = "dracula"
+	a.changed()
 	tt.Frame()
 	click("Dracula")
 	if a.settings.TermDarkTheme != "Dracula" || a.settings.TermLightTheme != "" || theme.Dark {
@@ -329,6 +334,7 @@ func TestColorsPageFollowAppearance(t *testing.T) {
 	}
 	click(locales.TermLightTheme())
 	a.look.themeQuery = "nord"
+	a.changed()
 	tt.Frame()
 	click("Nord")
 	if a.settings.TermLightTheme != "Nord" || a.settings.TermDarkTheme != "Dracula" {
@@ -340,6 +346,7 @@ func TestColorsPageFollowAppearance(t *testing.T) {
 
 	p.SetLocale("zh-Hans")
 	a.look.themeQuery = ""
+	a.changed()
 	tt.Frame()
 	for _, label := range []string{"跟随界面外观", "浅色界面配色", "深色界面配色"} {
 		if !tt.HasText(label) {
@@ -354,7 +361,7 @@ func TestColorsPageFollowAppearance(t *testing.T) {
 	if a.settings.TermLightTheme != "Nord" || a.settings.TermDarkTheme != "Dracula" {
 		t.Fatal("toggling following lost its choices")
 	}
-	tt.Scroll(740, 530, 0, 300)
+	tt.Scroll(pt(740, 530), 0, 300)
 	click(locales.LookRestoreDefaults())
 	if a.settings != (config.Settings{}) {
 		t.Fatalf("defaults did not reset all color choices: %+v", a.settings)
@@ -374,6 +381,7 @@ func TestHiddenTerminalReportsWindowScheme(t *testing.T) {
 	a.changeTerminalSettings(func() {
 		a.settings.TermFollowAppearance, a.settings.TermDarkTheme = true, "Dracula"
 	})
+	a.changed()
 	tt.SetDark(true)
 	tt.Frame()
 	if !theme.Dark {

@@ -341,7 +341,7 @@ func (a *App) filePanel() {
 				return fileErrorText(f.err)
 			})).Style(style.TextColor(style.Palette.Danger), style.Padding(4, 10))
 		})
-		a.split(divider{
+		a.split(splitDivider{
 			shown:  func() float32 { return a.treeWidth },
 			set:    func(v float32) { a.treeWidth = v },
 			reset:  defaultTreeWidth,

@@ -132,6 +132,17 @@ func TestQuickRows(t *testing.T) {
 	}
 }
 
+// hostRows are the indexes of the rows of hosts, past the headers.
+func hostRows(rows []quickRow) []int {
+	var out []int
+	for i, r := range rows {
+		if r.host != nil {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 // startApp is the app as it starts, on a new tab, with the hosts of
 // startHosts, drawn by a tester.
 func startApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, map[string]*config.Host) {
@@ -179,6 +190,7 @@ func TestStartPageListsRecentAndClears(t *testing.T) {
 
 	saved := 0
 	a.saveHosts = func(*config.Store) error { saved++; return nil }
+	a.changed()
 	if err := tt.Click(locales.ClearRecents()); err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +234,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	typeInto(t, ed, locales.FieldHost(), "fresh.example.com")
 	typeInto(t, ed, locales.FieldPassword(), "pw")
 	redraws := p.redraws
+	a.changed()
 	if err := ed.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -235,6 +248,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	if p.redraws == redraws {
 		t.Error("the main window was not redrawn")
 	}
+	a.changed()
 	tt.Frame()
 	shownInOrder(t, tt, "backup", locales.OtherHosts(), "just-added", "new-app")
 
@@ -244,6 +258,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	if time.Since(dup.CreatedAt) > time.Minute || dup.CreatedAt.Before(h.CreatedAt) {
 		t.Errorf("duplicate created %v, the host %v", dup.CreatedAt, h.CreatedAt)
 	}
+	a.changed()
 	tt.Frame()
 	shownInOrder(t, tt, locales.OtherHosts(), dup.Title(), "just-added", "new-app")
 }
@@ -254,7 +269,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 func TestConnectFromNewTab(t *testing.T) {
 	connectBy := map[string]func(t *testing.T, a *App, tt *ui.Tester){
 		"click": func(t *testing.T, a *App, tt *ui.Tester) {
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.ClickAt(pt(rowCenter(t, tt, "web-1")))
 		},
 		"enter": func(t *testing.T, a *App, tt *ui.Tester) {
 			tt.Type("shop") // the search has the focus
@@ -272,8 +287,8 @@ func TestConnectFromNewTab(t *testing.T) {
 			tt.Type("e")
 			tt.Key(0, ui.KeyDown)
 			tt.Key(0, ui.KeyDown)
-			if st := &a.current().start; st.row < 0 || quickRows(quickHosts(a.hosts, st.query))[st.row].host.Name != "new-app" {
-				t.Errorf("Down past the header chose row %d", st.row)
+			if st := &a.current().start; st.host.Peek() == "" || a.hosts.Host(st.host.Peek()).Name != "new-app" {
+				t.Errorf("Down past the header chose host %q", st.host.Peek())
 			}
 			tt.Key(0, ui.KeyUp)
 			tt.Key(0, ui.KeyEnter)
@@ -282,7 +297,8 @@ func TestConnectFromNewTab(t *testing.T) {
 			h := a.hosts.Host("id-web-1")
 			// A port nothing listens on, to fail at once.
 			h.Auth, h.KeyPath, h.Addr, h.Port = config.AuthPassword, "", "127.0.0.1", 1
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			a.changed()
+			tt.ClickAt(pt(rowCenter(t, tt, "web-1")))
 			// Asked once the credential store has none.
 			a.plat.(*fakePlatform).until(t, "the password prompt", func() bool { return a.pwOpen })
 			if a.sessions[1].Host != nil {
@@ -298,7 +314,7 @@ func TestConnectFromNewTab(t *testing.T) {
 			clickStartManager(t, a, tt)
 			manager := a.plat.(*fakePlatform).show(t, WindowManager)
 			manager.Frame()
-			manager.ClickAt(rowCenter(t, manager, "web-1"))
+			manager.ClickAt(pt(rowCenter(t, manager, "web-1")))
 			manager.Key(0, ui.KeyEnter)
 			if a.windowOpen(WindowManager) {
 				t.Error("the manager stayed open")
@@ -325,6 +341,7 @@ func connectFromNewTab(t *testing.T, a *App, tt *ui.Tester, how string, connect 
 			a.sessions[0], a.sessions[1] = other, a.sessions[0] // the new tab second
 			a.active = 1
 			tab := a.sessions[1]
+			a.changed()
 			tt.Frame()
 			connect(t, a, tt)
 			tt.Frame()
@@ -379,8 +396,9 @@ func TestOpenWithNewTabsOpen(t *testing.T) {
 			}
 
 			a.active = 0 // the new tab
+			a.changed()
 			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, s.Host.Target()))
+			tt.RightClickAt(pt(rowCenter(t, tt, s.Host.Target())))
 			if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
 				t.Fatalf("%v; menu %q", err, tt.Menu())
 			}
@@ -421,7 +439,7 @@ func TestNewTabRows(t *testing.T) {
 	if !ok {
 		t.Fatal("no options button")
 	}
-	tt.ClickAt(set.X+2*(set.W+2)+set.W/2, set.Y+set.H/2)
+	tt.ClickAt(pt(set.X+2*(set.W+2)+set.W/2, set.Y+set.H/2))
 	if len(a.sessions) != 3 || !a.sessions[2].isNewTab() || a.active != 2 {
 		t.Fatalf("+ made %d rows, active %d", len(a.sessions), a.active)
 	}
@@ -448,7 +466,7 @@ func TestNewTabRows(t *testing.T) {
 	}
 
 	// A new tab's menu has Close alone.
-	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected())) // the + button is "New tab" too
+	tt.RightClickAt(pt(rowCenter(t, tt, locales.NotConnected()))) // the + button is "New tab" too
 	if items := tt.Menu(); len(items) != 1 {
 		t.Errorf("menu %q", items)
 	}
@@ -469,6 +487,7 @@ func TestNewTabRows(t *testing.T) {
 	closeTab := a.shortcut(scCloseTab)
 	tt.Key(closeTab.Mods, closeTab.Key)
 	a.active = 0
+	a.changed()
 	tt.Key(closeTab.Mods, closeTab.Key)
 	tt.Frame()
 	if len(a.sessions) != 0 {
@@ -477,7 +496,7 @@ func TestNewTabRows(t *testing.T) {
 	if !tt.HasText(locales.QuickConnect()) || !tt.HasText(locales.NoSessions()) || !tt.HasText("IP -") {
 		t.Errorf("no start page with the list empty; texts %q", tt.Texts())
 	}
-	tt.ClickAt(rowCenter(t, tt, "db-1"))
+	tt.ClickAt(pt(rowCenter(t, tt, "db-1")))
 	if len(a.sessions) != 1 || a.sessions[0].Host.Name != "db-1" || a.active != 0 {
 		t.Errorf("connecting with no row opened %d rows, active %d", len(a.sessions), a.active)
 	}
@@ -510,11 +529,13 @@ func clickStartManager(t *testing.T, a *App, tt *ui.Tester) {
 	t.Helper()
 	page := a.left.page
 	a.setLeftPage(leftConnections)
+	a.changed()
 	tt.Frame()
 	if err := tt.Click(locales.ConnectionManager()); err != nil {
 		t.Fatalf("no connection manager button: %v; texts %q", err, tt.Texts())
 	}
 	a.setLeftPage(page)
+	a.changed()
 	tt.Frame()
 }
 
@@ -550,6 +571,7 @@ func TestStartPageShots(t *testing.T) {
 			a.hosts.Remove(db.Host.ID)
 			a.sessions[0], a.sessions[1] = s, a.sessions[0] // the new tab second
 			a.active = 1
+			a.changed()
 			tt.Frame()
 			tt.Frame()
 			saveShot(t, tt, "start-recent-"+lang+".png")

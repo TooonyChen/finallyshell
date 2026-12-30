@@ -47,6 +47,7 @@ func monitorPartsApp(t *testing.T, lang string) (*App, *ui.Tester, *Session) {
 		c.SetMenuPresentation(ui.PopoverMenus)
 		a.View()
 	}, 1280, 820)
+	a.changed()
 	tt.SetLocale(lang)
 	p.tt = tt
 	tt.Frame()
@@ -128,7 +129,7 @@ func TestMonitorPartsMenu(t *testing.T) {
 		t.Errorf("all hidden: texts %q", tt.Texts())
 	}
 	// The empty room under the hint has the menu too.
-	tt.RightClickAt(120, 300)
+	tt.RightClickAt(pt(120, 300))
 	if menuChecked(t, tt, locales.MonitorPartNetwork()) {
 		t.Error("network checked while hidden")
 	}
@@ -164,6 +165,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 		} else {
 			s.status = statusConnecting
 		}
+		a.changed()
 		tt.Frame()
 		_, skeleton := monitorMarks(s)
 		base := markCounts(tt, skeleton)
@@ -178,6 +180,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 			{partUptime, partCPU, partProcesses, partNetwork, partLatency, partDisks},
 		} {
 			a.settings.MonitorHidden = config.NewNames(hidden...)
+			a.changed()
 			tt.Frame()
 			checkParts(t, tt, skeleton, base, hidden...)
 		}
@@ -192,6 +195,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 func TestMonitorPartsUnknownKept(t *testing.T) {
 	a, tt, s := monitorPartsApp(t, "en")
 	a.settings.MonitorHidden = config.NewNames("gpu")
+	a.changed()
 	tt.Frame()
 	if tt.HasText(locales.MonitorPartsHint()) {
 		t.Error("hint with only an unknown part hidden")
@@ -227,6 +231,7 @@ func TestMonitorPartsShots(t *testing.T) {
 			saveShot(t, tt, "monitor-parts-menu"+suffix)
 			tt.CloseMenu()
 			a.settings.MonitorHidden = config.NewNames(partProcesses, partDisks)
+			a.changed()
 			tt.Frame()
 			saveShot(t, tt, "monitor-parts-trimmed"+suffix)
 			var all []string
@@ -234,6 +239,7 @@ func TestMonitorPartsShots(t *testing.T) {
 				all = append(all, p.key)
 			}
 			a.settings.MonitorHidden = config.NewNames(all...)
+			a.changed()
 			tt.Frame()
 			if !tt.HasText(locales.MonitorPartsHint()) {
 				t.Errorf("no hint; texts %q", tt.Texts())

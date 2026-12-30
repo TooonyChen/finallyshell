@@ -289,7 +289,7 @@ func (a *App) networkPanel() {
 		a.geoBar()
 		// As processPanel's: the list has all the room without tabs.
 		opened := a.live(func() bool { return len(ns.tabs) > 0 })
-		a.split(divider{
+		a.split(splitDivider{
 			shown:  func() float32 { return 100 - a.network.listPct },
 			set:    func(v float32) { a.network.listPct = 100 - v },
 			reset:  100 - defaultNetListPct,

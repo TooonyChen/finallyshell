@@ -84,6 +84,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	saveShot(t, tt, "netifaces-two-en.png")
 
 	a.setLanguage("zh-Hans")
+	a.changed()
 	tt.Frame()
 	open()
 	saveShot(t, tt, "netifaces-menu-zh.png")
@@ -91,6 +92,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	tt.Frame()
 	saveShot(t, tt, "netifaces-two-zh.png")
 	a.setLanguage("en")
+	a.changed()
 	tt.Frame()
 
 	// Unchecking one leaves the other; unchecking the last is automatic.
@@ -100,6 +102,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	// Chosen interfaces the server no longer has: automatic, said so,
 	// and listed to be unchecked.
 	s.Host.MonitorIfaces = []string{"tun0"}
+	a.changed()
 	tt.Frame()
 	if !tt.HasText(locales.NetIfaceFallback("eth0")) {
 		t.Errorf("no fallback label; texts %q", tt.Texts())

@@ -51,6 +51,7 @@ func TestOptionsPages(t *testing.T) {
 	a, p := testApp(t)
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
+	a.changed()
 	for _, pg := range optionPages {
 		if !tt.HasText(pg.title()) {
 			t.Errorf("no entry %q; texts %q", pg.title(), tt.Texts())
@@ -75,8 +76,8 @@ func TestOptionsPages(t *testing.T) {
 		if err := tt.Click(later.title()); err != nil {
 			t.Fatal(err)
 		}
-		if a.optionsNav.Page != later.id || !tt.HasText(locales.OptionsComingLater()) || tt.HasText(locales.OptionAutoSelectTab()) {
-			t.Fatalf("page %q; texts %q", a.optionsNav.Page, tt.Texts())
+		if a.optionsNav.Page.Peek() != later.id || !tt.HasText(locales.OptionsComingLater()) || tt.HasText(locales.OptionAutoSelectTab()) {
+			t.Fatalf("page %q; texts %q", a.optionsNav.Page.Peek(), tt.Texts())
 		}
 		saveShot(t, tt, "options-placeholder-en.png")
 	}
@@ -117,6 +118,7 @@ func TestGeneralOptionsPersist(t *testing.T) {
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
 	labels := []string{locales.OptionAutoSelectTab(), locales.OptionMinimizeToTray(), locales.OptionConfirmClose(), locales.OptionConfirmCloseSession()}
+	a.changed()
 	for _, label := range labels {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
@@ -194,6 +196,7 @@ func newSessionFor(t *testing.T, a *App, p *fakePlatform, h *config.Host) *Sessi
 	t.Helper()
 	a.openSession(h)
 	s := a.sessions[len(a.sessions)-1]
+	a.changed()
 	p.until(t, "the refusal", func() bool { return s.status == statusFailed })
 	return s
 }

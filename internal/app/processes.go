@@ -245,7 +245,7 @@ func (a *App) processPanel() {
 		// The list has all the room while no process is open: the pane
 		// that goes is the details', which the size is of here.
 		details := a.live(func() bool { return len(ps.tabs) > 0 })
-		a.split(divider{
+		a.split(splitDivider{
 			shown:  func() float32 { return 100 - a.processes.listPct },
 			set:    func(v float32) { a.processes.listPct = 100 - v },
 			reset:  100 - defaultProcListPct,
@@ -572,7 +572,7 @@ func (a *App) procTabView(s *Session, t *procTab) {
 				})
 				return
 			}
-			a.split(divider{
+			a.split(splitDivider{
 				shown:  func() float32 { return a.processes.fieldsPct },
 				set:    func(v float32) { a.processes.fieldsPct = v },
 				reset:  defaultProcFieldsPct,

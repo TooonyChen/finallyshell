@@ -205,6 +205,7 @@ func TestKeyManagerList(t *testing.T) {
 		h := a.hosts.Host(id)
 		h.KeyID, h.KeyFingerprint, h.KeyPath = "k2", "SHA256:q3VfZtAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALr8kXw", ""
 	}
+	a.changed()
 	ktt.Frame()
 	rows := []string{"aws-bastion", "legacy-jump", "prod-deploy"}
 	var ys []float32
@@ -519,6 +520,7 @@ func TestKeyEdit(t *testing.T) {
 	a.hosts.Add(h)
 	saved := savedHosts(a)
 	ktt := p.show(t, WindowKeys)
+	a.changed()
 	ktt.Frame()
 	if err := ktt.Click(locales.Edit()); err != nil {
 		t.Fatal(err)
@@ -591,6 +593,7 @@ func TestKeyDelete(t *testing.T) {
 		h.KeyID, h.KeyFingerprint, h.KeyPath = k.ID, k.Fingerprint, ""
 	}
 	ktt := p.show(t, WindowKeys)
+	a.changed()
 	ktt.Frame()
 	if err := ktt.Click(locales.Delete()); err != nil {
 		t.Fatal(err)
@@ -632,7 +635,7 @@ func TestKeyDelete(t *testing.T) {
 		t.Fatalf("buttons %v", buttons)
 	}
 	b := buttons[len(buttons)-1].Bounds // the question's: the window's is inert under it
-	ktt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	ktt.ClickAt(pt(b.X+b.W/2, b.Y+b.H/2))
 	untilIn(t, p, ktt, "the delete", func() bool { return !a.keyUI.busy && len(a.keys.Keys) == 0 })
 	if _, err := storedKey(t, p, k.ID); !errors.Is(err, keystore.ErrNotFound) || len(p.secrets()) != 0 {
 		t.Errorf("store after delete: %v, %v", err, p.secrets())
@@ -648,6 +651,7 @@ func TestKeyDelete(t *testing.T) {
 	a.closeWindow(WindowKeys)
 	a.editConnection(h)
 	ett := editorWindow(t, a, p)
+	a.changed()
 	if !ett.HasText(locales.KeyNotFound()) || !ett.HasText(locales.ErrKeyNotHereEditor(shortFingerprint(k.Fingerprint))) {
 		t.Errorf("editor; texts %q", ett.Texts())
 	}
@@ -689,6 +693,7 @@ func TestKeyManagerNoStore(t *testing.T) {
 	a.hosts.Add(h)
 	a.openSession(h)
 	s := a.current()
+	a.changed()
 	p.until(t, "the failure", func() bool { return s.status == statusFailed })
 	if got := describeError(s.err); got != locales.ErrKeyStoreUnavailable("prod", storeName()) || a.pwOpen {
 		t.Errorf("error %q, prompt %v", got, a.pwOpen)
@@ -710,6 +715,7 @@ func TestEditorKeySelect(t *testing.T) {
 	tt := editorWindow(t, a, p)
 	typeInto(t, tt, locales.FieldHost(), "203.0.113.10")
 	choose(t, tt, locales.FieldAuth(), locales.AuthKey())
+	a.changed()
 	if a.editor.key.id != "k3" || !tt.HasText("aws-bastion") || !tt.HasText(locales.KeyPassphraseSaved()) {
 		t.Fatalf("new host's key %+v; texts %q", a.editor.key, tt.Texts())
 	}
@@ -724,7 +730,7 @@ func TestEditorKeySelect(t *testing.T) {
 	}
 	// Open, it lists the keys with their type and length, then "Key file".
 	sel, _ := tt.AccessByRole(ui.RolePopUpButton, locales.FieldKey())
-	tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
+	tt.ClickAt(pt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2))
 	tt.Frame()
 	for _, want := range []string{"aws-bastion", "legacy-jump", "RSA 4096", "ECDSA 384", "ED25519 256", locales.KeyFileChoice()} {
 		if !tt.HasText(want) {
@@ -771,6 +777,7 @@ func TestEditorKeySelect(t *testing.T) {
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
 	choose(t, tt, locales.FieldKey(), locales.KeyFileChoice())
+	a.changed()
 	if !tt.HasText(locales.Browse()) || !tt.HasText(locales.RememberPassphrase()) {
 		t.Fatalf("key file rows; texts %q", tt.Texts())
 	}
@@ -802,6 +809,7 @@ func TestEditorKeyFileHostUnchanged(t *testing.T) {
 	before, _ := json.Marshal(h)
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	if !a.editor.key.file() || fieldValue(t, tt, locales.FieldKeyFile()) != "~/.ssh/id_rsa" || !tt.HasText(locales.KeyFileChoice()) {
 		t.Fatalf("choice %+v; texts %q", a.editor.key, tt.Texts())
 	}
@@ -840,6 +848,7 @@ func TestManagedKeyLogin(t *testing.T) {
 	if answerHostKeys(t, p, s); s.status != statusConnected || a.pwOpen {
 		t.Fatalf("%s, prompt %v", describeError(s.err), a.pwOpen)
 	}
+	a.changed()
 	p.until(t, "the key login", func() bool { return len(srv.KeyLogins()) == 1 })
 	if srv.KeyLogins()[0] != ssh.FingerprintSHA256(pub) {
 		t.Errorf("logged in with %v", srv.KeyLogins())
@@ -856,12 +865,14 @@ func TestManagedKeyLogin(t *testing.T) {
 	if answerHostKeys(t, p, s); s.status != statusConnected || a.pwOpen {
 		t.Fatalf("through the jump host: %s", describeError(s.err))
 	}
+	a.changed()
 	p.until(t, "the key logins", func() bool { return len(jump.KeyLogins()) == 1 && len(srv.KeyLogins()) == 2 })
 
 	// The jump host's key deleted: connecting says which host lacks it,
 	// at once, asking nothing.
 	a.keys.Remove(jk.ID)
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "the failure", func() bool { return s.status == statusFailed })
 	if got := describeError(s.err); got != locales.ErrKeyNotHere("jump-1") || a.pwOpen {
 		t.Errorf("error %q, prompt %v", got, a.pwOpen)
@@ -870,6 +881,7 @@ func TestManagedKeyLogin(t *testing.T) {
 	a.keys.Keys = append(a.keys.Keys, jk)
 	keystore.Store{B: p.fakeSecrets}.Delete(k.ID)
 	a.reconnect(s)
+	a.changed()
 	p.until(t, "the failure", func() bool { return s.status == statusFailed })
 	if got := describeError(s.err); got != locales.ErrKeyNotHere("web-1") || a.pwOpen {
 		t.Errorf("error %q, prompt %v", got, a.pwOpen)
@@ -901,6 +913,7 @@ func TestSyncedHostMissingKey(t *testing.T) {
 	}
 	a.editConnection(&h)
 	tt := editorWindow(t, a, p)
+	a.changed()
 	if !tt.HasText(locales.KeyNotFound()) {
 		t.Errorf("editor; texts %q", tt.Texts())
 	}
@@ -931,6 +944,7 @@ func TestSyncedHostMissingKey(t *testing.T) {
 
 	a.openSession(&h)
 	s := a.current()
+	a.changed()
 	p.until(t, "the failure", func() bool { return s.status == statusFailed })
 	if got := describeError(s.err); got != locales.ErrKeyNotHere("bastion") || a.pwOpen {
 		t.Fatalf("error %q", got)
@@ -947,6 +961,7 @@ func TestSyncedHostMissingKey(t *testing.T) {
 	}
 	a.editConnection(&h)
 	tt = editorWindow(t, a, p)
+	a.changed()
 	if tt.HasText(locales.KeyNotFound()) || !tt.HasText("aws-bastion") {
 		t.Errorf("editor after import; texts %q", tt.Texts())
 	}
@@ -1003,6 +1018,7 @@ func TestKeyReplaceRollback(t *testing.T) {
 	newPath, _, _ := testKeyFile(t, sshtest.KeySpec{Kind: "rsa", Bits: 2048}, "rotated")
 	dtt := openEditKeyDialog(t, a, p)
 	chooseKeyFile(t, a, p, dtt, locales.FieldReplaceKeyFile(), newPath)
+	a.changed()
 	if err := dtt.Click(locales.Save()); err != nil {
 		t.Fatal(err)
 	}
@@ -1053,6 +1069,7 @@ func TestKeyReplaceHostsSaveFails(t *testing.T) {
 	fp := ssh.FingerprintSHA256(newPub)
 	dtt := openEditKeyDialog(t, a, p)
 	chooseKeyFile(t, a, p, dtt, locales.FieldReplaceKeyFile(), newPath)
+	a.changed()
 	if err := dtt.Click(locales.Save()); err != nil {
 		t.Fatal(err)
 	}

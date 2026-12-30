@@ -118,6 +118,7 @@ func openImport(t *testing.T, a *App, p *fakePlatform) (manager, imp *ui.Tester)
 	t.Helper()
 	a.openManager()
 	manager = p.show(t, WindowManager)
+	a.changed()
 	manager.Frame()
 	clickTool(t, manager, locales.ImportTitle())
 	if !a.windowOpen(WindowImport) || a.imp == nil {
@@ -152,7 +153,8 @@ func TestImportFromOverflowMenu(t *testing.T) {
 	findFinalShell(a, func() string { return finalShellSample(t, "finalshell") })
 	a.openManager()
 	manager := p.show(t, WindowManager)
-	manager.SetSize(420, 500)
+	a.changed()
+	manager.Resize(420, 500)
 	manager.Frame()
 	if err := manager.Click(locales.ImportTitle()); err == nil {
 		t.Fatal("the import tool fits a narrow manager; the test needs it in the overflow menu")
@@ -191,7 +193,7 @@ func sourcesShot(t *testing.T, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no select; texts %q", tt.Texts())
 	}
-	tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
+	tt.ClickAt(pt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2))
 	tt.Frame()
 	saveShot(t, tt, name)
 	tt.Key(0, ui.KeyEscape)
@@ -236,6 +238,7 @@ func TestImportFinalShell(t *testing.T) {
 		locales.ImportPresent("my pg"), locales.ImportSameAs("web-1"), locales.ImportPasswordsNote("FinalShell"),
 		locales.ImportChosen(4, 6), locales.ImportCount(4), locales.ImportProblems(3, 2),
 		locales.ProblemLine("1005_connect_config.json", locales.ProblemBroken()), locales.ProblemLine("1008_connect_config.json", locales.ProblemNoHost())} {
+		a.changed()
 		if !tt.HasText(s) {
 			t.Errorf("missing %q", s)
 		}
@@ -273,7 +276,7 @@ func TestImportFinalShell(t *testing.T) {
 	tt.Frame()
 
 	// Space and Enter toggle the row chosen; a skipped row stays out.
-	tt.ClickAt(rowCenter(t, tt, "bastion.example.com:2222"))
+	tt.ClickAt(pt(rowCenter(t, tt, "bastion.example.com:2222")))
 	if a.imp.row < 0 || a.imp.rows[a.imp.row].e.Host.Name != "bastion" {
 		t.Fatalf("row %d", a.imp.row)
 	}
@@ -285,7 +288,7 @@ func TestImportFinalShell(t *testing.T) {
 	if !importBox(t, tt, "bastion").Checked {
 		t.Error("enter did not check")
 	}
-	tt.ClickAt(rowCenter(t, tt, "db.example.com:5022"))
+	tt.ClickAt(pt(rowCenter(t, tt, "db.example.com:5022")))
 	tt.Key(0, ui.KeySpace)
 	if importBox(t, tt, "pg-main").Checked {
 		t.Error("a present host checked")
@@ -306,7 +309,7 @@ func TestImportFinalShell(t *testing.T) {
 	}
 	// Unchecking a row leaves it out.
 	box := importBox(t, tt, "192.0.2.40")
-	tt.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2)
+	tt.ClickAt(pt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2))
 	if importBox(t, tt, "192.0.2.40").Checked || !tt.HasText(locales.ImportCount(3)) {
 		t.Fatalf("unchecked: texts %q", tt.Texts())
 	}
@@ -488,6 +491,7 @@ func TestImportedHostAsksPassword(t *testing.T) {
 	main := ui.NewTester(a.View, 1280, 820)
 	p.tt = main
 	a.connectFromManager(h)
+	a.changed()
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	if !a.pwRemember || a.pwErr != nil {
 		t.Errorf("remember %v err %v", a.pwRemember, a.pwErr)
@@ -616,6 +620,7 @@ func TestImportSources(t *testing.T) {
 		t.Fatalf("hosts %+v", hosts)
 	}
 	key := hostSecretKey(hosts[0].ID, secretPassword)
+	a.changed()
 	p.until(t, "the password stored", func() bool { return p.secrets()[key] == "sample-not-a-real-secret" })
 	if a.passwords[hosts[0].ID] != "sample-not-a-real-secret" || !hosts[0].RemembersPassword() {
 		t.Errorf("password %q", a.passwords[hosts[0].ID])
