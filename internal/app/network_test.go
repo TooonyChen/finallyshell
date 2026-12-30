@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -377,7 +376,6 @@ func TestNetworkLocations(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Frame() // a table makes its rows once it has a size
-	saveShot(t, tt, "dbg-first.png")
 	for _, want := range []string{"Location", "中国 福建省 福州市 电信", "美国 Google", "中国 江苏省 南京市"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q; texts %q", want, tt.Texts())
@@ -400,16 +398,6 @@ func TestNetworkLocations(t *testing.T) {
 	a.changed()
 	tt.Frame()
 	saveShot(t, tt, "network-locations-en.png")
-	tt.Resize(1280, 821)
-	tt.Frame()
-	saveShot(t, tt, "dbg-resized.png")
-	println("OW", len(tt.OwnedWrites()), len(tt.Untracked()), len(tt.StaticEffects()), len(tt.Remakes()))
-	for _, r := range tt.Untracked() {
-		println(fmt.Sprint(r))
-	}
-	for _, r := range tt.OwnedWrites() {
-		println(fmt.Sprint(r))
-	}
 	a.setLanguage("zh-Hans")
 	a.changed()
 	tt.Frame()
