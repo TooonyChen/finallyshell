@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // Platform is what the app asks of the system. The program passes the
@@ -160,8 +161,9 @@ type mainWin struct {
 	// nil until the left panel shows it.
 	sessList  *ui.ListElement[*Session, *Session]
 	sessPlace listPlace
-	listDrop  *listDrop  // the row dragged over that list (sessiondrag.go)
-	start     startState // the start page shown while no row is selected
+	cmdCode   *editor.State // the command editor in the window (cmdeditor.go)
+	listDrop  *listDrop     // the row dragged over that list (sessiondrag.go)
+	start     startState    // the start page shown while no row is selected
 
 	rename renameState // the session row being renamed (rename.go)
 	// notices are toasts asked for outside the window's views, as by a

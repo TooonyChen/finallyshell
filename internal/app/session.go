@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -78,6 +79,8 @@ type Session struct {
 	// panelScroll how far its tabs are scrolled sideways.
 	panelTitle  string
 	panelScroll *ui.ScrollState
+	// cmdCode is the command editor in its panel window (cmdeditor.go).
+	cmdCode *editor.State
 
 	// panelMax shows the session's bottom panel in place of its terminal
 	// in the main window (paneltab.go): never saved.

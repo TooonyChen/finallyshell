@@ -45,8 +45,10 @@ type cmdEditor struct {
 	// share of the tab's height above it, where it is under them.
 	width, pct float32
 
-	// code is the text, nil until the editor first shows.
-	code *editor.State
+	// text is the text, nil until the editor first shows. Each window
+	// shows it in an editor of its own (cmdCode): MyGo draws an editor's
+	// state in one view.
+	text *editor.Buffer
 	// loadErr is why the file could not be read: then nothing is saved
 	// over it this run. saveErr is why the last save failed.
 	loadErr, saveErr error
@@ -102,15 +104,28 @@ func (a *App) keepCmdEditorLayout() {
 	a.settings.CommandEditorPercent = b.pct
 }
 
-// cmdCode is the editor's text, read from its file the first time.
-func (a *App) cmdCode() *editor.State {
+// cmdText is the editor's text, read from its file the first time.
+func (a *App) cmdText() *editor.Buffer {
 	b := &a.quickUI.box
-	if b.code == nil {
+	if b.text == nil {
 		text, err := config.LoadCommandEditorText()
 		b.loadErr = err
-		buf := editor.NewBuffer(text)
-		b.code = &editor.State{
-			Buffer: buf,
+		b.text = editor.NewBuffer(text)
+		b.saved = b.text.Version()
+	}
+	return b.text
+}
+
+// cmdCode is the editor of the window being made, or whose event runs:
+// the main window's, or the session's panel window's.
+func (a *App) cmdCode() *editor.State {
+	kept := &a.mainWin.cmdCode
+	if a.drawing != nil {
+		kept = &a.drawing.cmdCode
+	}
+	if *kept == nil {
+		*kept = &editor.State{
+			Buffer: a.cmdText(),
 			Font:   codeFont,
 			// Plain text: what is typed is what is sent.
 			NoAutoClose: true,
@@ -119,9 +134,8 @@ func (a *App) cmdCode() *editor.State {
 			// Cmd+Enter is Send's, not the editor's new line below.
 			Bindings: []editor.Binding{{Mods: cmdSendKey.Mods, Key: cmdSendKey.Key, Command: editor.NoCommand}},
 		}
-		b.saved = buf.Version()
 	}
-	return b.code
+	return *kept
 }
 
 // saveCmdTextAtRest saves the text of code once typing has stopped, or as
@@ -145,15 +159,15 @@ func (a *App) saveCmdTextAtRest(code *editor.State) {
 // failed save is not tried again until the text changes.
 func (a *App) saveCmdText() {
 	b := &a.quickUI.box
-	if b.code == nil || b.loadErr != nil {
+	if b.text == nil || b.loadErr != nil {
 		return
 	}
-	v := b.code.Buffer.Version()
+	v := b.text.Version()
 	if v == b.saved {
 		return
 	}
 	b.saved = v
-	b.saveErr = config.SaveCommandEditorText(b.code.Buffer.String())
+	b.saveErr = config.SaveCommandEditorText(b.text.String())
 }
 
 // cmdEditorToggle is the toolbar's button that shows and hides the
@@ -318,7 +332,7 @@ func (a *App) cmdEditorOptions() {
 // cmdSendButton is Send, Send selection while text is selected, with
 // its key.
 func (a *App) cmdSendButton(enabled func() bool, send func()) {
-	code := a.quickUI.box.code
+	code := a.cmdCode()
 	label := func() string {
 		if cmdSelected(code) {
 			return locales.CmdEditorSendSelection()
@@ -407,7 +421,7 @@ func cmdClearLines(snap editor.Snapshot, runs []cmdLines) []editor.Edit {
 // The text keeps the keyboard, for the next lines; with Enter off, the
 // terminal of s's row takes it, to press Enter there.
 func (a *App) sendCmdEditor(s *Session) {
-	st := a.quickUI.box.code
+	st := a.cmdCode()
 	buf := st.Buffer
 	snap := buf.Snapshot()
 	runs := cmdSelectedLines(snap, st.Selections())
@@ -455,7 +469,7 @@ func (a *App) cmdSaveAsCommand() {
 		a.plat.FocusWindow(WindowQuickCommand) // the one open, as New command
 		return
 	}
-	st := a.quickUI.box.code
+	st := a.cmdCode()
 	snap := st.Buffer.Snapshot()
 	text := cmdSendText(snap, cmdSelectedLines(snap, st.Selections()))
 	a.newQuickCommand()

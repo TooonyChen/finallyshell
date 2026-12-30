@@ -30,7 +30,7 @@ func showCmdEditor(t *testing.T, a *App, tt *ui.Tester) {
 }
 
 // cmdText is the editor's text.
-func cmdText(a *App) string { return a.quickUI.box.code.Buffer.String() }
+func cmdText(a *App) string { return a.cmdCode().Buffer.String() }
 
 // setCmdText replaces the editor's text, the caret at its end.
 func setCmdText(a *App, tt *ui.Tester, text string) {
@@ -44,7 +44,7 @@ func setCmdText(a *App, tt *ui.Tester, text string) {
 // selectLines selects lines from to to (from 0) of the editor's text,
 // with their line ends.
 func selectLines(a *App, tt *ui.Tester, from, to int) {
-	st := a.quickUI.box.code
+	st := a.cmdCode()
 	start := st.Buffer.Offset(editor.Pos{Line: from})
 	end := st.Buffer.Offset(editor.Pos{Line: to + 1})
 	st.Select(start, end)
@@ -318,7 +318,7 @@ func TestCmdEditorOptions(t *testing.T) {
 
 // selectText selects bytes from to to of the editor's text.
 func selectText(a *App, tt *ui.Tester, from, to int) {
-	a.quickUI.box.code.Select(from, to)
+	a.cmdCode().Select(from, to)
 	a.changed()
 	tt.Frame()
 }
@@ -503,6 +503,40 @@ func TestCmdEditorSendAll(t *testing.T) {
 		t.Fatal("asked again")
 	}
 	f.want(t, "from the panel window", "uptime\rdf -h\r", "uptime\rdf -h\r", "")
+}
+
+// The editor of the main window and that of a panel window show the same
+// text, each in its own view.
+func TestCmdEditorTwoWindows(t *testing.T) {
+	f := newSendFarm(t)
+	a, tt := f.a, f.tt
+	showCmdEditor(t, a, tt)
+	setCmdText(a, tt, "uptime")
+	a.openPanelWindow(f.web1, tabCommands)
+	wt := f.p.show(t, panelKind(a.panelRowOf(f.web1)))
+	a.active = slices.Index(a.sessions, f.web2) // its panel is in the main window
+	a.bottomTab = tabCommands
+	a.cmdText().Set("uptime\ndf -h")
+	a.changed()
+	for range 3 {
+		tt.Frame()
+		wt.Frame()
+	}
+	shown := func(st *editor.State) int {
+		first, last := st.VisibleLines()
+		return last - first
+	}
+	s := a.panelRowOf(f.web1)
+	if s.cmdCode == nil {
+		s = f.web1
+	}
+	if main, panel := a.mainWin.cmdCode, s.cmdCode; main == panel || panel == nil || shown(main) < 1 || shown(panel) < 1 {
+		m0, m1 := main.VisibleLines()
+		p0, p1 := panel.VisibleLines()
+		t.Errorf("main %p shows %d to %d, panel %p %d to %d", main, m0, m1, panel, p0, p1)
+	} else if main.Buffer != panel.Buffer {
+		t.Error("two texts")
+	}
 }
 
 // Send is disabled while no session of the target is connected, and in
@@ -719,6 +753,7 @@ func TestCmdEditorShots(t *testing.T) {
 			a.changed()
 			tt.SetLocale(lang)
 			p.tt = tt
+			f.tt.Close() // one view at a time shows the editor
 			tt.Frame()
 			showCmdEditor(t, a, tt)
 			setCmdText(a, tt, cmdDemo[lang])
