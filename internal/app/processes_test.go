@@ -301,6 +301,9 @@ func TestProcessesDetails(t *testing.T) {
 	if err := tt.RightClick("/usr/sbin/mysqld --daemonize --pid-file=/run/mysqld/mysqld.pid"); err != nil {
 		t.Fatal(err)
 	}
+	if s.procs.pid != 812 {
+		t.Errorf("the menu's row not selected: %d", s.procs.pid)
+	}
 	if err := chooseItem(tt, "Open Details"); err != nil {
 		t.Fatalf("%v; menu %q", err, menuOf(tt))
 	}

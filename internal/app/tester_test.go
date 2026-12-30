@@ -114,6 +114,19 @@ func appKeys(a *App, s *Session, opts *terminal.Options) {
 func newTester(t *testing.T, view func(), w, h float32) *ui.Tester {
 	t.Helper()
 	tt := ui.NewTester(view, w, h)
+	t.Cleanup(func() {
+		// What MyGo logs of in a window with its developer tools: reads
+		// that never update, and effects that never run again.
+		for _, at := range tt.Untracked() {
+			t.Errorf("%s reads a signal outside any binding", at)
+		}
+		for _, at := range tt.StaticEffects() {
+			t.Errorf("%s makes an effect that reads no signal", at)
+		}
+		for _, at := range tt.OwnedWrites() {
+			t.Errorf("%s writes a signal as a view is made", at)
+		}
+	})
 	t.Cleanup(tt.Close)
 	return tt
 }

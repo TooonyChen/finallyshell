@@ -542,7 +542,7 @@ func (a *App) paneGrip(s *Session, p *pane, dragging *ui.Signal[bool]) {
 // while p is dragged: its number among the panes, the title its program
 // set or the session's name, and the last line on its screen.
 func (a *App) paneCard(s *Session, p *pane) {
-	colors := a.termColors()
+	colors := ui.Untrack(a.termColors) // as the drag starts
 	title := s.label()
 	if p.term != nil {
 		if t := p.term.Title(); t != "" {

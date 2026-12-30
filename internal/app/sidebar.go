@@ -130,7 +130,7 @@ func (a *App) serverStats(s *Session) {
 				a.netGraph(st, s)
 			} else {
 				a.netRow(func() monitor.NetView { return monitor.NetView{} }, func() { widgets.Muted("") })
-				widgets.Sparkline(monitor.HistoryLen, func() [][]float64 { return nil }, nil, formatBytes)
+				widgets.Sparkline(monitor.HistoryLen, nil, nil, formatBytes)
 			}
 		}
 		if hidden.shows(partLatency) {

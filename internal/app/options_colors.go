@@ -38,7 +38,7 @@ func matchingThemes(query string) []string {
 func (a *App) colorsPage() {
 	st := &a.look
 	if !st.themeTargetSet {
-		st.themeDark, st.themeTargetSet = isDark(), true
+		st.themeDark, st.themeTargetSet = ui.Untrack(isDark), true // as the page opens
 	}
 	follow := a.live(func() bool { return a.settings.TermFollowAppearance })
 	dark := a.live(func() bool { return st.themeDark })

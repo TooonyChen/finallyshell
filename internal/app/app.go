@@ -376,6 +376,9 @@ func New(plat Platform) *App {
 		home:          homeDir,
 		newRemote:     syncRemote,
 	}}
+	// A context menu's fill, which MyGo runs as part of its view, chooses
+	// the row the menu is for.
+	a.rev.OwnedWrite()
 	a.wins = []*mainWin{a.mainWin}
 	a.manager.link(a)
 	a.connTree.link(a)

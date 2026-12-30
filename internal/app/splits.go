@@ -126,7 +126,9 @@ func (a *App) split(d splitDivider, first, second func()) *ui.SplitElement {
 			a.layoutMoved()
 		}
 	})
-	l := d.limits()
+	// The kind of split the limits are of stays; the Watch below follows
+	// the rest.
+	l := ui.Untrack(d.limits)
 	var sp *ui.SplitElement
 	switch {
 	case l.vertical && l.percent:

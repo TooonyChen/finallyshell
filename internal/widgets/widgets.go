@@ -94,7 +94,7 @@ func UsageBar(label string, frac func() float64, text func() string, fill style.
 
 // Sparkline draws what series returns as bars side by side, the newest on
 // the right, in a box with room for n samples, labeled with the largest
-// value.
+// value. With a nil series it is an empty box, which stays so.
 func Sparkline(n int, series func() [][]float64, colors []style.Color, format func(float64) string) {
 	peakOf := func(series [][]float64) float64 {
 		peak := 0.0
@@ -125,8 +125,15 @@ func Sparkline(n int, series func() [][]float64, colors []style.Color, format fu
 			}
 		}
 	}).Children(func() {
-		ui.Text(func() string { return format(peakOf(series())) }).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Top(1), style.Left(1), style.Padding(0, 3), style.Radius(3), style.Background(style.Palette.Background.Alpha(0.85)), style.ZIndex(1))
+		peak := func() string { return format(0) }
+		if series != nil {
+			peak = func() string { return format(peakOf(series())) }
+		}
+		ui.Text(peak).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Top(1), style.Left(1), style.Padding(0, 3), style.Radius(3), style.Background(style.Palette.Background.Alpha(0.85)), style.ZIndex(1))
 	})
+	if series == nil {
+		return
+	}
 	ui.Effect(func() {
 		shown = series()
 		chart.Repaint()
