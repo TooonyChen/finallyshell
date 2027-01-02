@@ -275,28 +275,54 @@ func (f editorForm) proxyPage() {
 			}), a.live(func() []string { _, labels := proxyKinds(pf.proxies, pf.entry != ""); return labels })).Style(s.Width(220))
 		}).Description(a.live(func() string { return proxyKindHint(kind()) }))
 		ui.Show(a.live(func() bool { return kind() == proxySaved }), func() {
-			choices := savedProxyChoices(pf.proxies, pf.entry)
-			labels := make([]string, len(choices))
-			for i, ch := range choices {
-				labels[i] = ch.label
-			}
-			ui.Field(locales.FieldSavedProxy(), func() {
-				ui.Select(a.bind(func() string {
-					for _, ch := range choices {
-						if ch.id == pf.entry {
-							return ch.label
+			choices := a.live(func() []savedProxyChoice { return savedProxyChoices(pf.proxies, pf.entry) })
+			ui.Show(a.live(func() bool { return len(choices()) == 0 }), func() {
+				ui.Field(locales.FieldSavedProxy(), func() {
+					widgets.Muted(locales.NoSavedProxies())
+				}).Error(f.err(fieldSavedProxy))
+			}, func() {
+				ui.Field(locales.FieldSavedProxy(), func() {
+					ui.Select(a.bind(func() string {
+						for _, ch := range choices() {
+							if ch.id == pf.entry {
+								return ch.label
+							}
 						}
-					}
-					return ""
-				}, func(label string) {
-					for _, ch := range choices {
-						if ch.label == label {
-							pf.chooseEntry(ch.id)
+						return ""
+					}, func(label string) {
+						for _, ch := range choices() {
+							if ch.label == label {
+								pf.chooseEntry(ch.id)
+							}
 						}
+					}), a.live(func() []string {
+						cs := choices()
+						labels := make([]string, len(cs))
+						for i, ch := range cs {
+							labels[i] = ch.label
+						}
+						return labels
+					})).Style(s.Width(320))
+				}).Error(a.live(func() string {
+					if pf.proxies.Proxy(pf.entry) == nil && pf.entry != "" {
+						return locales.ErrSavedProxyMissing()
 					}
-				}), a.live(func() []string { return labels })).Style(s.Width(320))
-			}).Error(f.err(fieldSavedProxy))
-			ui.Button(locales.ManageProxies()).OnClick(a.on(func() { a.openProxies(WindowEditor) }))
+					return f.errs.Get()[fieldSavedProxy]
+				})).Description(a.live(func() string {
+					sp := pf.proxies.Proxy(pf.entry)
+					if sp == nil {
+						return ""
+					}
+					note := locales.SavedProxyNote()
+					if sp.User != "" {
+						note += " " + locales.SavedProxyPasswordNote()
+					}
+					return note
+				}))
+			})
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				ui.Button(locales.ManageProxies()).OnClick(a.on(func() { a.openProxies(WindowEditor) }))
+			})
 		})
 		ui.Show(a.live(func() bool { return kind() == config.ProxySOCKS5 || kind() == config.ProxyHTTP }), func() {
 			ui.Field(locales.FieldHost(), func() { f.input(&pf.addr).Placeholder(locales.FieldHostPlaceholder()) }).Error(f.err(fieldProxyAddr))
@@ -340,12 +366,7 @@ func (f editorForm) proxyPage() {
 			})
 		})
 	})
-	if pf.form != nil {
-		a.proxyFormView(pf.form)
-		if !pf.form.open {
-			pf.form = nil
-		}
-	}
+	a.proxyFormView(func() *proxyForm { return pf.form }, func() { pf.form = nil })
 }
 
 // proxyKindHint says what the kind of proxy does.

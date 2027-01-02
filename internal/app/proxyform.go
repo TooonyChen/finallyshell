@@ -15,6 +15,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -184,68 +185,79 @@ func (a *App) saveProxyForm(f *proxyForm) {
 // proxyFormView is the form: its name, type, host, port, user and
 // password, and Save and Cancel. Enter is Save; Escape closes it, as a
 // click outside does. The form closes itself: open is false once it does.
-func (a *App) proxyFormView(c *ui.Context, f *proxyForm) {
-	ui.Modal(c, &f.open, func() { a.proxyFormFields(c, f) })
-}
-
-// proxyFormFields is the form's content, in the modal that shows it.
-func (a *App) proxyFormFields(c *ui.Context, f *proxyForm) {
-	errs := a.proxyFormProblems(f)
-	submit := c.Shortcut(0, ui.KeyEnter)
-	input := func(e ui.Element) ui.Element {
-		submit = e.Submitted() || submit
-		return e
-	}
-	title := locales.AddProxyTitle()
-	if f.editing != "" {
-		title = locales.EditProxyTitle()
-	}
-	ui.Column(c).Width(460).Gap(10).Children(func() {
-		ui.Text(c, title).FontSize(15).Bold()
-		ui.Form(c, func() {
-			ui.Field(c, locales.FieldProxyName(), func() {
-				input(ui.TextInput(c, &f.name).AutoFocus())
-			}).Error(errs[proxyFieldName]).Description(locales.ProxyNameHint())
-			ui.Field(c, locales.FieldProxyType(), func() {
-				kinds := []config.ProxyKind{config.ProxySOCKS5, config.ProxyHTTP}
-				labels := []string{"SOCKS5", "HTTP"}
-				chosen := labels[max(slices.Index(kinds, f.kind), 0)]
-				if ui.Select(c, &chosen, labels).Width(200).Changed() {
-					if i := slices.Index(labels, chosen); i >= 0 {
-						f.kind = kinds[i]
-					}
-				}
-			}).Description(proxyKindHint(f.kind))
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &f.addr).Placeholder(locales.FieldHostPlaceholder()))
-			}).Error(errs[proxyFieldHost])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &f.port).Width(90))
-			}).Error(errs[proxyFieldPort])
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &f.user).Placeholder(locales.ProxyUserPlaceholder()))
-			})
-			if strings.TrimSpace(f.user) != "" {
-				ui.Field(c, locales.FieldPassword(), func() {
-					input(ui.TextInput(c, &f.password).Password())
-				}).Description(a.proxyPasswordNote())
+func (a *App) proxyFormView(get func() *proxyForm, clear func()) {
+	a.dialog(func() *proxyForm {
+		f := get()
+		if f != nil && f.open {
+			return f
+		}
+		return nil
+	}, func(f *proxyForm) {
+		f.open = false
+		clear()
+	}, func(f *proxyForm, _ ui.Element) {
+		save := a.on(func() {
+			a.saveProxyForm(f)
+			if !f.open {
+				clear()
 			}
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if f.saveErr != nil {
-				ui.Text(c, f.saveErr()).TextColor(theme.Danger).Grow(1).MinWidth(0)
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
-				f.open = false
-			}
-			if ui.PrimaryButton(c, locales.Save()).Clicked() {
-				submit = true
-			}
+		input := func(p *string) *ui.TextInputElement { return ui.TextInput(a.bound(p)).OnSubmit(save) }
+		err := func(field string) func() string {
+			return a.live(func() string { return a.proxyFormProblems(f)[field] })
+		}
+		title := locales.AddProxyTitle()
+		if f.editing != "" {
+			title = locales.EditProxyTitle()
+		}
+		ui.Column().Style(s.Width(460), s.Gap(10)).Children(func() {
+			ui.Text(title).Style(s.FontSize(15), s.FontWeight(s.Bold))
+			ui.Form(func() {
+				ui.Field(locales.FieldProxyName(), func() {
+					input(&f.name).AutoFocus()
+				}).Error(err(proxyFieldName)).Description(locales.ProxyNameHint())
+				ui.Field(locales.FieldProxyType(), func() {
+					kinds := []config.ProxyKind{config.ProxySOCKS5, config.ProxyHTTP}
+					labels := []string{"SOCKS5", "HTTP"}
+					selected := a.bind(func() string { return labels[max(slices.Index(kinds, f.kind), 0)] }, func(label string) {
+						if i := slices.Index(labels, label); i >= 0 {
+							f.kind = kinds[i]
+						}
+					})
+					ui.Select(selected, a.live(func() []string { return labels })).Style(s.Width(200))
+				}).Description(a.live(func() string { return proxyKindHint(f.kind) }))
+				ui.Field(locales.FieldHost(), func() {
+					input(&f.addr).Placeholder(locales.FieldHostPlaceholder())
+				}).Error(err(proxyFieldHost))
+				ui.Field(locales.FieldPort(), func() {
+					input(&f.port).Style(s.Width(90))
+				}).Error(err(proxyFieldPort))
+				ui.Field(locales.FieldUser(), func() {
+					input(&f.user).Placeholder(locales.ProxyUserPlaceholder())
+				})
+				ui.Show(a.live(func() bool { return strings.TrimSpace(f.user) != "" }), func() {
+					ui.Field(locales.FieldPassword(), func() {
+						input(&f.password).Password(true)
+					}).Description(a.proxyPasswordNote())
+				})
+			})
+			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+				ui.Show(a.live(func() bool { return f.saveErr != nil }), func() {
+					ui.Text(a.live(func() string {
+						if f.saveErr == nil {
+							return ""
+						}
+						return f.saveErr()
+					})).Style(s.TextColor(s.Palette.Danger), s.Grow(1), s.MinWidth(0))
+				})
+				ui.Button(locales.Cancel()).OnClick(a.on(func() {
+					f.open = false
+					clear()
+				}))
+				ui.PrimaryButton(locales.Save()).OnClick(save)
+			})
 		})
 	})
-	if submit {
-		a.saveProxyForm(f)
-	}
 }
 
 // proxyPasswordNote says where a saved proxy's password goes.
