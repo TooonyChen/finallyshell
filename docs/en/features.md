@@ -55,6 +55,7 @@ supported. [configuration.md](configuration.md) covers the files on disk;
   - [Trace route](#trace-route)
 - [Commands tab](#commands-tab)
   - [Command editor](#command-editor)
+- [Command line](#command-line)
 - [Options window](#options-window)
   - [General](#general)
   - [Transfers](#transfers)
@@ -63,6 +64,7 @@ supported. [configuration.md](configuration.md) covers the files on disk;
   - [Terminal › Shortcuts](#terminal--shortcuts)
   - [Terminal › Command bar](#terminal--command-bar)
   - [Network monitor](#network-monitor)
+  - [Command line](#command-line-1)
   - [Sync](#sync)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Layout and split dividers](#layout-and-split-dividers)
@@ -2540,6 +2542,57 @@ lines in and send them, without saving them as a quick command first.
 Not supported: syntax highlighting, several editor tabs, variables in
 commands, and opening the editor in a window of its own.
 
+## Command line
+
+The `finallyshell` command lets scripts and AI tools use the saved
+connections from any terminal, without getting a password or key. It is
+off until you turn it on under Options › Command line, and it needs the
+app running (hidden in the tray will do).
+
+```sh
+finallyshell hosts                                # ID, name, address, port, user, login
+finallyshell hosts --json
+finallyshell exec web-1 "docker logs --tail 100 app"
+echo hello | finallyshell exec web-1 "cat > /tmp/hello"
+finallyshell --help                               # all of it, written for AI tools too
+```
+
+`hosts` lists the connections without asking you. It never lists their
+notes, whether a password is saved, or deleted connections.
+
+`exec` runs one command on a connection, given by ID or name, through its
+proxy or jump host if it has one. Standard input, output and error pass
+through as they are, without a terminal (PTY), and the command's exit
+status is the remote one. Problems of its own go to standard error with
+the status 255, and a wrong usage gives 2. Names that several connections
+share are refused with a list of their IDs. Interrupting it closes the
+connection; as with `ssh`, the remote command may go on until it reads or
+writes.
+
+The first time, the app opens a window with the connection and the command:
+
+- Only This Time runs this command. The next one asks again.
+- Allow Until Quit runs every later command on this connection without
+  asking, until you quit the app, turn the option off, or edit or delete
+  the connection. It is kept in memory only.
+- Deny, closing the window, or two minutes without an answer refuses it.
+
+Several requests are shown one at a time. A password that is not saved, a
+key's passphrase and an unknown host key are asked for in the same window,
+never in the terminal. A changed host key is an error.
+
+What this protects, and what it does not:
+
+- The command and the programs that call it do not receive passwords,
+  passphrases or private keys.
+- An allowed command has all the rights of the connection's user on the
+  server, and can read or change anything that user can. Read it before
+  you allow it, and prefer an account with few rights for AI tools.
+- Any program running as your user can call the command, and after Allow
+  Until Quit none of them is asked about. This is no protection from
+  malware on your computer, which can also read the app's files or control
+  its windows.
+
 ## Options window
 
 The gear button next to the "Sessions" title in the session list's
@@ -2857,6 +2910,31 @@ party, and that ip-api.com's free service is unencrypted and for
 non-commercial use. A last section says what Trace Route runs on the
 server. None of these keys is synced: agreeing to a download, or to
 sending the server's peers to a service, is each computer's own.
+
+### Command line
+
+The switch, the command and the AI tools' instructions for the
+[command line](#command-line).
+
+| Option | Key | |
+|---|---|---|
+| Let the finallyshell command use saved connections | `commandLine` | `true` has the app listen for the command. Off by default. Turning it off takes back everything you allowed and stops what is running. Not synced. |
+
+"Install finallyshell Command" makes the command available in terminals
+you open from then on, and becomes "Remove finallyshell Command". The
+command stays inside the app, so updating the app updates it:
+
+- macOS: a link at `/usr/local/bin/finallyshell`. The system asks for an
+  administrator's password when the folder needs it. Move the app to the
+  Applications folder first.
+- Linux: a link at `~/.local/bin/finallyshell`. The page says when that
+  folder is not in `PATH`.
+- Windows: the app's `bin` folder is added to your user's `Path`.
+
+On macOS and Linux, a file of that name that the app did not put there is
+never replaced or deleted. "Copy Instructions" copies a short text in
+English to paste into CLAUDE.md or AGENTS.md, so that the AI knows how to
+use the command.
 
 ### Sync
 

@@ -35,6 +35,7 @@ const (
 	pageFileIcons  = "files/icons"
 	pageFileMenus  = "files/menus"
 	pageNetwork    = "network"
+	pageCLI        = "commandline"
 	pageSync       = "sync"
 )
 
@@ -108,6 +109,10 @@ var optionPages = []optionPage{
 	{
 		id: pageNetwork, title: locales.OptionsNetwork,
 		view: (*App).networkPage,
+	},
+	{
+		id: pageCLI, title: locales.OptionsCommandLine,
+		view: (*App).commandLinePage,
 	},
 	{
 		id: pageSync, title: locales.OptionsSync,

@@ -100,6 +100,7 @@ func secondaryWindowOptions(spec app.WindowSpec, parent *mygo.Window, bounds myg
 		UseContentSize: true,
 		MinWidth:       spec.MinWidth,
 		MinHeight:      spec.MinHeight,
+		AlwaysOnTop:    spec.OnTop,
 		X:              bounds.X + (bounds.Width-spec.Width)/2,
 		Y:              bounds.Y + (bounds.Height-spec.Height)/2,
 	}
@@ -430,6 +431,7 @@ func main() {
 		opts.Content = ui.View(a.View)
 		plat.win = mygo.NewWindow(opts)
 		plat.focused = []app.WindowKind{app.WindowMain}
+		a.StartCommandLine() // once its requests have a window to run on
 		plat.win.OnFocus(func() { plat.focus(app.WindowMain) })
 		plat.win.OnLeaveFullScreen(a.WindowLeftFullScreen)
 		// The close button may hide the window to the tray, or ask first;

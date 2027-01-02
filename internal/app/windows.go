@@ -52,6 +52,9 @@ type WindowSpec struct {
 	// centered over. It does not close with the main window either:
 	// closeWindows closes it.
 	TopLevel bool
+	// OnTop keeps the window above those of every app, as for a question
+	// that another app's work waits for (cli.go).
+	OnTop bool
 	// Main makes the window a main window after the first (mainwin.go):
 	// it hides to the tray with the first, and shows again with it.
 	Main bool
@@ -171,7 +174,8 @@ func (a *App) windowOpen(kind WindowKind) bool { return a.windows[kind] }
 func (a *App) closeWindows() {
 	kinds := make([]WindowKind, 0, len(a.windows))
 	for k := range a.windows {
-		if k == WindowFileEditor && !a.quitApproved && !a.fe.discard && a.unsavedFiles() > 0 || isMainKind(k) {
+		if k == WindowFileEditor && !a.quitApproved && !a.fe.discard && a.unsavedFiles() > 0 || isMainKind(k) ||
+			k == WindowCLI && !a.quitApproved { // a command waits for its answer
 			continue
 		}
 		kinds = append(kinds, k)

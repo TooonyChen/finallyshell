@@ -73,6 +73,11 @@ jobs:
           mkdir -p resources
           cp LICENSE resources/LICENSE.txt
           go run ./tools/release licenses > resources/THIRD_PARTY_LICENSES.txt
+      - name: Build the finallyshell command
+        # A program of its own beside the app, which has no console on
+        # Windows. MyGo ships resources/<platform>/bin in the app, and
+        # signs it with it.
+        run: .github/scripts/build-command.sh "$PLATFORM"
       # mygo build downloads the target's native libraries (libghostty-vt)
       # from GitHub into <os.UserCacheDir()>/mygo/natives/<sha256>/ and
       # reuses them from there. Keep that folder between runs, keyed by the
@@ -139,9 +144,10 @@ jobs:
             ;;
           windows/*)
             cp "$dir"/*-setup-*.exe upload/
-            # A portable copy: the executable needs the DLL beside it.
+            # A portable copy: the executable needs the DLL beside it, and
+            # finds the finallyshell command in bin.
             (cd "$dir" && zip -9 "$OLDPWD/upload/finallyshell-$VERSION-windows-amd64.zip" \
-              Finallyshell.exe ghostty-vt.dll LICENSE.txt THIRD_PARTY_LICENSES.txt)
+              Finallyshell.exe ghostty-vt.dll bin/finallyshell.exe LICENSE.txt THIRD_PARTY_LICENSES.txt)
             ;;
           esac
           if [ "$SIGN" != true ]; then

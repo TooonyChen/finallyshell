@@ -11736,6 +11736,306 @@ func (msgs Messages) OptionTraceNote() string {
 	return Catalog.Format(msgs.locale, "optionTraceNote", nil)
 }
 
+// OptionsCommandLine says "Command line"
+// in the language the app shows.
+func OptionsCommandLine() string {
+	return Catalog.Say("optionsCommandLine", nil)
+}
+
+// OptionsCommandLine says "Command line"
+// in the language of msgs.
+func (msgs Messages) OptionsCommandLine() string {
+	return Catalog.Format(msgs.locale, "optionsCommandLine", nil)
+}
+
+// OptionCommandLine says "Let the finallyshell command use saved connections"
+// in the language the app shows.
+func OptionCommandLine() string {
+	return Catalog.Say("optionCommandLine", nil)
+}
+
+// OptionCommandLine says "Let the finallyshell command use saved connections"
+// in the language of msgs.
+func (msgs Messages) OptionCommandLine() string {
+	return Catalog.Format(msgs.locale, "optionCommandLine", nil)
+}
+
+// OptionCommandLineNote says "Scripts and AI tools can list the connections, and run commands on those you allow. They never get the passwords and …"
+// in the language the app shows.
+func OptionCommandLineNote() string {
+	return Catalog.Say("optionCommandLineNote", nil)
+}
+
+// OptionCommandLineNote says "Scripts and AI tools can list the connections, and run commands on those you allow. They never get the passwords and …"
+// in the language of msgs.
+func (msgs Messages) OptionCommandLineNote() string {
+	return Catalog.Format(msgs.locale, "optionCommandLineNote", nil)
+}
+
+// CliCommandHeading says "Command"
+// in the language the app shows.
+func CliCommandHeading() string {
+	return Catalog.Say("cliCommandHeading", nil)
+}
+
+// CliCommandHeading says "Command"
+// in the language of msgs.
+func (msgs Messages) CliCommandHeading() string {
+	return Catalog.Format(msgs.locale, "cliCommandHeading", nil)
+}
+
+// CliInstall says "Install finallyshell Command"
+// in the language the app shows.
+func CliInstall() string {
+	return Catalog.Say("cliInstall", nil)
+}
+
+// CliInstall says "Install finallyshell Command"
+// in the language of msgs.
+func (msgs Messages) CliInstall() string {
+	return Catalog.Format(msgs.locale, "cliInstall", nil)
+}
+
+// CliRemove says "Remove finallyshell Command"
+// in the language the app shows.
+func CliRemove() string {
+	return Catalog.Say("cliRemove", nil)
+}
+
+// CliRemove says "Remove finallyshell Command"
+// in the language of msgs.
+func (msgs Messages) CliRemove() string {
+	return Catalog.Format(msgs.locale, "cliRemove", nil)
+}
+
+// CliNotInstalled says "Not installed"
+// in the language the app shows.
+func CliNotInstalled() string {
+	return Catalog.Say("cliNotInstalled", nil)
+}
+
+// CliNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) CliNotInstalled() string {
+	return Catalog.Format(msgs.locale, "cliNotInstalled", nil)
+}
+
+// CliInstalled says "Installed: {path}"
+// in the language the app shows.
+func CliInstalled(path string) string {
+	return Catalog.Say("cliInstalled", map[string]any{"path": path})
+}
+
+// CliInstalled says "Installed: {path}"
+// in the language of msgs.
+func (msgs Messages) CliInstalled(path string) string {
+	return Catalog.Format(msgs.locale, "cliInstalled", map[string]any{"path": path})
+}
+
+// CliInstalledOffPath says "Installed: {path}. If your terminal does not find it, add that folder to PATH."
+// in the language the app shows.
+func CliInstalledOffPath(path string) string {
+	return Catalog.Say("cliInstalledOffPath", map[string]any{"path": path})
+}
+
+// CliInstalledOffPath says "Installed: {path}. If your terminal does not find it, add that folder to PATH."
+// in the language of msgs.
+func (msgs Messages) CliInstalledOffPath(path string) string {
+	return Catalog.Format(msgs.locale, "cliInstalledOffPath", map[string]any{"path": path})
+}
+
+// CliNotShipped says "This copy of the app was built without the command."
+// in the language the app shows.
+func CliNotShipped() string {
+	return Catalog.Say("cliNotShipped", nil)
+}
+
+// CliNotShipped says "This copy of the app was built without the command."
+// in the language of msgs.
+func (msgs Messages) CliNotShipped() string {
+	return Catalog.Format(msgs.locale, "cliNotShipped", nil)
+}
+
+// CliInstallNote says "Once installed, it works in terminals you open from then on. Run finallyshell --help to see how."
+// in the language the app shows.
+func CliInstallNote() string {
+	return Catalog.Say("cliInstallNote", nil)
+}
+
+// CliInstallNote says "Once installed, it works in terminals you open from then on. Run finallyshell --help to see how."
+// in the language of msgs.
+func (msgs Messages) CliInstallNote() string {
+	return Catalog.Format(msgs.locale, "cliInstallNote", nil)
+}
+
+// CliErrTaken says "Another file is already at {path}. Delete or rename it, then try again."
+// in the language the app shows.
+func CliErrTaken(path string) string {
+	return Catalog.Say("cliErrTaken", map[string]any{"path": path})
+}
+
+// CliErrTaken says "Another file is already at {path}. Delete or rename it, then try again."
+// in the language of msgs.
+func (msgs Messages) CliErrTaken(path string) string {
+	return Catalog.Format(msgs.locale, "cliErrTaken", map[string]any{"path": path})
+}
+
+// CliErrMoved says "Move Finallyshell to the Applications folder and open it from there, then try again."
+// in the language the app shows.
+func CliErrMoved() string {
+	return Catalog.Say("cliErrMoved", nil)
+}
+
+// CliErrMoved says "Move Finallyshell to the Applications folder and open it from there, then try again."
+// in the language of msgs.
+func (msgs Messages) CliErrMoved() string {
+	return Catalog.Format(msgs.locale, "cliErrMoved", nil)
+}
+
+// CliErrListen says "The command line could not start: {error}"
+// in the language the app shows.
+func CliErrListen(error string) string {
+	return Catalog.Say("cliErrListen", map[string]any{"error": error})
+}
+
+// CliErrListen says "The command line could not start: {error}"
+// in the language of msgs.
+func (msgs Messages) CliErrListen(error string) string {
+	return Catalog.Format(msgs.locale, "cliErrListen", map[string]any{"error": error})
+}
+
+// CliNotesHeading says "Instructions for AI tools"
+// in the language the app shows.
+func CliNotesHeading() string {
+	return Catalog.Say("cliNotesHeading", nil)
+}
+
+// CliNotesHeading says "Instructions for AI tools"
+// in the language of msgs.
+func (msgs Messages) CliNotesHeading() string {
+	return Catalog.Format(msgs.locale, "cliNotesHeading", nil)
+}
+
+// CliCopyNotes says "Copy Instructions"
+// in the language the app shows.
+func CliCopyNotes() string {
+	return Catalog.Say("cliCopyNotes", nil)
+}
+
+// CliCopyNotes says "Copy Instructions"
+// in the language of msgs.
+func (msgs Messages) CliCopyNotes() string {
+	return Catalog.Format(msgs.locale, "cliCopyNotes", nil)
+}
+
+// CliNotesCopied says "Copied"
+// in the language the app shows.
+func CliNotesCopied() string {
+	return Catalog.Say("cliNotesCopied", nil)
+}
+
+// CliNotesCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) CliNotesCopied() string {
+	return Catalog.Format(msgs.locale, "cliNotesCopied", nil)
+}
+
+// CliNotesNote says "Paste them into CLAUDE.md or AGENTS.md, so that the AI knows how to use the command."
+// in the language the app shows.
+func CliNotesNote() string {
+	return Catalog.Say("cliNotesNote", nil)
+}
+
+// CliNotesNote says "Paste them into CLAUDE.md or AGENTS.md, so that the AI knows how to use the command."
+// in the language of msgs.
+func (msgs Messages) CliNotesNote() string {
+	return Catalog.Format(msgs.locale, "cliNotesNote", nil)
+}
+
+// CliWindowTitle says "Command Line Request"
+// in the language the app shows.
+func CliWindowTitle() string {
+	return Catalog.Say("cliWindowTitle", nil)
+}
+
+// CliWindowTitle says "Command Line Request"
+// in the language of msgs.
+func (msgs Messages) CliWindowTitle() string {
+	return Catalog.Format(msgs.locale, "cliWindowTitle", nil)
+}
+
+// CliApproveTitle says "Allow the command line to use {name}?"
+// in the language the app shows.
+func CliApproveTitle(name string) string {
+	return Catalog.Say("cliApproveTitle", map[string]any{"name": name})
+}
+
+// CliApproveTitle says "Allow the command line to use {name}?"
+// in the language of msgs.
+func (msgs Messages) CliApproveTitle(name string) string {
+	return Catalog.Format(msgs.locale, "cliApproveTitle", map[string]any{"name": name})
+}
+
+// CliCommandToRun says "Command to run"
+// in the language the app shows.
+func CliCommandToRun() string {
+	return Catalog.Say("cliCommandToRun", nil)
+}
+
+// CliCommandToRun says "Command to run"
+// in the language of msgs.
+func (msgs Messages) CliCommandToRun() string {
+	return Catalog.Format(msgs.locale, "cliCommandToRun", nil)
+}
+
+// CliApproveNote says "With “Allow Until Quit”, other commands on this connection run without asking."
+// in the language the app shows.
+func CliApproveNote() string {
+	return Catalog.Say("cliApproveNote", nil)
+}
+
+// CliApproveNote says "With “Allow Until Quit”, other commands on this connection run without asking."
+// in the language of msgs.
+func (msgs Messages) CliApproveNote() string {
+	return Catalog.Format(msgs.locale, "cliApproveNote", nil)
+}
+
+// CliDeny says "Deny"
+// in the language the app shows.
+func CliDeny() string {
+	return Catalog.Say("cliDeny", nil)
+}
+
+// CliDeny says "Deny"
+// in the language of msgs.
+func (msgs Messages) CliDeny() string {
+	return Catalog.Format(msgs.locale, "cliDeny", nil)
+}
+
+// CliAllowAlways says "Allow Until Quit"
+// in the language the app shows.
+func CliAllowAlways() string {
+	return Catalog.Say("cliAllowAlways", nil)
+}
+
+// CliAllowAlways says "Allow Until Quit"
+// in the language of msgs.
+func (msgs Messages) CliAllowAlways() string {
+	return Catalog.Format(msgs.locale, "cliAllowAlways", nil)
+}
+
+// CliAllowOnce says "Only This Time"
+// in the language the app shows.
+func CliAllowOnce() string {
+	return Catalog.Say("cliAllowOnce", nil)
+}
+
+// CliAllowOnce says "Only This Time"
+// in the language of msgs.
+func (msgs Messages) CliAllowOnce() string {
+	return Catalog.Format(msgs.locale, "cliAllowOnce", nil)
+}
+
 // MaximizePanel says "Maximize panel"
 // in the language the app shows.
 func MaximizePanel() string {

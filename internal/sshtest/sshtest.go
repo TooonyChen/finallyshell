@@ -57,7 +57,16 @@ type Server struct {
 	shells      []*shell    // the shells opened, in order, under mu
 	silent      atomic.Bool // keepalives go unanswered
 	hangExec    atomic.Bool // exec requests are accepted and never run
+	runExec     atomic.Pointer[ExecFunc]
 }
+
+// ExecFunc runs command for an exec request, with its streams, and
+// returns its exit status. Its channel closes as the client goes away.
+type ExecFunc func(command string, ch ssh.Channel) int
+
+// RunExec answers exec requests with run from now on, each on a goroutine
+// of its own.
+func (s *Server) RunExec(run ExecFunc) { s.runExec.Store(&run) }
 
 // Start starts a server, which stops as the test ends, with every
 // connection it has. It refuses SFTP, as servers without it do.
@@ -386,6 +395,17 @@ func (s *Server) session(nc ssh.NewChannel, closed func()) {
 					start(func() { s.serveSFTP(ch) })
 				}
 			case "exec":
+				if run := s.runExec.Load(); run != nil && !started {
+					var cmd struct{ Command string }
+					ssh.Unmarshal(r.Payload, &cmd)
+					r.Reply(true, nil)
+					start(func() {
+						status := (*run)(cmd.Command, ch)
+						ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{uint32(status)}))
+						ch.Close()
+					})
+					break
+				}
 				hang := s.hangExec.Load() && !started
 				r.Reply(hang, nil)
 				started = started || hang

@@ -48,6 +48,7 @@ instead.
 | `quickcommands.json.broken-<date-time>` | A copy of a `quickcommands.json` that could not be read. |
 | `commandeditor.txt` | The text of the Commands tab's command editor (see [commandeditor.txt](#commandeditortxt)). |
 | `geo/` | IP location data, downloaded only when you agree: `ip2region_v4.xdb`, `ip2region_v6.xdb`, and `cache.json`, the online lookups' answers (see [IP locations](features.md#ip-locations)). |
+| `cli/app.sock` | The socket the `finallyshell` command reaches the app through, there only while the app runs with `commandLine` on. Only your user can open it. Not a file to back up. |
 
 `mygo dev`, `go run` and the installed app all use the same directory, so
 they share hosts and settings.
@@ -217,6 +218,7 @@ default.
 | `geoLocations` | `on` shows where IP addresses are, from the downloaded ip2region data; `off` hides it (also "Don't Ask Again"). | Not asked yet: the Network tab asks. |
 | `geoLocationsV6` | The same for the IPv6 data. | Asked the first time an IPv6 peer shows. |
 | `geoOnline` | `true` looks up online (ip-api.com) the addresses the data has no city or ISP for. | Off. |
+| `commandLine` | `true` lets the `finallyshell` command use the saved connections (see [Command line](features.md#command-line)). | Off. |
 | `sidebarWidth`, `treeWidth` | Widths of the left column and the file panel's folder tree, as last dragged. | The app's defaults. |
 | `monitorPercent`, `terminalPercent` | The share of the left column's height its top place takes (the server monitor's, by default), and the terminal's share above the place under it, in percent. | The app's defaults. |
 | `monitorHidden` | The parts of the server monitor hidden from its context menu, for every host: any of `uptime`, `cpu`, `processes`, `network`, `latency`, `disks`, such as `["processes", "disks"]`. A part added in a later version shows until hidden. | Every part shows. |
@@ -278,7 +280,7 @@ local: `sidebarWidth`, `monitorPercent`, `terminalPercent`, `treeWidth`,
 `commandEditorClear`, `termBackground`, `localShell`, `sshAgent`, `downloadDir`,
 `askDownloadDir`, `sftpQuickDelete`, `noConfirmSftpQuickDelete`,
 `sftpMenuOrder`, `sftpMenuHidden`, `sync`,
-`geoLocations`, `geoLocationsV6`, `geoOnline`, `leftPanelPage` and
+`geoLocations`, `geoLocationsV6`, `geoOnline`, `commandLine`, `leftPanelPage` and
 `connectionTreeExpanded` (the left panel's page and the folders open are
 where this computer's window was left, as the pane sizes are), and a
 `fileIconTheme` installed from a VSIX or found in an editor's extensions.
