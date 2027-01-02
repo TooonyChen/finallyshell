@@ -58,6 +58,8 @@ xattr -dr com.apple.quarantine /Applications/Finallyshell.app
 
 或者在“系统设置 › 隐私与安全性”里点“仍要打开”。Windows 的 SmartScreen 可能会提示安装程序没有签名，点“更多信息”，再点“仍要运行”。
 
+Linux 上需要 GTK 4.6 或更高版本，Ubuntu 22.04、Debian 12 及更新的系统都满足。
+
 Linux 上托盘图标需要 `libayatana-appindicator3`，记住密码需要 Secret Service 密钥环（GNOME Keyring、KWallet、KeePassXC 等）。没有的话程序照样能用，只是密码只留在内存里。
 
 之后 Finallyshell 会自行更新；`.deb` 除外，装新的 `.deb` 就是更新。0.2.0 及更早的版本不能自行更新：手动安装一次新版本。

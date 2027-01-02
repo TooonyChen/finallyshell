@@ -100,29 +100,6 @@ func (a *App) closeWindowShortcut(closing func()) {
 // title bar, as on macOS.
 var sheets = runtime.GOOS == "darwin"
 
-// reservedElements is how many elements a window has room for from the
-// start, more than any of the app's shows at once.
-const reservedElements = 8192
-
-// reserveElements makes the window being made have room for its elements,
-// and works around a bug of MyGo 1.0.0-beta.19: when the engine's table of
-// elements grows while it lays out, as a list makes its rows, it may
-// leave a box marked as laid out later that is not, and nothing inside
-// the box lays out again until the window's size changes (engine.arrange
-// keeps a pointer into the table it replaced). The table never shrinks, so
-// making and dropping elements before the first layout keeps it from
-// growing during one. Remove this once MyGo is fixed;
-// TestReservedElements tells what it is for.
-func reserveElements() {
-	on := ui.NewSignal(true).OwnedWrite() // written as the view is made
-	ui.Show(on.Get, func() {
-		for range reservedElements {
-			ui.Box()
-		}
-	})
-	on.Set(false)
-}
-
 // openWindow opens the window of spec.Kind showing view, or brings it to
 // the front when it is open already. The view is the window's alone: it
 // has the app's theme, and Escape closes the window unless something in
@@ -143,7 +120,6 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 	kind, title, sheet, ownKeys, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Closed
 	a.plat.OpenWindow(spec, func() {
 		useTheme()
-		reserveElements()
 		if !ownKeys {
 			closing := func() { a.closeWindow(kind) }
 			ui.Shortcut(0, ui.KeyEscape, a.on(closing))
