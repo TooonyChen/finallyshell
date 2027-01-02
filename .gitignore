@@ -8,3 +8,5 @@ _site/
 .mygo/
 .idea/
 *.iml
+# The finallyshell command, as .github/scripts/build-command.sh builds it.
+/resources/*-*/

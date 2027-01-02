@@ -132,6 +132,10 @@ type Platform interface {
 	SecretSet(key, value string) error
 	SecretDelete(key string) error
 
+	// CommandPath is the finallyshell command this copy of the app ships
+	// with, for the Command line page to install: "" when it has none, as under go run.
+	CommandPath() string
+
 	// Updates reports what the updater knows now (options_updates.go). It
 	// is cheap: views call it as they follow the state. When it changes, as a check
 	// finds a version, the platform calls App.Changed.
@@ -349,6 +353,10 @@ type core struct {
 
 	// The Commands tab's quick commands (quickcmds.go).
 	quickUI quickState
+
+	// The finallyshell command: its socket, what the user allowed and the
+	// questions waiting for them (cli.go).
+	cli cliState
 }
 
 // New makes the app's state, with the hosts and settings saved on disk.
@@ -619,6 +627,7 @@ func (a *App) closeRow(s *Session) {
 // closes the secondary windows and the other main windows, and saves the
 // pane sizes the user changed and the command editor's text.
 func (a *App) CloseAll() {
+	a.stopCommandLine()
 	a.fe.discard = true // the editor's changes go with the app
 	a.closeWindows()
 	a.closeMainWindows()

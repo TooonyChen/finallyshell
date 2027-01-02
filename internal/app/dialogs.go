@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"finallyshell/internal/remotefs"
+	"finallyshell/internal/sshx"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -105,12 +106,14 @@ func (a *App) pendingHostKey() *Session {
 
 func (a *App) hostKeyView(s *Session, _ ui.Element) {
 	q := s.hostKeyQ
-	answer := func(yes bool) func() {
-		return a.on(func() {
-			q.Answer <- yes
-			s.hostKeyQ = nil
-		})
-	}
+	a.hostKeyQuestion(q, func(yes bool) {
+		q.Answer <- yes
+		s.hostKeyQ = nil
+	})
+}
+
+// hostKeyQuestion shows q; answer is told what the user chose.
+func (a *App) hostKeyQuestion(q *sshx.HostKeyQuestion, answer func(yes bool)) {
 	ui.Column().Style(style.Width(460), style.Gap(10)).Children(func() {
 		ui.Text(locales.HostKeyTitle()).Style(style.FontSize(16), style.FontWeight(style.Bold))
 		ui.Text(locales.HostKeyBody(q.Host))
@@ -119,8 +122,8 @@ func (a *App) hostKeyView(s *Session, _ ui.Element) {
 			ui.Text(q.Fingerprint).Style(style.Font("monospace")).Selectable()
 		})
 		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-			ui.Button(locales.Reject()).OnClick(answer(false))
-			ui.PrimaryButton(locales.TrustAndConnect()).OnClick(answer(true))
+			ui.Button(locales.Reject()).OnClick(a.on(func() { answer(false) }))
+			ui.PrimaryButton(locales.TrustAndConnect()).OnClick(a.on(func() { answer(true) }))
 		})
 	})
 }

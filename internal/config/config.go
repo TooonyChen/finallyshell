@@ -290,6 +290,10 @@ type Settings struct {
 	// reads of the server that tell it (Options › Terminal).
 	NoAgentIcons bool `json:"noAgentIcons,omitempty"`
 
+	// CommandLine lets the finallyshell command list the connections and,
+	// as the user allows each, run commands on them (internal/app/cli.go).
+	CommandLine bool `json:"commandLine,omitempty"`
+
 	// Sync is the Sync page of the options: where connections and
 	// settings are synced, if anywhere (sync.go).
 	Sync SyncSettings `json:"sync,omitzero"`

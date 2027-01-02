@@ -29,6 +29,14 @@ go tool mygo build   # 打包到 build/<平台>/
 go test ./...
 ```
 
+`finallyshell` 命令是单独的程序。要在开发版的“选项 › 命令行”里安装它，先编译：
+
+```sh
+.github/scripts/build-command.sh linux/amd64   # 或 darwin/arm64、windows/amd64 等
+```
+
+它生成在 `resources/<平台>/bin/`，git 忽略这个目录，MyGo 会把它打包进程序。`go run ./cmd/finallyshell --help` 可以直接运行它。
+
 第一次 `go run` / `go test` 会把 libghostty-vt 下载到用户缓存目录。`mygo build` 打包的应用自带这个库。
 
 ## 测试
@@ -163,6 +171,8 @@ main.go              启动 MyGo、开主窗口，把系统功能（子窗口、
 tray.go              托盘图标、确认用的消息框、退出
 updates.go           更新窗口（MyGo 的 updater 插件，原生 UI）、“更新”那一行的状态、带“检查更新…”的 macOS 应用菜单
 keychain.go          系统凭据存储（mygo.Secrets）：Platform 的 SecretGet/Set/Delete
+command.go           finallyshell 命令在程序里的位置
+cmd/finallyshell/    finallyshell 命令，单独的控制台程序，因为 Windows 上的主程序没有控制台
 locales/             界面文案：en.json、zh-Hans.json；catalog_gen.go 由 mygo 生成，不要手改
 tools/natives/       CI 跑测试前先下载 libghostty-vt，最多重试五分钟（见“测试”）
 tools/release/       发布用的工具：从 CHANGELOG.md 读出下一个版本号和更新说明，按提交列出草稿，算出预览版的版本号，收集第三方许可证（notices/ 是以二进制打包的库的许可证）
@@ -173,6 +183,8 @@ internal/
   importer/          读其他客户端的连接：importer.go 是来源列表（readers）、读出的连接和问题、文本解码（UTF-8、UTF-16、GB18030）、判重、按文件夹导入；finalshell.go 找 FinalShell 的目录、读 conn 里的连接和文件夹；xshell.go 找 Xshell 的 Sessions 文件夹、读 .xsh 会话文件和 .xts 导出文件；securecrt.go 找 SecureCRT 的配置目录、读它 Sessions 文件夹里的 .ini 文件；mobaxterm.go 找 MobaXterm.ini、读里面的书签段，以及 .mxtsessions 和 .moba 导出文件；sshconfig.go 读 OpenSSH 的 ~/.ssh/config（Host 块和通配模式、Include、ProxyJump）；table.go 读 CSV 文件或 .xlsx 第一个工作表里的服务器列表，.xlsx 由自己写的 xlsx.go 读（archive/zip 和 encoding/xml，有防 zip 炸弹的限制）；testdata 是编造的样例
   sshx/              SSH 连接、认证、known_hosts、给终端用的 Conn；proxy.go 是经过 SOCKS5、HTTP CONNECT 和跳板机连接；forward.go 是端口转发（-L/-R/-D）和 SOCKS5 服务端；keyinfo.go 读出私钥的类型、长度和指纹，拒绝公钥和其他文件
   keystore/          密钥管理的私钥在凭据存储里的存法：分成每条最多 2,048 字节的几条，最后写清单（见 configuration.md 的“密钥管理的私钥”）
+  cli/               finallyshell 命令，以及它通过 Unix 套接字和程序通信的协议：数据帧、服务端、帮助文本（见 features.md 的“命令行”）
+  clicmd/            按系统把命令加到 PATH 或移除
   termenc/           终端的连接在服务器的编码（GBK、Big5……）和终端读的 UTF-8 之间转换
   sshtest/           测试用的进程内 SSH 服务器：密码登录、记下读到内容的空 shell、端口转发、MaxSessions 限制，StartSFTP 还提供 SFTP（本机文件系统）
   monitor/           服务器状态采集和解析；net.go 是每个网卡的网速和历史，以及选中网卡的合计；netstat.go 是网络页的 socket（ss，或 /proc/net 和 /proc/<pid>/fd）、速度和行；trace.go 是通过 exec 通道的路由追踪（NextTrace 的 RAW 输出、traceroute、tracepath）；shelldir.go 从 /proc 读连接上的一个 shell（连接上有几个时，读哪个由 ShellPick 指定）：它的目录和前台程序；agents.go 判断程序是哪个编程智能体
@@ -258,9 +270,11 @@ internal/
     proxy.go         经过代理和跳板机连接：拨号用的选项、连接前要问的密码、各跳错误的翻译
     sync.go          同步：主机和设置组成的数据，在密码队列上读取已保存的密码，由主窗口的定时器驱动自动同步，应用同步带回的结果（同步期间的改动再合并一次）
     options_sync.go  选项里的“同步”页
+    options_cli.go   选项里的“命令行”页
     secrets.go       记住密码：凭据存储的键、后台读写队列、“记住密码”、密码框、彻底删除和复制连接时的密码
     closing.go       关闭主窗口、退出时做什么：隐藏到托盘、先确认
     windows.go       子窗口：按种类打开/聚焦/关闭，让所有窗口跟随改动
+    cli.go           处理命令行的请求：查找主机、询问用户、执行命令
     mainwin.go       一个主窗口的状态（mainWin：它的会话、选中的行、左侧面板的页、底部面板的标签、它的对话框），App 嵌入当前使用的那个：a.in(w, fn)、inWindowOf(s, fn)、everySession、isOpen；第一个以外的主窗口、在窗口之间移动会话、“在新窗口打开”
     format.go        大小、速度、延迟的格式化
 ```
