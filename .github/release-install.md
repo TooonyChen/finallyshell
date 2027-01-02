@@ -18,6 +18,8 @@ xattr -dr com.apple.quarantine /Applications/Finallyshell.app
 
 or open System Settings, Privacy & Security, and click "Open Anyway". Windows SmartScreen may also warn about the unsigned installer: click "More info", then "Run anyway".
 
+Linux needs GTK 4.6 or later, as in Ubuntu 22.04, Debian 12 and newer.
+
 Check a download with `sha256sum -c --ignore-missing SHA256SUMS`.
 
 Finallyshell is offered under the PolyForm Noncommercial License 1.0.0 or the PolyForm Internal Use License 1.0.0 (`LICENSE.txt`); `THIRD_PARTY_LICENSES.txt` lists the software it includes.
@@ -45,6 +47,8 @@ xattr -dr com.apple.quarantine /Applications/Finallyshell.app
 ```
 
 或者在“系统设置 › 隐私与安全性”里点“仍要打开”。Windows 的 SmartScreen 可能会提示安装程序没有签名，点“更多信息”，再点“仍要运行”。
+
+Linux 上需要 GTK 4.6 或更高版本，Ubuntu 22.04、Debian 12 及更新的系统都满足。
 
 用 `sha256sum -c --ignore-missing SHA256SUMS` 校验下载的文件。
 

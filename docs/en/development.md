@@ -482,9 +482,6 @@ stands for all of it (`state.go`):
 - Each view needs an `editor.State` of its own; views of one text share
   the `editor.Buffer`.
 
-`reserveElements` (`windows.go`) works around a layout bug of
-MyGo 1.0.0-beta.19; its comment says when to remove it.
-
 ## Child windows
 
 As in FinalShell, settings-type dialogs are separate windows (MyGo child
