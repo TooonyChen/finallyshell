@@ -2,6 +2,20 @@
 
 Each version's notes, newest first, in English and Simplified Chinese. A release's notes on GitHub and in the app's update window are its section here; see [Releasing](docs/en/development.md#releasing).
 
+## 0.6.3
+
+### English
+
+- New `finallyshell` command, which lets scripts and AI tools use your saved connections from any terminal: `finallyshell hosts` lists them, and `finallyshell exec web-1 "df -h"` runs a command on one. Before a command runs, a window in the app shows it and asks you: "Only This Time", "Allow Until Quit" or "Deny". Passwords and keys stay in the app. It is off by default, and the app must be running.
+- Turn the command on and install it in Options › Command line. "Copy Instructions" there copies a text to paste into CLAUDE.md or AGENTS.md, so that an AI tool knows how to use it. `finallyshell --help` explains everything else.
+- Be careful with "Allow Until Quit": until you quit the app, any program on your computer can run commands on that connection without asking.
+
+### 简体中文
+
+- 新增 `finallyshell` 命令，让脚本和 AI 工具在任意终端里使用已保存的连接：`finallyshell hosts` 列出连接，`finallyshell exec web-1 "df -h"` 在一个连接上执行命令。执行之前，程序会弹出窗口显示这条命令，由你选择“仅这次”“退出前都允许”或“拒绝”。密码和密钥不会离开程序。默认关闭，使用时程序需要正在运行。
+- 在“选项 › 命令行”里打开并安装这个命令。那里的“复制说明”可以复制一段文字，粘贴到 CLAUDE.md 或 AGENTS.md，让 AI 工具知道怎样使用它。其他用法见 `finallyshell --help`。
+- 请谨慎选择“退出前都允许”：在退出程序之前，你电脑上的任何程序都可以在这个连接上执行命令，不再询问。
+
 ## 0.6.2
 
 ### English
