@@ -337,7 +337,7 @@ func (a *App) editorView() {
 	// Enter where no field takes it; it is the tunnels' dialog's while
 	// that shows.
 	ui.Shortcut(0, ui.KeyEnter, func() {
-		if !ed.tunnels.dialog {
+		if !ed.tunnels.dialog && ed.proxy.form == nil {
 			save()
 		}
 	})

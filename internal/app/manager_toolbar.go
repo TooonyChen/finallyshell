@@ -33,11 +33,11 @@ func themeTextWidth(s string) float32 {
 func managerToolbarNeed() float32 {
 	pad, gap, icon := 2*space(2.5), space(1.5), float32(15)
 	var w float32
-	for _, s := range []string{locales.NewConnection(), locales.NewFolder(), locales.Import(), locales.KeyManagerShort()} {
+	for _, s := range []string{locales.NewConnection(), locales.NewFolder(), locales.Import(), locales.KeyManagerShort(), locales.ProxyManagerShort()} {
 		w += pad + icon + gap + themeTextWidth(s)
 	}
 	w += 2 * (pad + icon)
-	w += 5 * space(1) // between the buttons
+	w += 6 * space(1) // between the buttons
 	return w * managerToolbarMargin
 }
 

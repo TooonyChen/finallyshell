@@ -20,15 +20,51 @@ import (
 // ID is kept among proxySecrets.
 func proxySecretKey(hostID string) string { return "proxy/" + hostID }
 
-// proxySecrets holds the proxies' passwords, by proxySecretKey: with the
-// hosts' passwords, in memory for this run, never in hosts.json. In the
-// credential store each is the host's secretProxyPassword (secrets.go).
+// savedProxySecretKey is where the password of the saved proxy with the
+// ID (proxies.json) is kept among proxySecrets.
+func savedProxySecretKey(proxyID string) string { return "proxyentry/" + proxyID }
+
+// savedProxyStoreKey is the key of the saved proxy's password in the
+// system's credential store.
+func savedProxyStoreKey(proxyID string) string { return "proxy/" + proxyID + "/password" }
+
+// proxySecrets holds the proxies' passwords, by proxySecretKey and
+// savedProxySecretKey: with the hosts' passwords, in memory for this run,
+// never in hosts.json. In the credential store each host's is the host's
+// secretProxyPassword (secrets.go), and each saved proxy's its own.
 func (a *App) proxySecrets() map[string]string { return a.passwords }
 
-// usesProxyPassword says whether connecting to h takes the password of
-// its proxy: a SOCKS5 or HTTP proxy with a user.
-func usesProxyPassword(h *config.Host) bool {
+// resolvedProxy is the proxy h connects through, as the store has the
+// saved proxy it names: nil for a host that connects directly.
+func (a *App) resolvedProxy(h *config.Host) *config.ProxyConfig {
+	return a.proxies.Resolve(config.ProxyOf(h))
+}
+
+// savedProxyOf is the saved proxy h connects through, nil for a host that
+// does not go through one, or whose proxy this device does not have.
+func (a *App) savedProxyOf(h *config.Host) *config.SavedProxy {
 	p := config.ProxyOf(h)
+	if p == nil || p.Saved == "" {
+		return nil
+	}
+	return a.proxies.Proxy(p.Saved)
+}
+
+// proxyPassword is the password of the proxy p, h's own or the saved
+// proxy's, as the app knows it this run.
+func (a *App) proxyPassword(h *config.Host, p *config.ProxyConfig) string {
+	if p == nil || p.User == "" {
+		return ""
+	}
+	if p.Saved != "" {
+		return a.proxySecrets()[savedProxySecretKey(p.Saved)]
+	}
+	return a.proxySecrets()[proxySecretKey(h.ID)]
+}
+
+// usesProxyPassword says whether connecting through p takes a password: a
+// SOCKS5 or HTTP proxy with a user.
+func usesProxyPassword(p *config.ProxyConfig) bool {
 	return p != nil && p.Kind != config.ProxyJump && p.User != ""
 }
 
@@ -46,8 +82,8 @@ func (a *App) hopOptions(h *config.Host, secret string, ask func(*sshx.HostKeyQu
 	default:
 		opts.Password = secret
 	}
-	if usesProxyPassword(h) {
-		opts.ProxyPassword = a.proxySecrets()[proxySecretKey(h.ID)]
+	if p := a.resolvedProxy(h); usesProxyPassword(p) {
+		opts.ProxyPassword = a.proxyPassword(h, p)
 	}
 	return opts
 }
@@ -66,6 +102,7 @@ func (a *App) dialOptions(h *config.Host, secret string, ask func(*sshx.HostKeyQ
 	var next *sshx.Hop
 	for i := len(jumps) - 1; i >= 0; i-- {
 		j := *jumps[i]
+		j.Proxy = a.resolvedProxy(jumps[i])
 		opts := a.hopOptions(&j, a.passwords[j.ID], ask)
 		opts.Jump = next
 		next = &sshx.Hop{Host: &j, Options: opts}
@@ -91,6 +128,12 @@ type secretNeed struct {
 	// store is its key in the credential store (secrets.go).
 	host  *config.Host
 	store string
+	// remember says whether the app keeps it in the store: the host's
+	// "Remember password", or always for a saved proxy's password, which
+	// has no such choice. hostRemember is the host the prompt shows the
+	// box of, nil for a saved proxy's password.
+	remember     bool
+	hostRemember *config.Host
 	// passphrase is set for the passphrase of host's key, which the app
 	// does not ask for before connecting: a key may have none. detail is
 	// the key's file.
@@ -101,7 +144,8 @@ type secretNeed struct {
 // loginNeed is what x logs in with as connecting to h takes it: x's
 // password, or its key's passphrase. x is h, or a jump host on the way.
 func loginNeed(x, h *config.Host) *secretNeed {
-	n := &secretNeed{key: x.ID, store: loginSecretKey(x), host: x, title: locales.EnterPassword, who: x.Target()}
+	n := &secretNeed{key: x.ID, store: loginSecretKey(x), host: x, hostRemember: x, remember: x.RemembersPassword(),
+		title: locales.EnterPassword, who: x.Target()}
 	if x.Auth == config.AuthKey {
 		n.passphrase, n.title, n.detail = true, locales.EnterPassphrase, x.KeyPath
 	}
@@ -117,12 +161,31 @@ func loginNeed(x, h *config.Host) *secretNeed {
 	return n
 }
 
-// proxyNeed is the password of x's proxy, as connecting to h takes it.
+// proxyNeed is the password of x's own proxy, as connecting to h takes
+// it.
 func proxyNeed(x, h *config.Host) *secretNeed {
 	p := config.ProxyOf(x)
 	return &secretNeed{key: proxySecretKey(x.ID), proxy: true, title: locales.ProxyPasswordTitle,
 		who: p.User + "@" + sshx.ProxyAddr(p), via: h.Title(),
-		host: x, store: hostSecretKey(x.ID, secretProxyPassword)}
+		host: x, hostRemember: x, remember: x.RemembersPassword(), store: hostSecretKey(x.ID, secretProxyPassword)}
+}
+
+// savedProxyNeed is the password of the saved proxy sp, as connecting to
+// h through it takes it. Its password is kept with it, so every host
+// connecting through it takes the same one, and the prompt has no
+// "Remember password".
+func savedProxyNeed(sp *config.SavedProxy, x, h *config.Host) *secretNeed {
+	return &secretNeed{key: savedProxySecretKey(sp.ID), proxy: true, title: locales.ProxyPasswordTitle,
+		who: sp.Target(), via: h.Title(), host: x, remember: true, store: savedProxyStoreKey(sp.ID)}
+}
+
+// proxyNeedFor is the password connecting through p takes, h's own proxy
+// or a saved one.
+func (a *App) proxyNeedFor(x, h *config.Host, p *config.ProxyConfig) *secretNeed {
+	if sp := a.proxies.Proxy(p.Saved); sp != nil {
+		return savedProxyNeed(sp, x, h)
+	}
+	return proxyNeed(x, h)
 }
 
 // chainSecrets are the secrets connecting to h takes, in the order they
@@ -142,8 +205,8 @@ func (a *App) chainSecrets(h *config.Host) []*secretNeed {
 		if x.Auth != config.AuthAgent && !x.UsesManagedKey() {
 			needs = append(needs, loginNeed(x, h))
 		}
-		if usesProxyPassword(x) {
-			needs = append(needs, proxyNeed(x, h))
+		if p := a.resolvedProxy(x); usesProxyPassword(p) {
+			needs = append(needs, a.proxyNeedFor(x, h, p))
 		}
 	}
 	return needs
@@ -165,7 +228,7 @@ func (a *App) missingSecret(h *config.Host) *secretNeed {
 // entered (passwordEntered).
 func (a *App) askSecret(need *secretNeed, then func()) {
 	a.pwOpen, a.pwNeed, a.pwThen, a.pwCancel, a.pwText = true, need, then, nil, ""
-	a.pwRemember, a.pwErr = need.host.RemembersPassword(), nil
+	a.pwRemember, a.pwErr = need.remember, nil
 	a.checkSecrets()
 }
 

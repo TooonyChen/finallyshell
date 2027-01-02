@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"finallyshell/internal/config"
@@ -318,7 +319,7 @@ func Classify(err error) string {
 	switch {
 	case strings.Contains(msg, "unable to authenticate"):
 		return "auth"
-	case strings.Contains(msg, "connection refused"):
+	case refused(err):
 		return "refused"
 	case strings.Contains(msg, "i/o timeout"):
 		return "timeout"
@@ -326,6 +327,17 @@ func Classify(err error) string {
 		return "nohost"
 	}
 	return ""
+}
+
+// refused tells whether err is a connection the other side refused: the
+// system's error where the system tells (Windows' differs from Unix's
+// wording), else its text.
+func refused(err error) bool {
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "connection refused") || strings.Contains(msg, "actively refused")
 }
 
 // ExpandHome replaces a leading ~ with the user's home directory.
