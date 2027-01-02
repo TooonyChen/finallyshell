@@ -2,6 +2,24 @@
 
 Each version's notes, newest first, in English and Simplified Chinese. A release's notes on GitHub and in the app's update window are its section here; see [Releasing](docs/en/development.md#releasing).
 
+## 0.6.2
+
+### English
+
+- Select text in a terminal with the mouse and a small toolbar shows next to it: copy the text, paste it into the terminal (without Enter, and without changing the clipboard) or find it. To turn it off, clear "Show a toolbar next to selected text" in Options › Terminal › Mouse.
+- The interface moved to MyGo 1.0, a new version of the toolkit it is built with, and redraws with less work. Some details look different: text is slightly wider, and the selected tab is underlined in the accent color.
+- The chosen color scheme in Options › Terminal › Color scheme is readable again; its name was white on light gray.
+- Certain terminal output, with links and many colors, could crash the app. It no longer does.
+- Linux now needs GTK 4.6 or later instead of GTK 3, as in Ubuntu 22.04, Debian 12 and newer. The `.deb` installs it. If you installed from the `.tar.gz`, install GTK 4 before you update, or the app won't start: `sudo apt install libgtk-4-1` on Debian and Ubuntu, `sudo dnf install gtk4` on Fedora.
+
+### 简体中文
+
+- 在终端里用鼠标选中文字后，旁边会出现一个小工具条：可以复制、粘贴到终端（不会自动回车，也不改动剪贴板）或查找。不想要的话，在“选项 › 终端 › 鼠标”里取消勾选“选中文字后显示工具条”。
+- 界面换到了新版界面库 MyGo 1.0，刷新更省资源。部分细节和以前不同：文字略宽，选中的标签下划线用强调色。
+- “选项 › 终端 › 配色”里选中的配色能看清了；以前是浅灰底白字。
+- 终端输出里有链接和大量颜色时，程序可能崩溃，现在已修复。
+- Linux 现在需要 GTK 4.6 或更高版本，不再使用 GTK 3；Ubuntu 22.04、Debian 12 及更新的系统都满足。`.deb` 会自动安装它。如果是用 `.tar.gz` 安装的，请先装好 GTK 4 再更新，否则程序会打不开：Debian 和 Ubuntu 运行 `sudo apt install libgtk-4-1`，Fedora 运行 `sudo dnf install gtk4`。
+
 ## 0.6.1
 
 ### English
